@@ -44,7 +44,7 @@ Homebrew while remaining fast, minimal, and fully native.
   Xcode project today, no SPM. Modularizing `Core`/`Features` into local packages is a reasonable
   path once there are enough of them to benefit from separate compilation units — not before.
 
-> **Review:** Swift 6 added **typed throws**
+> **Review — resolved:** Swift 6 added **typed throws**
 > (`func f() throws(SpecificError) -> T`, via
 > [SE-0413](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0413-typed-throws.md)).
 > `DDEVService.fetchProjects()` now uses it: `async throws(DDEVServiceError) -> [DDEVProject]`, with
@@ -52,7 +52,8 @@ Homebrew while remaining fast, minimal, and fully native.
 > throws, instead of leaving those as a separate untyped path. `ListModel` catches the typed error
 > directly (no cast needed) and `ListView` switches on it exhaustively — `.notInstalled` links out
 > to installing DDEV, `.invalidOutput` offers a generic retry. See [ddev.md](ddev.md) for the error
-> shape.
+> shape. The underlying rule (typed throws only for small, exhaustively-handled errors; plain
+> `throws` otherwise) is now the project-wide standard in `AGENTS.md`, not specific to this service.
 
 ## Design Principles
 
