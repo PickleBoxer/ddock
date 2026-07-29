@@ -9,8 +9,13 @@ How DDock is wired together. See the per-subsystem docs for internals:
 `DDockApp` (`App/DDockApp.swift`, `@main`) declares three scenes:
 
 - **`MenuBarExtra`** — the persistent menu-bar item; its menu opens the other two scenes and quits
-  the app.
-- **`Settings`** — the native macOS Settings window, backed by `Features/Settings/SettingsView`.
+  the app. The app has no Dock icon and doesn't appear in Cmd+Tab (`INFOPLIST_KEY_LSUIElement =
+  YES`) — required for a menu-bar-only app; `MenuBarExtra` alone doesn't suppress the Dock icon.
+- **`Settings`** — the native macOS Settings window, backed by `Features/Settings/SettingsView`:
+  shows whether DDEV is installed ([ddev.md](ddev.md)) and a "Launch at login" toggle backed by
+  `Features/Settings/LaunchAtLoginService.swift` (`SMAppService`, macOS 13+'s login-item API —
+  reads and sets real system state, not just a stored preference). Not in `Core/` — nothing else
+  depends on it.
 - **`Window("DDock Project List", id: "project-list-window")`** — backed by
   `Features/List/ListView`. See [list.md](list.md) for the feature itself.
 - **`Window("About DDock", id: "about-window")`** — backed by `Features/About/AboutView`,

@@ -3,7 +3,8 @@
 DDock is a native macOS menu-bar companion for [DDEV](https://ddev.com/): it lists local DDEV
 projects and their running state, and opens a Settings/About window. Built with **Swift 6** (latest
 language mode) and **SwiftUI** only (no AppKit window controllers), runs as a `MenuBarExtra`
-accessory. Targets **macOS 26.5+**, builds with the **Xcode 26** toolchain.
+accessory with no Dock icon (`LSUIElement`). Targets **macOS 26.5+**, builds with the **Xcode 26**
+toolchain.
 
 The longer-term vision — a fuller DDEV/Docker/Homebrew manager — lives in
 [`docs/roadmap.md`](docs/roadmap.md). Everything above describes what's actually built today; don't
@@ -81,7 +82,7 @@ DDock/
 │   └── Services/   — cross-cutting infrastructure (DDEVService: DDEV discovery/exec)
 ├── Features/
 │   ├── List/       — ListView + ListModel (project list window)
-│   ├── Settings/   — SettingsView (native Settings scene)
+│   ├── Settings/   — SettingsView + LaunchAtLoginService (native Settings scene)
 │   └── About/      — AboutView (About window)
 └── Assets.xcassets/
 ```

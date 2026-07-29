@@ -5,9 +5,15 @@
 //  Created by Matic Vertačnik on 28. 7. 2026.
 //
 
+import Foundation
 import SwiftUI
 
 struct AboutView: View {
+    private var versionString: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
+        return "Version \(version)"
+    }
+
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "shippingbox.fill")
@@ -20,7 +26,7 @@ struct AboutView: View {
                 Text("DDock")
                     .font(.title2)
                     .bold()
-                Text("Version 1.0.0")
+                Text(versionString)
                     .font(.caption)
                     .foregroundColor(.secondary)
             }

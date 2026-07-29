@@ -1,9 +1,10 @@
 import SwiftUI
 
 struct SettingsView: View {
-    @AppStorage("launchAtLogin") private var launchAtLogin: Bool = false
     @State private var isDDEVInstalled = false
     @State private var isChecking = true
+    @State private var isLaunchAtLoginEnabled = LaunchAtLoginService.isEnabled
+    @State private var launchAtLoginError: String?
 
     var body: some View {
         Form {
@@ -25,7 +26,12 @@ struct SettingsView: View {
             }
 
             Section {
-                Toggle("Launch DDock at login", isOn: $launchAtLogin)
+                Toggle("Launch DDock at login", isOn: launchAtLoginBinding)
+                if let launchAtLoginError {
+                    Text(launchAtLoginError)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
             }
         }
         .padding(20)
@@ -33,5 +39,20 @@ struct SettingsView: View {
             isDDEVInstalled = await DDEVService.isInstalled()
             isChecking = false
         }
+    }
+
+    private var launchAtLoginBinding: Binding<Bool> {
+        Binding(
+            get: { isLaunchAtLoginEnabled },
+            set: { newValue in
+                do {
+                    try LaunchAtLoginService.setEnabled(newValue)
+                    isLaunchAtLoginEnabled = newValue
+                    launchAtLoginError = nil
+                } catch {
+                    launchAtLoginError = error.localizedDescription
+                }
+            }
+        )
     }
 }
