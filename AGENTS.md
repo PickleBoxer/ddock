@@ -51,8 +51,15 @@ Full detail: [`docs/architecture.md`](docs/architecture.md), [`docs/ddev.md`](do
 [`docs/list.md`](docs/list.md).
 
 - **Feature-based structure.** `Features/` is organized by user-facing capability (`List`,
-  `Settings`, `About`), not by technical layer. Each feature owns its views and, where it has one,
-  its `@Observable` view model.
+  `Settings`, `About`), not by technical layer. Each feature owns its views and, where it needs
+  state, one `@Observable` model.
+- **MV, not MVVM.** A feature's `@Observable @MainActor final class` (e.g. `ListModel`) *is* the
+  state — it owns UI-facing state (`isLoading`, `error`) and orchestrates calls into `Core/`
+  services directly. It is not a `ViewModel` that mirrors a separate domain model 1:1; the actual
+  domain model (`DDEVProject`) is a plain `Sendable` struct in `Core/Models`. Views bind to the
+  `@Observable` model directly (`@State private var model = ListModel()`) with no transformation
+  layer in between. Trivial views need no `@Observable` type at all — `SettingsView` uses plain
+  `@State`/`@AppStorage`. Name these types `<Feature>Model`, never `<Feature>ViewModel`.
 - **Core holds cross-cutting infrastructure.** `Core/Services/DDEVService.swift` (DDEV binary
   discovery + `ddev list` execution) and `Core/Models/DDEVProject.swift` (the DDEV domain model,
   decoded from `ddev list -j`) are depended on by more than one feature, so they live in `Core/`,

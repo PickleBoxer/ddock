@@ -23,8 +23,9 @@ rather than receiving one injected.
 ## Core vs. Features boundary
 
 - **`Features/`** owns everything user-facing, grouped by capability rather than by file type. A
-  feature folder holds its view(s) and, if it needs one, its own `@Observable` view model
-  (`Features/List/ListModel.swift`). Nothing under `Features/` is imported by another feature.
+  feature folder holds its view(s) and, if it needs state, one `@Observable` model
+  (`Features/List/ListModel.swift`) — MV, not MVVM; see [AGENTS.md](../AGENTS.md#architecture) for
+  the rule. Nothing under `Features/` is imported by another feature.
 - **`Core/`** owns the things more than one feature would otherwise need to duplicate — today
   that's DDEV discovery and execution (`Core/Services/DDEVService.swift`) and the DDEV domain model
   (`Core/Models/DDEVProject.swift`). Detail: [ddev.md](ddev.md).
