@@ -7,9 +7,11 @@
 
 import SwiftUI
 
+/// `model` is shared, injected state - see `AppDelegate.projectsModel` - not owned here, so this
+/// view and the menu bar's status preview both read/refresh the same data.
 struct ListView: View {
-    @State private var model = ListModel()
-    
+    let model: ListModel
+
     var body: some View {
         VStack(spacing: 0) {
             if model.isLoading {
@@ -40,9 +42,6 @@ struct ListView: View {
                     ProjectRow(project: project)
                 }
             }
-        }
-        .task {
-            await model.fetchProjects()
         }
     }
 }

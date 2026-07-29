@@ -5,35 +5,41 @@ The project list window — DDock's main view today. Owned by `Features/List/Lis
 
 ## Wiring
 
-`DDockApp` declares `Window("DDock Project List", id: "project-list-window")` backed by
-`ListView`; the `MenuBarExtra` menu's "Show Project List…" opens it. `ListView` constructs its own
-`@State private var model = ListModel()` — there's exactly one feature that needs a model right
-now, so there's no dependency container to wire it through (see
-[architecture.md](architecture.md#entry-point-and-scenes)).
+`AppDelegate`'s Project List `AuxWindowController` hosts `ListView` in a plain `NSWindow`; the
+right-click menu's "Show Project List…" and the left-click menu's "Open Project List…" both call
+into it. `ListView` takes `model: ListModel` as a plain `let`, not `@State` — it's the same shared
+instance `AppDelegate` passes to `ProjectsStatusView`, so the window and the menu's status preview
+never disagree. `AppDelegate` triggers the fetch explicitly (`showProjectList()`,
+`menuWillOpen(_:)`), not either view's own `.task` — see
+[architecture.md](architecture.md#entry-point-and-app-shell).
 
 ## Model
 
-`ListModel` (`@Observable`, `@MainActor`) holds `projects`, `isLoading`, and `errorMessage`.
-`fetchProjects()` calls `DDEVService.fetchProjects()` and does nothing else — no JSON handling, no
-knowledge of `ddev` at all. That responsibility lives entirely in [`DDEVService`](ddev.md); if a
-decode or process error is thrown, `ListModel` only catches it and surfaces
-`error.localizedDescription`.
+`ListModel` (`@Observable`, `@MainActor`) holds `projects`, `isLoading`, `error`
+(`DDEVServiceError?`). `fetchProjects()` calls `DDEVService.fetchProjects()` and nothing else —
+no JSON handling, no knowledge of `ddev`. The typed error is caught with no cast (see
+[ddev.md](ddev.md#errors)) and stored as-is.
+
+**Stale-while-revalidate.** `fetchProjects()` sets `isLoading = true` only on a genuinely first
+load (a private `hasLoadedOnce` flag, not `projects.isEmpty` — an empty result is still a valid
+loaded state). A background refresh that fails doesn't clear cached data or surface the error;
+only a fetch with nothing loaded yet does either. Since `ListView` and `ProjectsStatusView` share
+one instance, whichever triggers a fetch first updates data the other already displays.
 
 ## View states
 
-`ListView` runs `fetchProjects()` in a `.task` on appear and renders one of three states:
+`ListView` renders based on the shared model's state (`AppDelegate` triggers the fetch, not a
+`.task` here):
 
-- **Loading** — a centered `ProgressView`.
-- **Error** — headline + message + a "Retry" button that re-runs `fetchProjects()`.
-- **Loaded** — a `List` of `ProjectRow`.
+- **Loading** — centered `ProgressView`.
+- **Error** — headline + message, then a case-specific action: `.notInstalled` links to installing
+  DDEV; `.invalidOutput` offers "Retry".
+- **Loaded** — `List` of `ProjectRow`.
 
-`ProjectRow` shows: a green/gray dot from `project.isRunning`, the project name, either
-`primaryURL` (if non-empty) or `location` as secondary text, and the `type` as an uppercase
-monospaced badge. Falling back to `location` matters for stopped projects, where a URL exists in
-the model but isn't actually serving anything yet.
+`ProjectRow`: green/gray dot from `isRunning`, name, `primaryURL` or `location` as secondary text,
+`type` as an uppercase monospaced badge.
 
 ## Future: `Projects`
 
-The [roadmap](roadmap.md) describes a larger `Projects` feature (start/stop/restart, richer
-status) that this `List` feature is the seed of — nothing here is final, but `ListModel`'s
-"view knows nothing about DDEV" boundary is worth preserving as that grows.
+[Roadmap](roadmap.md) describes a larger `Projects` feature (start/stop/restart, richer status)
+that `List` is the seed of.
