@@ -41,10 +41,9 @@ it's infrastructure — don't create `Shared/` speculatively.
 
 ## Concurrency
 
-The target builds with `SWIFT_VERSION = 5.0` but `SWIFT_APPROACHABLE_CONCURRENCY = YES` and
-`SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` — Xcode 26's opt-in on-ramp, **not** full Swift 6
-language mode (that would be `SWIFT_VERSION = 6.0`, catching data-race violations as hard errors
-project-wide). Practically:
+The target builds in **full Swift 6 language mode** (`SWIFT_VERSION = 6.0`), so data-race safety
+violations are hard errors project-wide, plus `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`.
+Practically:
 
 - Everything is `@MainActor` by default; `ListModel` and `AboutView`/`SettingsView` rely on this
   implicit isolation rather than declaring it themselves.
@@ -53,10 +52,6 @@ project-wide). Practically:
 - `ShellService.runRawCommand` shells out via `Process` + `Pipe`, reading the pipe with
   `readToEnd()` inside an `async` function — this keeps the blocking I/O off whatever calls it, but
   `Process` itself still runs synchronously once launched.
-
-Moving to full Swift 6 language mode (`SWIFT_VERSION = 6.0`) is a reasonable follow-up once the app
-grows, but is a project-wide toolchain change and out of scope for a folder restructure — flagged
-here rather than done silently.
 
 ## DDEV integration flow
 

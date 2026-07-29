@@ -1,17 +1,17 @@
 ## Project
 
 DDock is a native macOS menu-bar companion for [DDEV](https://ddev.com/): it lists local DDEV
-projects and their running state, and opens a Settings/About window. SwiftUI only (no AppKit
-window controllers), runs as a `MenuBarExtra` accessory. Targets **macOS 26.5+**, builds with the
-**Xcode 26** toolchain.
+projects and their running state, and opens a Settings/About window. Built with **Swift 6** (latest
+language mode) and **SwiftUI** only (no AppKit window controllers), runs as a `MenuBarExtra`
+accessory. Targets **macOS 26.5+**, builds with the **Xcode 26** toolchain.
 
 - **Build:** `DDock.xcodeproj` is a standard Xcode project — no XcodeGen, no `Package.swift`. The
   target uses a filesystem-synchronized group (`PBXFileSystemSynchronizedRootGroup`), so adding,
   moving, or deleting a `.swift` file under `DDock/` is picked up automatically; there is nothing to
   edit in `project.pbxproj` for file moves.
-- **Concurrency:** `SWIFT_APPROACHABLE_CONCURRENCY = YES` with `SWIFT_DEFAULT_ACTOR_ISOLATION =
-  MainActor` (Xcode 26's opt-in path), but `SWIFT_VERSION` is still `5.0` — this is **not** full
-  Swift 6 language mode yet. See [`docs/architecture.md`](docs/architecture.md#concurrency).
+- **Concurrency:** full Swift 6 language mode (`SWIFT_VERSION = 6.0`), so data-race safety
+  violations are hard errors, plus `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`. See
+  [`docs/architecture.md`](docs/architecture.md#concurrency).
 - **Tests:** none yet. There is no XCTest target.
 
 ## Project Philosophy
