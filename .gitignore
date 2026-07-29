@@ -6,5 +6,9 @@ xcuserdata/
 *.xcscmblueprint
 *.xccheckout
 
+# xcode-build-server (machine-specific SourceKit-LSP config, generated - see docs/development.md)
+buildServer.json
+.compile
+
 # macOS
 .DS_Store
