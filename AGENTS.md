@@ -18,6 +18,12 @@ assume anything in the roadmap exists yet.
   violations are hard errors, plus `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`. See
   [`docs/architecture.md`](docs/architecture.md#concurrency).
 - **Tests:** none yet. There is no XCTest target.
+- **App icon:** `DDock/DDock.icon/` is an Icon Composer bundle (`icon.json` + an SVG layer), not a
+  flat `.appiconset` — the format that renders correctly with the system's current icon treatment
+  (automatic light/dark, shading). `ASSETCATALOG_COMPILER_APPICON_NAME = DDock` points at it by the
+  bundle's base name, same mechanism as a `.appiconset` reference.
+- **No custom accent color, deliberately.** `AccentColor.colorset` was removed rather than left
+  empty — the decision is to use the system default tint, not that one hasn't been picked yet.
 - **App Sandbox must stay off.** `DDEVService` shells out to the `ddev` binary (and `which`) via
   `Process`; App Sandbox blocks launching arbitrary external executables, which broke DDEV detection
   entirely. Don't re-enable the App Sandbox capability in Signing & Capabilities.
@@ -89,7 +95,8 @@ DDock/
 │   ├── List/       — ListView + ListModel (project list window)
 │   ├── Settings/   — SettingsView + LaunchAtLoginService (native Settings scene)
 │   └── About/      — AboutView (About window)
-└── Assets.xcassets/
+├── Assets.xcassets/
+└── DDock.icon/     — app icon (Icon Composer bundle, not a flat .appiconset)
 ```
 
 ## Additional Documentation
