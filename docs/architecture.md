@@ -70,3 +70,9 @@ Practically:
    DDEV might add later rather than crashing the decode. `isRunning` checks `status == .running`
    instead of matching against raw strings. Errors (DDEV not installed, decode failure) are thrown
    and surfaced by `ListModel` as `errorMessage`; `ListView` renders that as an inline retry state.
+
+**App Sandbox stays disabled.** The target originally had `ENABLE_APP_SANDBOX = YES` (an Xcode
+template default); under App Sandbox, `Process` cannot launch an external binary like `ddev` at
+all, so every project fetch failed with "DDEV could not be found" even when it was installed and on
+`PATH`. Sandboxing a tool whose entire job is shelling out to a locally-installed developer CLI is a
+contradiction, so the capability was removed rather than worked around.

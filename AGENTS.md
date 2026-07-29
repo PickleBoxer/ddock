@@ -13,6 +13,9 @@ accessory. Targets **macOS 26.5+**, builds with the **Xcode 26** toolchain.
   violations are hard errors, plus `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`. See
   [`docs/architecture.md`](docs/architecture.md#concurrency).
 - **Tests:** none yet. There is no XCTest target.
+- **App Sandbox must stay off.** `DDEVService` shells out to the `ddev` binary (and `which`) via
+  `Process`; App Sandbox blocks launching arbitrary external executables, which broke DDEV detection
+  entirely. Don't re-enable the App Sandbox capability in Signing & Capabilities.
 
 ## Project Philosophy
 
