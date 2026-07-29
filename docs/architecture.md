@@ -11,6 +11,10 @@ How DDock is wired together. See the per-subsystem docs for internals:
 - **`MenuBarExtra`** — the persistent menu-bar item; its menu opens the other two scenes and quits
   the app. The app has no Dock icon and doesn't appear in Cmd+Tab (`INFOPLIST_KEY_LSUIElement =
   YES`) — required for a menu-bar-only app; `MenuBarExtra` alone doesn't suppress the Dock icon.
+  Each "open a window" menu button follows `openWindow(id:)` with `NSApp.activate()`, the macOS
+  14+ replacement for the deprecated `activate(ignoringOtherApps:)`. `Window` scenes are
+  single-instance by `id`, so `openWindow` brings an already-open window forward; `activate()`
+  brings the app itself forward, which accessory apps don't do automatically when a window opens.
 - **`Settings`** — the native macOS Settings window, backed by `Features/Settings/SettingsView`:
   shows whether DDEV is installed ([ddev.md](ddev.md)) and a "Launch at login" toggle backed by
   `Features/Settings/LaunchAtLoginService.swift` (`SMAppService`, macOS 13+'s login-item API —

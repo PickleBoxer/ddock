@@ -16,11 +16,13 @@ struct DDockApp: App {
         MenuBarExtra("DDock", systemImage: "shippingbox.fill") {
             Button("Show Project List...") {
                 openWindow(id: "project-list-window")
+                NSApp.activate()
             }
             .keyboardShortcut("p")
-            
+
             Button("About DDock") {
                 openWindow(id: "about-window")
+                NSApp.activate()
             }
             
             SettingsLink {
