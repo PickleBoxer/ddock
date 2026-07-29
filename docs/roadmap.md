@@ -61,23 +61,13 @@ Homebrew while remaining fast, minimal, and fully native.
 - AppKit only when a macOS feature requires it — accurate; DDock has zero AppKit today.
 - Native controls and interactions
 - Feature-first architecture — accurate, matches `Features/`.
-- MVVM
+- MV: a feature's `@Observable` class is its state. See [AGENTS.md](../AGENTS.md#architecture) for
+  the state ownership rule.
 - Value-oriented design (struct by default) — accurate; `DDEVProject` is a struct.
 - Dependency injection through initializers
 - No unnecessary abstractions
 - No Storyboards / No Interface Builder — moot for SwiftUI, harmless to state.
 
-> **Review — resolved, MVVM replaced with MV:** Apple's own move from `ObservableObject`/`@Published`
-> to `@Observable` removed the main reason MVVM's one-ViewModel-per-View convention existed
-> (precise dependency tracking instead of coarse `@Published` invalidation) — argued widely now,
-> e.g. Thomas Ricouard's ["SwiftUI in 2025: Forget MVVM"](https://dimillian.medium.com/swiftui-in-2025-forget-mvvm-262ff2bbd2ed)
-> and Azam Sharp's ["MV Pattern"](https://betterprogramming.pub/swiftui-architecture-a-complete-guide-to-mv-pattern-approach-5f411eaaaf9e).
-> DDock's decision: a feature's `@Observable` class *is* the state (UI state + orchestration), not a
-> `ViewModel` mirroring a separate domain model — `ListModel` already works this way, and nothing in
-> the codebase is named `ViewModel`. Documented as the standard in
-> [AGENTS.md](../AGENTS.md#architecture): name these types `<Feature>Model`, never
-> `<Feature>ViewModel`; trivial views need no `@Observable` type at all.
->
 > **Review — DI through initializers, not yet followed:** `ListView` currently constructs
 > `ListModel()` inline (see [architecture.md](architecture.md)), no injection. Fine at one
 > feature; worth adopting once there's a second service/feature pair that actually needs a shared
@@ -96,7 +86,7 @@ Homebrew while remaining fast, minimal, and fully native.
 SwiftUI View
     │
     ▼
-ViewModel
+Model
     │
     ▼
 Service
@@ -108,9 +98,8 @@ ProcessRunner
 ddev / docker / brew
 ```
 
-> **Review:** the diagram's "ViewModel" label is the resolved MV-vs-MVVM item from Design
-> Principles above — read it as `Model` (e.g. `ListModel`). Otherwise matches today's shape
-> (`ListView` → `ListModel` → `DDEVService`), except there's no separate `ProcessRunner` layer yet —
+> **Review:** matches today's shape (`ListView` → `ListModel` → `DDEVService`), except there's no
+> separate `ProcessRunner` layer yet —
 > `DDEVService`'s private `run(_:_:)` plays that role
 > internally. Extracting it into a shared type is worth doing **once a second service** (Docker,
 > Homebrew) needs to shell out too, so the `Process`/`Pipe` boilerplate isn't duplicated three times
@@ -145,8 +134,7 @@ they're actually needed.
 
 ### Features
 
-Independent application features, each owning its own Views, Models, and Components (not
-`ViewModels` — see the resolved MV/MVVM review under Design Principles above):
+Independent application features, each owning its own Views, Models, and Components:
 
 - Onboarding
 - Dashboard
