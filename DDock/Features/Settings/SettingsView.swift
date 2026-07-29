@@ -8,10 +8,8 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section(header: Text("System Information").font(.headline)) {
-                HStack {
-                    Text("DDEV")
-                    Spacer()
+            Section("System Information") {
+                LabeledContent("DDEV") {
                     if isChecking {
                         ProgressView()
                             .controlSize(.small)
@@ -28,7 +26,7 @@ struct SettingsView: View {
             Section {
                 Toggle("Launch DDock at login", isOn: launchAtLoginBinding)
                 if let launchAtLoginError {
-                    Text(launchAtLoginError)
+                    Label(launchAtLoginError, systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)
                         .foregroundStyle(.red)
                 }

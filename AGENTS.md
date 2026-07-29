@@ -39,6 +39,11 @@ assume anything in the roadmap exists yet.
   `any Error` "remains a good default for most code"). Protocol-required signatures
   (`Decodable.init(from:)`) and internal helpers whose callers handle failure differently stay
   plain `throws` too — see `DDEVService`/`DDEVServiceError` for a worked example of both.
+- **No manual Liquid Glass on content.** Liquid Glass (`.glassEffect()`, `GlassEffectContainer`) is
+  for the navigation/chrome layer (toolbars, floating controls) — never apply it to Form/list
+  content. Prefer native semantic APIs (`Section("title")`, `LabeledContent`) over manual style
+  overrides (`Text(...).font(.headline)` as a section header, manual `HStack` label/value rows) so
+  the system's current materials and spacing render automatically instead of being fought.
 - Follow the [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/)
   and [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines).
   `struct` by default, `final class` only where reference semantics are actually needed (e.g.

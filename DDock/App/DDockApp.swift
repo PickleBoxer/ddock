@@ -41,7 +41,7 @@ struct DDockApp: App {
         // Settings Window (Native macOS template)
         Settings {
             SettingsView()
-                .frame(width: 350, height: 180)
+                .frame(width: 380)
         }
         
         // About Window
