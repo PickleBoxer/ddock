@@ -30,17 +30,14 @@ assume anything in the roadmap exists yet.
 - Respect Swift's actor isolation model; keep expensive/blocking work off the main actor.
 - Remove dead code rather than adding compatibility layers. Leave the codebase cleaner than you
   found it.
-- **Typed throws at service boundaries with a small, exhaustively-handled error set.** Use
-  `func f() throws(SpecificError) -> T` when a function's errors are a closed enum *and* callers
-  actually branch on which case occurred. Keep plain `throws` (`any Error`) when errors are
-  open-ended, come from multiple unrelated subsystems, or are only ever propagated/displayed
-  generically — forcing those into one enum types the throw but loses information for no caller
-  that uses it (see [SE-0413](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0413-typed-throws.md):
-  `any Error` "remains a good default for most code"). `DDEVService.fetchProjects()` is the
-  reference case: `DDEVServiceError` has exactly two cases, and `ListView` shows different UI per
-  case. `DDEVService.run(_:_:)` (private plumbing, its two callers handle failure differently) and
-  `Decodable.init(from:)` (protocol-required signature) both stay plain `throws` deliberately —
-  don't retrofit typed throws onto either.
+- **Typed throws only for small, exhaustively-handled errors.** Use `throws(SpecificError)` when a
+  function's errors are a closed enum callers actually branch on — not just propagate or display.
+  Otherwise keep plain `throws`: forcing open-ended or multi-subsystem errors into one enum types
+  the throw but loses information no caller uses
+  ([SE-0413](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0413-typed-throws.md):
+  `any Error` "remains a good default for most code"). Protocol-required signatures
+  (`Decodable.init(from:)`) and internal helpers whose callers handle failure differently stay
+  plain `throws` too — see `DDEVService`/`DDEVServiceError` for a worked example of both.
 - Follow the [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/)
   and [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines).
   `struct` by default, `final class` only where reference semantics are actually needed (e.g.
