@@ -41,6 +41,18 @@ enum DDEVService {
         }
     }
 
+    static func describe(_ projectName: String) async throws(DDEVServiceError) -> DDEVProjectDetail {
+        guard let path = await resolveExecutablePath() else {
+            throw .notInstalled
+        }
+        do {
+            let output = try await run(path, "describe", projectName, "-j")
+            return try JSONDecoder().decode(DDEVDescribeResponse.self, from: Data(output.utf8)).raw
+        } catch {
+            throw .invalidOutput(underlying: error)
+        }
+    }
+
     private static func resolveExecutablePath() async -> String? {
         if let resolvedPath { return resolvedPath }
 

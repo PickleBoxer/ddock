@@ -5,10 +5,12 @@ How DDock talks to the `ddev` CLI. Owned by `Core/Services/DDEVService.swift` an
 
 ## Public surface
 
-`DDEVService` exposes two functions:
+`DDEVService` exposes three functions:
 
 - `isInstalled() async -> Bool` — used by `SettingsView`. Never exposes the resolved path.
 - `fetchProjects() async throws(DDEVServiceError) -> [DDEVProject]` — used by `ListModel`.
+- `describe(_ projectName: String) async throws(DDEVServiceError) -> DDEVProjectDetail` — used by
+  `ProjectDetailModel`. See [project-detail.md](project-detail.md).
 
 Callers never see the resolved executable path or how the command is invoked.
 
@@ -31,8 +33,9 @@ Callers never see the resolved executable path or how the command is invoked.
 
 ## Running commands
 
-`fetchProjects()` runs the resolved binary with `["list", "-j"]` via `Process.executableURL` + an
-argument array — no shell string interpolation. Output decodes into `DDEVListResponse` → `raw`.
+`fetchProjects()` runs `["list", "-j"]`, `describe(_:)` runs `["describe", projectName, "-j"]` —
+both via `Process.executableURL` + an argument array, no shell string interpolation. Output decodes
+into `DDEVListResponse`/`DDEVDescribeResponse` → `raw`.
 
 ## The `DDEVProject` model
 
@@ -55,6 +58,9 @@ Decoded from `ddev list -j`:
 - `id` is the project `name` (unique within `ddev list`), not a fresh `UUID()` — keeps row identity
   stable across refreshes.
 - `DDEVListResponse` only reads `raw`; the envelope's `level`/`msg`/`time` are dropped.
+
+The richer per-project model, `DDEVProjectDetail` (decoded from `ddev describe`), is a separate
+file (`Core/Models/DDEVProjectDetail.swift`) — detail: [project-detail.md](project-detail.md).
 
 ## Concurrency
 

@@ -34,7 +34,11 @@ one instance, whichever triggers a fetch first updates data the other already di
 - **Loading** — centered `ProgressView`.
 - **Error** — headline + message, then a case-specific action: `.notInstalled` links to installing
   DDEV; `.invalidOutput` offers "Retry".
-- **Loaded** — `List` of `ProjectRow`.
+- **Loaded** — a full-width `List` of `ProjectRow`, each wrapped in a `Button` (`.buttonStyle(.plain)`
+  so it doesn't look like a button). Tapping one sets `selectedProject`, which drives a
+  `.sheet(item:)` presenting [`ProjectDetailView`](project-detail.md) as a dialog — not a
+  side-by-side detail pane; `DDEVProject`'s existing `Identifiable` conformance is what
+  `.sheet(item:)` needs, no extra plumbing.
 
 `ProjectRow`: green/gray dot from `isRunning`, name, `primaryURL` or `location` as secondary text,
 `type` as an uppercase monospaced badge.
