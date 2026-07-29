@@ -15,17 +15,22 @@ struct ListView: View {
             if model.isLoading {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let error = model.errorMessage {
+            } else if let error = model.error {
                 VStack(spacing: 8) {
                     Text("Error Loading Projects")
                         .font(.headline)
                         .foregroundColor(.red)
-                    Text(error)
+                    Text(error.localizedDescription)
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .multilineTextAlignment(.center)
-                    Button("Retry") {
-                        Task { await model.fetchProjects() }
+                    switch error {
+                    case .notInstalled:
+                        Link("Install DDEV", destination: URL(string: "https://ddev.com/get-started/")!)
+                    case .invalidOutput:
+                        Button("Retry") {
+                            Task { await model.fetchProjects() }
+                        }
                     }
                 }
                 .padding()

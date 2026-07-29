@@ -44,13 +44,15 @@ Homebrew while remaining fast, minimal, and fully native.
   Xcode project today, no SPM. Modularizing `Core`/`Features` into local packages is a reasonable
   path once there are enough of them to benefit from separate compilation units — not before.
 
-> **Review:** one concrete, checkable gap — Swift 6 added **typed throws**
+> **Review:** Swift 6 added **typed throws**
 > (`func f() throws(SpecificError) -> T`, via
 > [SE-0413](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0413-typed-throws.md)).
-> `DDEVService` already defines `DDEVServiceError`, a natural candidate for
-> `func fetchProjects() async throws(DDEVServiceError) -> [DDEVProject]` once JSON decode failures
-> are folded into that same error type rather than left as a separate `DecodingError` path — not
-> done today, worth doing when this area is touched again.
+> `DDEVService.fetchProjects()` now uses it: `async throws(DDEVServiceError) -> [DDEVProject]`, with
+> `DDEVServiceError.invalidOutput(underlying:)` folding in whatever `JSONDecoder` or `Process`
+> throws, instead of leaving those as a separate untyped path. `ListModel` catches the typed error
+> directly (no cast needed) and `ListView` switches on it exhaustively — `.notInstalled` links out
+> to installing DDEV, `.invalidOutput` offers a generic retry. See [ddev.md](ddev.md) for the error
+> shape.
 
 ## Design Principles
 

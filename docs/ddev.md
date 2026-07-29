@@ -9,11 +9,27 @@ How DDock talks to the `ddev` CLI. Owned by `Core/Services/DDEVService.swift` an
 
 - `isInstalled() async -> Bool` — used by `SettingsView` to show an installed/not-found indicator.
   It never needs the resolved path, so it never sees one.
-- `fetchProjects() async throws -> [DDEVProject]` — used by `ListModel`.
+- `fetchProjects() async throws(DDEVServiceError) -> [DDEVProject]` — used by `ListModel`.
 
 Callers never see the resolved executable path or how the command is invoked; that's entirely
 `DDEVService`'s concern. This is deliberate: it's the reason a UI bug (see below) was fixable
 without touching either caller.
+
+## Errors
+
+`fetchProjects()` uses [typed throws](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0413-typed-throws.md)
+rather than plain `throws`, because callers here genuinely do handle it exhaustively —
+`DDEVServiceError` has exactly two cases, and `ListView` shows a different action for each:
+
+- `.notInstalled` — no `ddev` binary found. `ListView` links out to installing DDEV instead of
+  offering a retry, since retrying without DDEV installed can't succeed.
+- `.invalidOutput(underlying:)` — the command ran but its output couldn't be parsed. Folds in
+  whatever `JSONDecoder` or `Process`/`Pipe` throws, so `fetchProjects()` only ever throws one type;
+  `ListView` offers a generic retry here.
+
+`ListModel` catches the typed error directly with no cast, and stores it as-is (`error:
+DDEVServiceError?`) rather than flattening it to a `String` — that's what lets `ListView` switch on
+the case instead of just displaying a message.
 
 ## Locating the binary
 

@@ -1,10 +1,18 @@
 import Foundation
 
-enum DDEVServiceError: LocalizedError {
+enum DDEVServiceError: Error {
     case notInstalled
+    case invalidOutput(underlying: any Error)
+}
 
+extension DDEVServiceError: LocalizedError {
     var errorDescription: String? {
-        "DDEV could not be found. Install it via Homebrew or from ddev.com."
+        switch self {
+        case .notInstalled:
+            "DDEV could not be found. Install it via Homebrew or from ddev.com."
+        case .invalidOutput(let underlying):
+            "DDEV returned output DDock couldn't understand: \(underlying.localizedDescription)"
+        }
     }
 }
 
@@ -21,13 +29,16 @@ enum DDEVService {
         await resolveExecutablePath() != nil
     }
 
-    static func fetchProjects() async throws -> [DDEVProject] {
+    static func fetchProjects() async throws(DDEVServiceError) -> [DDEVProject] {
         guard let path = await resolveExecutablePath() else {
-            throw DDEVServiceError.notInstalled
+            throw .notInstalled
         }
-        let output = try await run(path, "list", "-j")
-        let response = try JSONDecoder().decode(DDEVListResponse.self, from: Data(output.utf8))
-        return response.raw
+        do {
+            let output = try await run(path, "list", "-j")
+            return try JSONDecoder().decode(DDEVListResponse.self, from: Data(output.utf8)).raw
+        } catch {
+            throw .invalidOutput(underlying: error)
+        }
     }
 
     private static func resolveExecutablePath() async -> String? {

@@ -1,4 +1,3 @@
-import Foundation
 import Observation
 
 @Observable
@@ -6,15 +5,15 @@ import Observation
 final class ListModel {
     var projects: [DDEVProject] = []
     var isLoading = false
-    var errorMessage: String?
+    var error: DDEVServiceError?
 
     func fetchProjects() async {
         isLoading = true
-        errorMessage = nil
+        error = nil
         do {
             projects = try await DDEVService.fetchProjects()
         } catch {
-            errorMessage = error.localizedDescription
+            self.error = error
             projects = []
         }
         isLoading = false
