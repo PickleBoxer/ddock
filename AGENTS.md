@@ -5,6 +5,10 @@ projects and their running state, and opens a Settings/About window. Built with 
 language mode) and **SwiftUI** only (no AppKit window controllers), runs as a `MenuBarExtra`
 accessory. Targets **macOS 26.5+**, builds with the **Xcode 26** toolchain.
 
+The longer-term vision — a fuller DDEV/Docker/Homebrew manager — lives in
+[`docs/roadmap.md`](docs/roadmap.md). Everything above describes what's actually built today; don't
+assume anything in the roadmap exists yet.
+
 - **Build:** `DDock.xcodeproj` is a standard Xcode project — no XcodeGen, no `Package.swift`. The
   target uses a filesystem-synchronized group (`PBXFileSystemSynchronizedRootGroup`), so adding,
   moving, or deleting a `.swift` file under `DDock/` is picked up automatically; there is nothing to
@@ -26,12 +30,17 @@ accessory. Targets **macOS 26.5+**, builds with the **Xcode 26** toolchain.
 - Respect Swift's actor isolation model; keep expensive/blocking work off the main actor.
 - Remove dead code rather than adding compatibility layers. Leave the codebase cleaner than you
   found it.
+- Follow the [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/)
+  and [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines).
+  `struct` by default, `final class` only where reference semantics are actually needed (e.g.
+  `@Observable` models), one responsibility per type.
 - Comments are single-line — no stacked/multi-line blocks. Only comment the non-obvious (a _why_, a
   gotcha, a load-bearing invariant); never restate the code.
 
 ## Architecture
 
-Full detail: [`docs/architecture.md`](docs/architecture.md).
+Full detail: [`docs/architecture.md`](docs/architecture.md), [`docs/ddev.md`](docs/ddev.md),
+[`docs/list.md`](docs/list.md).
 
 - **Feature-based structure.** `Features/` is organized by user-facing capability (`List`,
   `Settings`, `About`), not by technical layer. Each feature owns its views and, where it has one,
@@ -39,8 +48,9 @@ Full detail: [`docs/architecture.md`](docs/architecture.md).
 - **Core holds cross-cutting infrastructure.** `Core/Services/DDEVService.swift` (DDEV binary
   discovery + `ddev list` execution) and `Core/Models/DDEVProject.swift` (the DDEV domain model,
   decoded from `ddev list -j`) are depended on by more than one feature, so they live in `Core/`,
-  not inside a single feature folder.
-- **No `Shared/` folder yet.** There is currently nothing generic enough to justify one. See
+  not inside a single feature folder. Detail: [`docs/ddev.md`](docs/ddev.md).
+- **No `Shared/` folder yet.** There is currently nothing generic enough to justify one, and it's
+  deliberately not pre-scaffolded with empty categories. See
   [`docs/architecture.md`](docs/architecture.md#when-to-add-shared) for the rule on when to add it
   back.
 - **Entry point.** `App/DDockApp.swift` (`@main`) declares the `MenuBarExtra`, `Settings`, and two
@@ -65,4 +75,10 @@ DDock/
 ## Additional Documentation
 
 - [`docs/architecture.md`](docs/architecture.md) — app wiring, Core/Features boundary,
-  concurrency, DDEV integration flow.
+  concurrency.
+- [`docs/ddev.md`](docs/ddev.md) — DDEVService, the DDEV domain model, App Sandbox constraint.
+- [`docs/list.md`](docs/list.md) — the project list feature (view, model, states).
+- [`docs/roadmap.md`](docs/roadmap.md) — long-term vision beyond today's DDock (Dashboard,
+  Containers, Docker/Homebrew integration, etc.), annotated with what's fact-checked against
+  current Swift 6/SwiftUI practice and what's still an open decision. Not built; not a spec to
+  implement from as-is.
