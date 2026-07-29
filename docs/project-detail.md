@@ -1,41 +1,45 @@
 # Project detail
 
-Per-project detail dialog, opened by tapping a project in the Project List. Owned by
-`Features/ProjectDetail/ProjectDetailView.swift` and `ProjectDetailModel.swift`.
+Per-project detail window, opened from the Project List's info button. Owned by
+`Features/ProjectDetail/ProjectDetailView.swift`, `ProjectDetailModel.swift`, and
+`ProjectDetailWindowManager.swift`.
 
 ## Wiring
 
-`ListView` tracks `@State private var selectedProject: DDEVProject?`; each row is wrapped in a
-`Button` that sets it on tap. A `.sheet(item: $selectedProject)` presents
-`ProjectDetailView(projectName:)` as a dialog — `DDEVProject`'s existing `Identifiable`
-conformance is what `.sheet(item:)` needs. `ProjectDetailView` wraps its content in a
-`NavigationStack` with a "Done" toolbar button (`@Environment(\.dismiss)`) — macOS sheets have no
-swipe-to-dismiss, so this is the only way to close it.
+A regular, non-modal window per project — not a sheet, panel, or split view. Matches Apple's
+guidance that a fixed-contents "Info window" (not tracking list selection) should be a regular
+window, not a panel; also needed since planned editing wants a window that outlives the list.
 
-`.task(id: model.projectName)` (not a bare `.task`) drives the fetch — restarts whenever the id
-changes, which is a documented guarantee; a plain `.task`'s "runs on appearance" semantics were
-ambiguous enough in an earlier version of this feature (a `NavigationSplitView` detail pane) to
-leave a real blank-render bug, fixed by moving to a dialog instead.
+`ProjectDetailWindowManager` (`NSObject & NSWindowDelegate`) keeps a `[DDEVProject.ID: NSWindow]`
+dictionary, unlike the singleton windows in `AuxWindowController` (Settings/About/List) — several
+projects can be open side by side. `show(_:)` refocuses an open window or creates one hosting
+`ProjectDetailView(projectName:)`; `windowWillClose(_:)` removes it from the dictionary (keyed by
+`NSUserInterfaceItemIdentifier` = `project.id`), so closing fully tears the window down and
+reopening later fetches fresh data. `ListView` holds `detailWindows: ProjectDetailWindowManager`,
+injected from `AppDelegate` the same way `model` is. Window sizing lives in the manager, not the
+view.
+
+`.task(id: model.projectName)` (not a bare `.task`) drives the fetch.
+
+## Layout
+
+Header: the project type's logo — or, since none are bundled yet, the type name as text (add a
+`logo-<type>` asset to `Assets.xcassets` and it's picked up automatically) — beside the project
+name. Below that, a `TabView`: Runtime (always), Database/Services/URLs (only when that data
+exists). Database values use `.textSelection(.enabled)` for copying into a DB client.
 
 ## Model
 
-`ProjectDetailModel` (`@Observable`, `@MainActor`) is **not** shared like `ListModel` — a fresh
-instance per sheet presentation, since only one project's detail is ever shown at a time.
-`isLoading` starts `true`, not `false`: a freshly-created instance is always about to fetch, and
-starting `false` left a gap (not loading, no error, no detail) matching none of the view's render
-branches until the fetch actually started — the direct cause of the blank-render bug above.
+`ProjectDetailModel` (`@Observable`, `@MainActor`) is a fresh instance per window, not shared like
+`ListModel`. `isLoading` starts `true` since a freshly-created instance is always about to fetch.
 `fetchDetail()` calls `DDEVService.describe(projectName)`.
 
 ## The `DDEVProjectDetail` model
 
-Decoded from `ddev describe <project> -j`, a richer payload than `ddev list -j`: PHP/Node
-versions, performance mode, full database credentials (`DDEVDatabaseInfo`), and one
-`DDEVServiceDetail` per Docker container (web, db, redis, etc. — image, status, ports).
+Decoded from `ddev describe <project> -j` — richer than `ddev list -j`: PHP/Node versions,
+performance mode, database credentials, one `DDEVServiceDetail` per container. The model captures
+the full payload; the view shows a subset today — add a tab or field for more, no model changes
+needed.
 
-The model captures the full payload; `ProjectDetailView` only displays a subset today (Runtime,
-Database, Services, URLs). Add sections to the view for more fields — no service or model changes
-needed, they're already decoded.
-
-`DDEVServiceDetail.status` is a Docker container state ("running", "exited") — a different
-vocabulary from `DDEVStatus` (which describes the whole project), so it's a plain `String`, not
-force-fit onto that enum.
+`DDEVServiceDetail.status` is a Docker container state, a different vocabulary from `DDEVStatus`,
+so it stays a plain `String` rather than reusing that enum.

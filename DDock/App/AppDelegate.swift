@@ -10,6 +10,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// read and refresh this same `ListModel`, so they never show conflicting data.
     private let projectsModel = ListModel()
 
+    /// Opens one independent window per project - several can be open side by side, unlike the
+    /// singleton `AuxWindowController` windows below.
+    private let projectDetailWindows = ProjectDetailWindowManager()
+
     private lazy var aboutWindow = AuxWindowController(
         title: "About DDock",
         sizing: .fixed(NSSize(width: 280, height: 160)),
@@ -23,9 +27,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     )
 
     private lazy var projectListWindow = AuxWindowController(
-        title: "DDock Project List",
-        sizing: .resizable(minSize: NSSize(width: 400, height: 250)),
-        content: { [projectsModel] in ListView(model: projectsModel) }
+        title: "Project List",
+        sizing: .resizable(minSize: NSSize(width: 520, height: 420)),
+        content: { [projectsModel, projectDetailWindows] in ListView(model: projectsModel, detailWindows: projectDetailWindows) }
     )
 
     private lazy var contextMenu: NSMenu = {

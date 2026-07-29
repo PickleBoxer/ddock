@@ -34,14 +34,26 @@ one instance, whichever triggers a fetch first updates data the other already di
 - **Loading** — centered `ProgressView`.
 - **Error** — headline + message, then a case-specific action: `.notInstalled` links to installing
   DDEV; `.invalidOutput` offers "Retry".
-- **Loaded** — a full-width `List` of `ProjectRow`, each wrapped in a `Button` (`.buttonStyle(.plain)`
-  so it doesn't look like a button). Tapping one sets `selectedProject`, which drives a
-  `.sheet(item:)` presenting [`ProjectDetailView`](project-detail.md) as a dialog — not a
-  side-by-side detail pane; `DDEVProject`'s existing `Identifiable` conformance is what
-  `.sheet(item:)` needs, no extra plumbing.
+- **No projects** / **no search results** — `ContentUnavailableView` (the latter via
+  `.search(text:)`).
+- **Loaded** — a native `Table` wrapped in a `NavigationStack` (for `.searchable`'s toolbar
+  placement), four columns: Status (icon + full `DDEVStatus` text — Running/Paused/Stopped/
+  Starting/Stopping/Unknown, mapped by a private `DDEVStatus` extension kept local to this file so
+  the Core model stays UI-agnostic), Name (project name + folder path as a two-line cell — this is
+  what makes rows taller, driven by content, not a fixed row-height hack), Domain (`primaryURL`,
+  prefixed with a lock icon when it's `https`), and Type (monospaced badge).
 
-`ProjectRow`: green/gray dot from `isRunning`, name, `primaryURL` or `location` as secondary text,
-`type` as an uppercase monospaced badge.
+  `Table(filteredProjects, selection: $tableSelection)` gives native single-row selection/highlight
+  on click. Opening [`ProjectDetailView`](project-detail.md) is **not** tied to row selection — a
+  dedicated trailing "info" column (`Image(systemName: "info.circle")` in a borderless `Button`)
+  calls `detailWindows.show(project)`, which opens (or refocuses) that project's own window via
+  `ProjectDetailWindowManager` — see [project-detail.md](project-detail.md). Clicking elsewhere in
+  a row only selects it. `detailWindows: ProjectDetailWindowManager` is injected the same way
+  `model` is, from `AppDelegate`.
+
+`ProjectRow` (single-line dot + name/URL + type badge) still exists but is no longer used by
+`ListView` — it's `ProjectsStatusView`'s row style for the menu-bar popup, a different, more
+compact view.
 
 ## Future: `Projects`
 
