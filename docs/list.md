@@ -20,11 +20,15 @@ never disagree. `AppDelegate` triggers the fetch explicitly (`showProjectList()`
 no JSON handling, no knowledge of `ddev`. The typed error is caught with no cast (see
 [ddev.md](ddev.md#errors)) and stored as-is.
 
-**Stale-while-revalidate.** `fetchProjects()` sets `isLoading = true` only on a genuinely first
-load (a private `hasLoadedOnce` flag, not `projects.isEmpty` — an empty result is still a valid
-loaded state). A background refresh that fails doesn't clear cached data or surface the error;
-only a fetch with nothing loaded yet does either. Since `ListView` and `ProjectsStatusView` share
-one instance, whichever triggers a fetch first updates data the other already displays.
+**Stale-while-revalidate.** `isLoading` starts `true`, not `false` — `ListModel` is constructed
+once at app launch (`AppDelegate.projectsModel`), before its first fetch is ever triggered, so
+starting `false` let the menu/window's first render land in the "no projects" branch for the gap
+before that first fetch's `isLoading = true` took effect (shown before the spinner instead of
+after). `fetchProjects()` only sets `isLoading = true` again on a genuinely first load (a private
+`hasLoadedOnce` flag, not `projects.isEmpty` — an empty result is still a valid loaded state). A
+background refresh that fails doesn't clear cached data or surface the error; only a fetch with
+nothing loaded yet does either. Since `ListView` and `ProjectsStatusView` share one instance,
+whichever triggers a fetch first updates data the other already displays.
 
 ## View states
 
