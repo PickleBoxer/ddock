@@ -44,18 +44,22 @@ struct ListView: View {
 
 struct ProjectRow: View {
     let project: DDEVProject
-    
+
     var body: some View {
         HStack(spacing: 12) {
             Circle()
                 .fill(project.isRunning ? Color.green : Color.secondary)
                 .frame(width: 8, height: 8)
-            
+
             VStack(alignment: .leading, spacing: 2) {
                 Text(project.name)
                     .font(.body)
-                if let url = project.primaryUrl, !url.isEmpty {
+                if let url = project.primaryURL, !url.isEmpty {
                     Text(url)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                } else {
+                    Text(project.location)
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }

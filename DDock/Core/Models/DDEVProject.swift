@@ -1,38 +1,34 @@
-//
-//  DDEVProject.swift
-//  DDock
-//
-//  Created by Matic Vertačnik on 28. 7. 2026.
-//
-
 import Foundation
 
 struct DDEVProject: Identifiable, Sendable, Decodable {
-    // Required for SwiftUI List components
-    let id = UUID()
-    
+    var id: String { name }
+
     let name: String
-    let status: String
-    let primaryUrl: String?
+    let status: DDEVStatus
+    let location: String
+    let primaryURL: String?
     let type: String
-    
-    // Explicit map matching the exact keys found in DDEV's "raw" payload array
+
     enum CodingKeys: String, CodingKey {
-        case name
-        case status
-        case primaryUrl = "primary_url"
-        case type
+        case name, status, type
+        case location = "shortroot"
+        case primaryURL = "primary_url"
     }
-    
-    var isRunning: Bool {
-        status.lowercased() == "running" || status.lowercased().contains("ok")
+
+    var isRunning: Bool { status == .running }
+}
+
+enum DDEVStatus: String, Sendable, Decodable {
+    case running, paused, stopped, starting, stopping
+    case unknown
+
+    init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer().decode(String.self)
+        self = DDEVStatus(rawValue: value) ?? .unknown
     }
 }
 
-/// Matches the root wrapper mapping of the raw terminal execution
+/// `ddev list -j` wraps the project array in a JSON-logging envelope; only `raw` is used.
 struct DDEVListResponse: Sendable, Decodable {
-    let level: String
-    let msg: String
     let raw: [DDEVProject]
-    let time: String
 }

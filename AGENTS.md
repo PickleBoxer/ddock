@@ -33,10 +33,10 @@ Full detail: [`docs/architecture.md`](docs/architecture.md).
 - **Feature-based structure.** `Features/` is organized by user-facing capability (`List`,
   `Settings`, `About`), not by technical layer. Each feature owns its views and, where it has one,
   its `@Observable` view model.
-- **Core holds cross-cutting infrastructure.** `Core/Services/ShellService.swift` (DDEV CLI
-  discovery + execution) and `Core/Models/DDEVProject.swift` (the DDEV domain model, decoded from
-  `ddev list -j`) are depended on by more than one feature, so they live in `Core/`, not inside a
-  single feature folder.
+- **Core holds cross-cutting infrastructure.** `Core/Services/DDEVService.swift` (DDEV binary
+  discovery + `ddev list` execution) and `Core/Models/DDEVProject.swift` (the DDEV domain model,
+  decoded from `ddev list -j`) are depended on by more than one feature, so they live in `Core/`,
+  not inside a single feature folder.
 - **No `Shared/` folder yet.** There is currently nothing generic enough to justify one. See
   [`docs/architecture.md`](docs/architecture.md#when-to-add-shared) for the rule on when to add it
   back.
@@ -51,7 +51,7 @@ DDock/
 ├── App/            — @main entry point (MenuBarExtra + window scenes)
 ├── Core/
 │   ├── Models/     — domain models shared across features (DDEVProject, DDEVListResponse)
-│   └── Services/   — cross-cutting infrastructure (ShellService: DDEV CLI discovery/exec)
+│   └── Services/   — cross-cutting infrastructure (DDEVService: DDEV discovery/exec)
 ├── Features/
 │   ├── List/       — ListView + ListModel (project list window)
 │   ├── Settings/   — SettingsView (native Settings scene)
