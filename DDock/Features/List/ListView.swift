@@ -6,6 +6,7 @@ struct ListView: View {
     let model: ListModel
     let detailWindows: ProjectDetailWindowManager
     @State private var searchText = ""
+    @State private var openInError: OpenInServiceError?
 
     private var filteredProjects: [DDEVProject] {
         guard !searchText.isEmpty else { return model.projects }
@@ -19,6 +20,54 @@ struct ListView: View {
         NavigationStack {
             content
                 .searchable(text: $searchText, placement: .toolbar, prompt: "Search Projects")
+        }
+        .alert(
+            "Couldn't Complete Action",
+            isPresented: Binding(get: { openInError != nil }, set: { if !$0 { openInError = nil } }),
+            presenting: openInError
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { error in
+            Text(error.localizedDescription)
+        }
+    }
+
+    /// Same order/copy as `ProjectDetailView`'s toolbar. No persistent row highlight - plain
+    /// `.contextMenu` already dismisses its transient press-state the moment the menu closes,
+    /// consistent with this table having no `selection:` binding (see `ListModel`/`ListView`
+    /// docs).
+    @ViewBuilder
+    private func openInMenu(for project: DDEVProject) -> some View {
+        Button {
+            openInTerminal(path: project.approot)
+        } label: {
+            Label("Open in Terminal", systemImage: "terminal")
+        }
+        Button {
+            OpenInService.openInFinder(path: project.approot)
+        } label: {
+            Label("Open in Finder", systemImage: "folder")
+        }
+        Button {
+            openInEditor(path: project.approot)
+        } label: {
+            Label("Open in Editor", systemImage: "chevron.left.forwardslash.chevron.right")
+        }
+    }
+
+    private func openInTerminal(path: String) {
+        do {
+            try OpenInService.openInTerminal(path: path)
+        } catch {
+            openInError = error
+        }
+    }
+
+    private func openInEditor(path: String) {
+        do {
+            try OpenInService.openInEditor(path: path)
+        } catch {
+            openInError = error
         }
     }
 
@@ -65,6 +114,7 @@ struct ListView: View {
                         .accessibilityLabel(project.status.displayName)
                         .contentShape(Rectangle())
                         .onTapGesture { detailWindows.show(project) }
+                        .contextMenu { openInMenu(for: project) }
                 }
                 .width(36)
 
@@ -78,6 +128,7 @@ struct ListView: View {
                     .padding(.vertical, 6)
                     .contentShape(Rectangle())
                     .onTapGesture { detailWindows.show(project) }
+                    .contextMenu { openInMenu(for: project) }
                 }
 
                 TableColumn("Domain") { project in
@@ -96,12 +147,14 @@ struct ListView: View {
                     .foregroundStyle(.secondary)
                     .contentShape(Rectangle())
                     .onTapGesture { detailWindows.show(project) }
+                    .contextMenu { openInMenu(for: project) }
                 }
 
                 TableColumn("Type") { project in
                     ProjectTypeBadge(type: project.type, size: .compact)
                         .contentShape(Rectangle())
                         .onTapGesture { detailWindows.show(project) }
+                        .contextMenu { openInMenu(for: project) }
                 }
                 .width(70)
             }
