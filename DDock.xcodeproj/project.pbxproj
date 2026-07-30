@@ -253,6 +253,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "DDock uses this to open a new window in your default terminal application, already in your project's folder.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Matic Vertačnik.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -280,6 +281,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "DDock uses this to open a new window in your default terminal application, already in your project's folder.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Matic Vertačnik.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
