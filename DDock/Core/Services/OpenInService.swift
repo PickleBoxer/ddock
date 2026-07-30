@@ -74,8 +74,11 @@ enum OpenInService {
         )
     }
 
+    /// Opens the project folder itself, showing its contents - not
+    /// `activateFileViewerSelecting(_:)`, which reveals it *selected inside its parent* (Finder's
+    /// "Reveal in Finder" semantics), one level too high for this action.
     static func openInFinder(path: String) {
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+        NSWorkspace.shared.open(URL(fileURLWithPath: path, isDirectory: true))
     }
 
     /// Detects the user's default terminal via LaunchServices' shell-script handler (see

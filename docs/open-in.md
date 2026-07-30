@@ -16,7 +16,9 @@ context menu), and `Features/Settings/SettingsView.swift` (editor picker).
   underlying `UserDefaults` key. `SettingsView`'s `Picker` binds a local `@State` mirror to it
   (same pattern as `LaunchAtLoginService`/`isLaunchAtLoginEnabled`), rather than `@AppStorage`
   declared in multiple places.
-- `openInFinder(path:)` — `NSWorkspace.shared.activateFileViewerSelecting(_:)`, never fails.
+- `openInFinder(path:)` — `NSWorkspace.shared.open(_:)`, opening the project folder into its own
+  contents (not `activateFileViewerSelecting(_:)`, which reveals it selected one level up, inside
+  its parent — "Reveal in Finder" semantics, not "open into"). Never fails.
 - `openInEditor(path:) throws(OpenInServiceError)` — resolves `selectedEditorBundleID` to a
   launchable URL and opens `path` with it.
 - `openInTerminal(path:) throws(OpenInServiceError)` — see below.
