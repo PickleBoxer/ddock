@@ -54,6 +54,13 @@ documented AppleScript surface:
   $SHELL -l"` — iTerm2's `command` *replaces* the session's startup entirely, so without `exec
   $SHELL -l` the window would just `cd` and immediately close.
 
+`activate` runs *after* the window-creating command in both scripts, not before. Sent first on a
+terminal that isn't already running, `activate` alone launches it through its normal startup path
+— which opens its own default window — before the window-creating command opens a second one:
+one launch, two windows. Sending the window-creating command first launches the app targeting
+exactly that command, so only one window is ever created; `activate` afterward just brings it to
+the front.
+
 Any other detected default — or nothing registered — falls back to scripting Terminal.app
 directly, the one terminal DDock can always reach. The path is escaped as an AppleScript string
 literal in Swift (`appleScriptStringLiteral(_:)`); the actual shell-quoting happens at script

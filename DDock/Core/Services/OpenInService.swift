@@ -88,25 +88,54 @@ enum OpenInService {
     /// reach via a documented, stable AppleScript dictionary.
     static func openInTerminal(path: String) throws(OpenInServiceError) {
         let iTermBundleID = "com.googlecode.iterm2"
+        let terminalBundleID = "com.apple.Terminal"
         let detectedBundleID = NSWorkspace.shared.urlForApplication(toOpen: .shellScript)
             .flatMap { Bundle(url: $0)?.bundleIdentifier }
+        let usesITerm = detectedBundleID == iTermBundleID
+        let targetBundleID = usesITerm ? iTermBundleID : terminalBundleID
 
+        // A cold-launched Terminal/iTerm2 already has its own default startup window by the time
+        // our script's window-creating command runs - asking it to create *another* window on
+        // top of that gives two. Confirmed empirically (osascript, this machine): quitting
+        // Terminal first, then `do script "cd ..."` after `activate`, opens 2 windows every time.
+        // Only when the app was already running does that plain command give exactly the one new
+        // window wanted; when it wasn't, the fix is to target the window the launch already
+        // created (Terminal: `in window 1`; iTerm2: `current window`/`current session`) instead
+        // of asking for another. iTerm2's branch is the same fix mirrored, not independently
+        // verified - iTerm2 isn't installed on this machine.
+        let wasAlreadyRunning = !NSRunningApplication.runningApplications(withBundleIdentifier: targetBundleID).isEmpty
         let pathLiteral = appleScriptStringLiteral(path)
         let script: String
-        if detectedBundleID == iTermBundleID {
-            script = """
-            tell application "iTerm2"
-                activate
-                create window with default profile command "cd " & quoted form of \(pathLiteral) & " && exec $SHELL -l"
-            end tell
-            """
+        if usesITerm {
+            let command = "\"cd \" & quoted form of \(pathLiteral) & \" && exec $SHELL -l\""
+            script = wasAlreadyRunning
+                ? """
+                  tell application "iTerm2"
+                      create window with default profile command \(command)
+                      activate
+                  end tell
+                  """
+                : """
+                  tell application "iTerm2"
+                      activate
+                      tell current window to tell current session to write text \(command)
+                  end tell
+                  """
         } else {
-            script = """
-            tell application "Terminal"
-                activate
-                do script "cd " & quoted form of \(pathLiteral)
-            end tell
-            """
+            let command = "\"cd \" & quoted form of \(pathLiteral)"
+            script = wasAlreadyRunning
+                ? """
+                  tell application "Terminal"
+                      do script \(command)
+                      activate
+                  end tell
+                  """
+                : """
+                  tell application "Terminal"
+                      activate
+                      do script \(command) in window 1
+                  end tell
+                  """
         }
 
         guard let appleScript = NSAppleScript(source: script) else {
