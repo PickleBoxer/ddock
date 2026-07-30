@@ -10,16 +10,18 @@ final class ProjectDetailModel {
     // branches until .task ran, rendering blank in the meantime.
     var isLoading = true
     var error: DDEVServiceError?
+    private let ddevService: DDEVService
 
-    init(projectName: String) {
+    init(projectName: String, ddevService: DDEVService) {
         self.projectName = projectName
+        self.ddevService = ddevService
     }
 
     func fetchDetail() async {
         isLoading = true
         error = nil
         do {
-            detail = try await DDEVService.describe(projectName)
+            detail = try await ddevService.describe(projectName)
         } catch {
             self.error = error
             detail = nil

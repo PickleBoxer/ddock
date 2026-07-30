@@ -7,8 +7,8 @@ struct ProjectDetailView: View {
     @State private var model: ProjectDetailModel
     @State private var openInError: OpenInServiceError?
 
-    init(projectName: String) {
-        _model = State(initialValue: ProjectDetailModel(projectName: projectName))
+    init(projectName: String, ddevService: DDEVService) {
+        _model = State(initialValue: ProjectDetailModel(projectName: projectName, ddevService: ddevService))
     }
 
     var body: some View {

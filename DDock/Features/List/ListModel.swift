@@ -11,13 +11,18 @@ final class ListModel {
     var isLoading = true
     var error: DDEVServiceError?
     private var hasLoadedOnce = false
+    private let ddevService: DDEVService
+
+    init(ddevService: DDEVService) {
+        self.ddevService = ddevService
+    }
 
     func fetchProjects() async {
         if !hasLoadedOnce {
             isLoading = true
         }
         do {
-            projects = try await DDEVService.fetchProjects()
+            projects = try await ddevService.fetchProjects()
             error = nil
             hasLoadedOnce = true
         } catch {

@@ -6,13 +6,19 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
 
+    /// Composition root - constructed once, injected explicitly into whatever needs a tool
+    /// service. See `Container` and `.scratch/app-startup/issues/04-composition-root-design.md`.
+    private let container = Container()
+
     /// Single shared instance - `ProjectsStatusView` (the menu) and `ListView` (the window) both
-    /// read and refresh this same `ListModel`, so they never show conflicting data.
-    private let projectsModel = ListModel()
+    /// read and refresh this same `ListModel`, so they never show conflicting data. `lazy`, not a
+    /// plain `let`, since it now needs `container` (available only once `self` is fully
+    /// constructed).
+    private lazy var projectsModel = ListModel(ddevService: container.ddevService)
 
     /// Opens one independent window per project - several can be open side by side, unlike the
     /// singleton `AuxWindowController` windows below.
-    private let projectDetailWindows = ProjectDetailWindowManager()
+    private lazy var projectDetailWindows = ProjectDetailWindowManager(ddevService: container.ddevService)
 
     private lazy var aboutWindow = AuxWindowController(
         title: "About DDock",
@@ -23,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var settingsWindow = AuxWindowController(
         title: "DDock Settings",
         sizing: .autoFit,
-        content: { SettingsView() }
+        content: { [container] in SettingsView(ddevService: container.ddevService) }
     )
 
     private lazy var projectListWindow = AuxWindowController(

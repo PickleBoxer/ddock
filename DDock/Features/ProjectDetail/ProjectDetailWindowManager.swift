@@ -9,6 +9,11 @@ import SwiftUI
 @MainActor
 final class ProjectDetailWindowManager: NSObject, NSWindowDelegate {
     private var windows: [DDEVProject.ID: NSWindow] = [:]
+    private let ddevService: DDEVService
+
+    init(ddevService: DDEVService) {
+        self.ddevService = ddevService
+    }
 
     func show(_ project: DDEVProject) {
         if let existing = windows[project.id] {
@@ -17,7 +22,9 @@ final class ProjectDetailWindowManager: NSObject, NSWindowDelegate {
             return
         }
 
-        let hosting = NSHostingController(rootView: ProjectDetailView(projectName: project.name))
+        let hosting = NSHostingController(
+            rootView: ProjectDetailView(projectName: project.name, ddevService: ddevService)
+        )
         let window = NSWindow(contentViewController: hosting)
         window.title = project.name
         window.identifier = NSUserInterfaceItemIdentifier(project.id)

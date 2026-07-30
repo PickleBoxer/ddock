@@ -16,20 +16,22 @@ extension DDEVServiceError: LocalizedError {
     }
 }
 
-enum DDEVService {
-    private static let commonPaths = [
+/// `final class`, not `struct`: the resolved-path cache must stay consistent across every holder
+/// (injected via `Container`), which value semantics would fork on copy.
+final class DDEVService: ToolDetecting {
+    private let commonPaths = [
         "/opt/homebrew/bin/ddev",  // Apple Silicon Homebrew
         "/usr/local/bin/ddev",     // Intel Mac Homebrew / Manual
         "/opt/local/bin/ddev"      // MacPorts
     ]
 
-    private static var resolvedPath: String?
+    private var resolvedPath: String?
 
-    static func isInstalled() async -> Bool {
-        await resolveExecutablePath() != nil
+    func status() async -> ToolStatus {
+        await resolveExecutablePath() != nil ? .ready : .notInstalled
     }
 
-    static func fetchProjects() async throws(DDEVServiceError) -> [DDEVProject] {
+    func fetchProjects() async throws(DDEVServiceError) -> [DDEVProject] {
         guard let path = await resolveExecutablePath() else {
             throw .notInstalled
         }
@@ -41,7 +43,7 @@ enum DDEVService {
         }
     }
 
-    static func describe(_ projectName: String) async throws(DDEVServiceError) -> DDEVProjectDetail {
+    func describe(_ projectName: String) async throws(DDEVServiceError) -> DDEVProjectDetail {
         guard let path = await resolveExecutablePath() else {
             throw .notInstalled
         }
@@ -53,7 +55,7 @@ enum DDEVService {
         }
     }
 
-    private static func resolveExecutablePath() async -> String? {
+    private func resolveExecutablePath() async -> String? {
         if let resolvedPath { return resolvedPath }
 
         if let found = commonPaths.first(where: FileManager.default.fileExists) {
@@ -68,7 +70,7 @@ enum DDEVService {
         return path
     }
 
-    private static func run(_ executable: String, _ arguments: String...) async throws -> String {
+    private func run(_ executable: String, _ arguments: String...) async throws -> String {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments

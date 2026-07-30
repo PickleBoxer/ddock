@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct SettingsView: View {
+    let ddevService: DDEVService
+
     @State private var isDDEVInstalled = false
     @State private var isChecking = true
     @State private var isLaunchAtLoginEnabled = LaunchAtLoginService.isEnabled
@@ -68,7 +70,7 @@ struct SettingsView: View {
         }
         .padding(20)
         .task {
-            isDDEVInstalled = await DDEVService.isInstalled()
+            isDDEVInstalled = await ddevService.status() == .ready
             isChecking = false
         }
     }
