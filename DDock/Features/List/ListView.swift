@@ -5,7 +5,6 @@ import SwiftUI
 struct ListView: View {
     let model: ListModel
     let detailWindows: ProjectDetailWindowManager
-    @State private var tableSelection: DDEVProject.ID?
     @State private var searchText = ""
 
     private var filteredProjects: [DDEVProject] {
@@ -57,15 +56,17 @@ struct ListView: View {
         } else if filteredProjects.isEmpty {
             ContentUnavailableView.search(text: searchText)
         } else {
-            Table(filteredProjects, selection: $tableSelection) {
+            Table(filteredProjects) {
                 TableColumn("Status") { project in
-                    Label(project.status.displayName, systemImage: project.status.symbolName)
+                    Image(systemName: project.status.symbolName)
                         .foregroundStyle(project.status.tint)
                         .font(.callout)
-                        .labelStyle(.titleAndIcon)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .accessibilityLabel(project.status.displayName)
+                        .contentShape(Rectangle())
+                        .onTapGesture { detailWindows.show(project) }
                 }
-                .width(100)
+                .width(36)
 
                 TableColumn("Name") { project in
                     VStack(alignment: .leading, spacing: 2) {
@@ -75,6 +76,8 @@ struct ListView: View {
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                    .onTapGesture { detailWindows.show(project) }
                 }
 
                 TableColumn("Domain") { project in
@@ -91,29 +94,16 @@ struct ListView: View {
                         }
                     }
                     .foregroundStyle(.secondary)
+                    .contentShape(Rectangle())
+                    .onTapGesture { detailWindows.show(project) }
                 }
 
                 TableColumn("Type") { project in
-                    Text(project.type.uppercased())
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 2)
-                        .background(Color(.controlBackgroundColor))
-                        .cornerRadius(4)
+                    ProjectTypeBadge(type: project.type, size: .compact)
+                        .contentShape(Rectangle())
+                        .onTapGesture { detailWindows.show(project) }
                 }
                 .width(70)
-
-                TableColumn("") { project in
-                    Button {
-                        detailWindows.show(project)
-                    } label: {
-                        Image(systemName: "info.circle")
-                    }
-                    .buttonStyle(.borderless)
-                    .help("Show project details")
-                }
-                .width(28)
             }
         }
     }

@@ -112,33 +112,55 @@ struct ProjectDetailView: View {
         }
     }
 
-    /// Type logo on the left - falls back to the type name itself when no `logo-<type>` asset
-    /// exists (e.g. `logo-laravel`, `logo-php` in `Assets.xcassets`; add more the same way, no
-    /// code changes needed) - and the project name beside it. Bundled logos are wordmarks (wide,
-    /// not square), so the frame constrains height only and lets width follow the asset's own
-    /// aspect ratio, capped so a very wide mark can't crowd out the project name.
+    /// Type logo on the left, the project name beside it.
     @ViewBuilder
     private func header(for detail: DDEVProjectDetail) -> some View {
         HStack(spacing: 12) {
-            if let logo = NSImage(named: "logo-\(detail.type.lowercased())") {
-                Image(nsImage: logo)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(height: 28)
-                    .frame(maxWidth: 100)
-            } else {
-                Text(detail.type.uppercased())
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
-                    .background(Color(.controlBackgroundColor))
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-            }
+            ProjectTypeBadge(type: detail.type, size: .header)
 
             Text(model.projectName)
                 .font(.title3)
                 .fontWeight(.semibold)
+        }
+    }
+}
+
+/// Project type logo - falls back to the type name itself when no `logo-<type>` asset exists
+/// (e.g. `logo-laravel`, `logo-php` in `Assets.xcassets`; add more the same way, no code changes
+/// needed). Used by `ProjectDetailView`'s header and `ListView`'s Type column - lives here rather
+/// than a `Shared/` folder since exactly two features use it (see
+/// `docs/architecture.md#when-to-add-shared`). Bundled logos are wordmarks (wide, not square), so
+/// the frame constrains height only and lets width follow the asset's own aspect ratio.
+struct ProjectTypeBadge: View {
+    enum Size {
+        case compact
+        case header
+
+        fileprivate var logoHeight: CGFloat { self == .compact ? 18 : 28 }
+        fileprivate var maxLogoWidth: CGFloat { self == .compact ? 60 : 100 }
+        fileprivate var fallbackFontSize: CGFloat { self == .compact ? 9 : 11 }
+        fileprivate var fallbackPadding: (h: CGFloat, v: CGFloat) { self == .compact ? (4, 2) : (8, 6) }
+        fileprivate var fallbackCornerRadius: CGFloat { self == .compact ? 4 : 6 }
+    }
+
+    let type: String
+    var size: Size = .header
+
+    var body: some View {
+        if let logo = NSImage(named: "logo-\(type.lowercased())") {
+            Image(nsImage: logo)
+                .resizable()
+                .scaledToFit()
+                .frame(height: size.logoHeight)
+                .frame(maxWidth: size.maxLogoWidth)
+        } else {
+            Text(type.uppercased())
+                .font(.system(size: size.fallbackFontSize, weight: .bold, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, size.fallbackPadding.h)
+                .padding(.vertical, size.fallbackPadding.v)
+                .background(Color(.controlBackgroundColor))
+                .clipShape(RoundedRectangle(cornerRadius: size.fallbackCornerRadius))
         }
     }
 }

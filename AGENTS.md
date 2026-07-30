@@ -36,6 +36,12 @@ Long-term vision: [`docs/roadmap.md`](docs/roadmap.md) — not built yet, don't 
 - Follow [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/)
   and [Apple HIG](https://developer.apple.com/design/human-interface-guidelines). `struct` by
   default, `final class` only where reference semantics are needed, one responsibility per type.
+  **Reading HIG pages:** `developer.apple.com/design/human-interface-guidelines/*` is a
+  JS-rendered SPA - fetching it directly only returns the page title, no guideline text. Fetch the
+  mirrored markdown instead, e.g.
+  `https://raw.githubusercontent.com/tmaasen/apple-dev-mcp/<commit>/content/universal/<page>.md`
+  (or `content/platforms/<platform>/<page>.md`) - find the right path/commit via a web search for
+  the page title plus `apple-dev-mcp`, or browse the repo's `content/` tree.
 - Comments are single-line. Only comment the non-obvious; never restate the code.
 
 ## Architecture

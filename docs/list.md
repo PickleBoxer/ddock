@@ -41,19 +41,24 @@ whichever triggers a fetch first updates data the other already displays.
 - **No projects** / **no search results** — `ContentUnavailableView` (the latter via
   `.search(text:)`).
 - **Loaded** — a native `Table` wrapped in a `NavigationStack` (for `.searchable`'s toolbar
-  placement), four columns: Status (icon + full `DDEVStatus` text — Running/Paused/Stopped/
-  Starting/Stopping/Unknown, mapped by a private `DDEVStatus` extension kept local to this file so
-  the Core model stays UI-agnostic), Name (project name + folder path as a two-line cell — this is
-  what makes rows taller, driven by content, not a fixed row-height hack), Domain (`primaryURL`,
-  prefixed with a lock icon when it's `https`), and Type (monospaced badge).
+  placement), four columns: Status (icon only — full `DDEVStatus` text — Running/Paused/Stopped/
+  Starting/Stopping/Unknown — moved to `.accessibilityLabel` instead of visible text, mapped by a
+  private `DDEVStatus` extension kept local to this file so the Core model stays UI-agnostic),
+  Name (project name + folder path as a two-line cell — this is what makes rows taller, driven by
+  content, not a fixed row-height hack), Domain (`primaryURL`, prefixed with a lock icon when it's
+  `https`), and Type (`ProjectTypeBadge` — a project type logo, or the type name as a fallback
+  badge — shared with [`ProjectDetailView`](project-detail.md#layout)).
 
-  `Table(filteredProjects, selection: $tableSelection)` gives native single-row selection/highlight
-  on click. Opening [`ProjectDetailView`](project-detail.md) is **not** tied to row selection — a
-  dedicated trailing "info" column (`Image(systemName: "info.circle")` in a borderless `Button`)
-  calls `detailWindows.show(project)`, which opens (or refocuses) that project's own window via
-  `ProjectDetailWindowManager` — see [project-detail.md](project-detail.md). Clicking elsewhere in
-  a row only selects it. `detailWindows: ProjectDetailWindowManager` is injected the same way
-  `model` is, from `AppDelegate`.
+  `Table(filteredProjects)` has no `selection:` binding — no row highlighting, no selected state to
+  leave dangling. A single click anywhere in a row (`.onTapGesture` on each data column's cell)
+  calls `detailWindows.show(project)` directly, opening (or refocusing) that project's own window
+  via `ProjectDetailWindowManager`. This was a deliberate choice over persistent row selection: per
+  [Apple's HIG](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables),
+  persistent highlighting is for tables that track "where you are" (hierarchy navigation, or a
+  selection a visible detail pane stays in sync with) — neither applies here, since opening a
+  project's details spawns an independent window rather than updating something in place.
+  `detailWindows: ProjectDetailWindowManager` is injected the same way `model` is, from
+  `AppDelegate`.
 
 `ProjectRow` (single-line dot + name/URL + type badge) still exists but is no longer used by
 `ListView` — it's `ProjectsStatusView`'s row style for the menu-bar popup, a different, more

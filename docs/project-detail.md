@@ -1,8 +1,8 @@
 # Project detail
 
-Per-project detail window, opened from the Project List's info button. Owned by
-`Features/ProjectDetail/ProjectDetailView.swift`, `ProjectDetailModel.swift`, and
-`ProjectDetailWindowManager.swift`.
+Per-project detail window, opened with a single click anywhere in a Project List row — see
+[list.md](list.md#view-states). Owned by `Features/ProjectDetail/ProjectDetailView.swift`,
+`ProjectDetailModel.swift`, and `ProjectDetailWindowManager.swift`.
 
 ## Wiring
 
@@ -23,9 +23,12 @@ view.
 
 ## Layout
 
-Header: the project type's logo — or, since none are bundled yet, the type name as text (add a
-`logo-<type>` asset to `Assets.xcassets` and it's picked up automatically) — beside the project
-name. Below that, a `TabView`: Runtime (always), Database/Services/URLs (only when that data
+Header: `ProjectTypeBadge` (the project type's logo, or the type name as a fallback badge when no
+`logo-<type>` asset exists in `Assets.xcassets` — add one and it's picked up automatically) beside
+the project name. `ProjectTypeBadge` is a top-level view in this file, not private — `ListView`'s
+Type column uses it too (`.compact` size vs. this header's `.header` size); see
+`docs/architecture.md#when-to-add-shared` for why it lives here rather than a `Shared/` folder.
+Below the header, a `TabView`: Runtime (always), Database/Services/URLs (only when that data
 exists). Database values use `.textSelection(.enabled)` for copying into a DB client.
 
 ## Model
