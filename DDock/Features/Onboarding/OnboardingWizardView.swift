@@ -41,24 +41,26 @@ struct OnboardingWizardView: View {
             }
 
             if let tools {
+                Text("Step \(step + 1) of 2").font(.caption).foregroundStyle(.tertiary)
+
                 if step == 0 {
                     toolsStep(tools)
                 } else {
                     preferencesStep
                 }
 
-                Text("Step \(step + 1) of 2").font(.caption).foregroundStyle(.tertiary)
-
-                if step == 1 {
-                    Button("Back") { step = 0 }
-                        .buttonStyle(.borderless)
-                        .font(.footnote)
+                HStack {
+                    if step == 1 {
+                        Button("Back") { step = 0 }
+                            .buttonStyle(.borderless)
+                    }
+                    Spacer()
+                    Button(step == 0 ? "Next" : "Done") {
+                        if step == 0 { step = 1 } else { onDismiss() }
+                    }
+                    .buttonStyle(.borderedProminent)
                 }
-
-                Button(step == 0 ? "Next" : "Done") {
-                    if step == 0 { step = 1 } else { onDismiss() }
-                }
-                .buttonStyle(.borderedProminent)
+                .frame(width: contentWidth)
             } else {
                 ProgressView()
                     .frame(height: 160)
@@ -121,10 +123,7 @@ struct OnboardingWizardView: View {
             }
         }
         .padding(10)
-        .background(
-            needsAction ? tool.status.tint.opacity(0.12) : Color.clear,
-            in: RoundedRectangle(cornerRadius: 8)
-        )
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
     }
 
     // Real macOS Form (Section, grouped style, visible labels) - explicitly width-constrained
