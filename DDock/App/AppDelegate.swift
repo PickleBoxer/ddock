@@ -48,6 +48,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // WindowRegistry flips NSApp to .regular while a Dock-worthy window is open, which
+        // exposes DDock to macOS's automatic termination (regular apps with zero open windows
+        // can be silently killed) - closing the last such window can hit that state before the
+        // revert back to .accessory runs. DDock must never quit just because windows closed.
+        ProcessInfo.processInfo.disableAutomaticTermination("DDock is a menu-bar utility; closing windows must not quit it")
+
         let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
             button.image = NSImage(systemSymbolName: "shippingbox.fill", accessibilityDescription: "DDock")

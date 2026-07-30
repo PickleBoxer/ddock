@@ -56,7 +56,11 @@ final class WindowRegistry: NSObject, NSWindowDelegate {
             isNew = true
             window = makeWindow(title: title, sizing: sizing, content: content())
             window.delegate = self
-            window.isReleasedWhenClosed = !kind.retainsStateWhenClosed
+            // Always false, regardless of `retainsStateWhenClosed`: our own `windows` dictionary
+            // manages this window's lifetime. Setting this true while we also hold a reference is
+            // a known ARC/AppKit over-release hazard - confirmed via crash log (EXC_BAD_ACCESS
+            // releasing the dictionary's stored NSWindow once close() had already torn it down).
+            window.isReleasedWhenClosed = false
             windows[kind] = window
         }
 
@@ -66,7 +70,11 @@ final class WindowRegistry: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
         // activate(ignoringOtherApps:) is async from a menu-bar context, so this can land first.
-        DispatchQueue.main.async { window.makeKeyAndOrderFront(nil) }
+        // Weak + isVisible-gated: `window` may already have been closed by the time this runs.
+        DispatchQueue.main.async { [weak window] in
+            guard let window, window.isVisible else { return }
+            window.makeKeyAndOrderFront(nil)
+        }
         return isNew
     }
 
@@ -82,7 +90,9 @@ final class WindowRegistry: NSObject, NSWindowDelegate {
         else { return }
         if !kind.retainsStateWhenClosed { windows.removeValue(forKey: kind) }
         guard kind.isDockWorthy else { return }
-        // isVisible is still true here; defer until the window has actually ordered out.
+        // Deferred: `isVisible` on the closing window is still `true` at this exact point
+        // (windowWillClose fires before it actually orders out), so checking it synchronously
+        // here would wrongly see a dock-worthy window as still open one run-loop turn too early.
         DispatchQueue.main.async { [weak self] in self?.revertActivationPolicyIfNoDockWorthyWindowRemains() }
     }
 
