@@ -32,6 +32,10 @@ final class ExecutablePathResolver {
         process.executableURL = URL(fileURLWithPath: "/usr/bin/which")
         process.arguments = [toolName]
 
+        var environment = ProcessInfo.processInfo.environment
+        environment["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/opt/local/bin:" + (environment["PATH"] ?? "")
+        process.environment = environment
+
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice

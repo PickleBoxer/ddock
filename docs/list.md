@@ -5,13 +5,13 @@ The project list window — DDock's main view today. Owned by `Features/List/Lis
 
 ## Wiring
 
-`AppDelegate`'s Project List `AuxWindowController` hosts `ListView` in a plain `NSWindow`; the
-right-click menu's "Show Project List…" and the left-click menu's "Open Project List…" both call
-into it. `ListView` takes `model: ListModel` as a plain `let`, not `@State` — it's the same shared
-instance `AppDelegate` passes to `ProjectsStatusView`, so the window and the menu's status preview
-never disagree. `AppDelegate` triggers the fetch explicitly (`showProjectList()`,
-`menuWillOpen(_:)`), not either view's own `.task` — see
-[architecture.md](architecture.md#entry-point-and-app-shell).
+`AppDelegate`'s `showProjectList()` calls `container.windowRegistry.show(.projectList, ...)`,
+hosting `ListView` in a plain `NSWindow`; the right-click menu's "Show Project List…" and the
+left-click menu's "Open Project List…" both call into it. `ListView` takes `model: ListModel` as a
+plain `let`, not `@State` — it's the same shared instance `AppDelegate` passes to
+`ProjectsStatusView`, so the window and the menu's status preview never disagree. `AppDelegate`
+triggers the fetch explicitly (`showProjectList()`, `menuWillOpen(_:)`), not either view's own
+`.task` — see [architecture.md](architecture.md#entry-point-and-app-shell).
 
 ## Model
 
@@ -51,14 +51,15 @@ whichever triggers a fetch first updates data the other already displays.
 
   `Table(filteredProjects)` has no `selection:` binding — no row highlighting, no selected state to
   leave dangling. A single click anywhere in a row (`.onTapGesture` on each data column's cell)
-  calls `detailWindows.show(project)` directly, opening (or refocusing) that project's own window
-  via `ProjectDetailWindowManager`. This was a deliberate choice over persistent row selection: per
+  calls `openProjectDetail(project)`, opening (or refocusing) that project's own window via
+  `WindowRegistry`. This was a deliberate choice over persistent row selection: per
   [Apple's HIG](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables),
   persistent highlighting is for tables that track "where you are" (hierarchy navigation, or a
   selection a visible detail pane stays in sync with) — neither applies here, since opening a
   project's details spawns an independent window rather than updating something in place.
-  `detailWindows: ProjectDetailWindowManager` is injected the same way `model` is, from
-  `AppDelegate`.
+  `openProjectDetail: (DDEVProject) -> Void` is a closure injected from `AppDelegate` (matching
+  `SettingsView`'s `onRunOnboarding` pattern) — `ListView` never sees `WindowRegistry` itself; see
+  [project-detail.md](project-detail.md).
 
   Right-click any cell for a context menu with Open in Terminal/Finder/Editor, backed by
   `project.approot` — see [open-in.md](open-in.md). It uses the same transient press-state

@@ -17,8 +17,9 @@ inject a real instance. It exposes:
 
 Callers never see the resolved executable path or how the command is invoked. `AppDelegate`
 constructs one `DDEVService` instance inside `Container` and injects it into `ListModel`,
-`ProjectDetailModel` (via `ProjectDetailView`/`ProjectDetailWindowManager`), and `SettingsView` —
-none of them call `DDEVService` statically anymore.
+`ProjectDetailModel` (via `ProjectDetailView`, opened by `AppDelegate.openProjectDetail(_:)` — see
+[project-detail.md](project-detail.md)), and `SettingsView` — none of them call `DDEVService`
+statically anymore.
 
 ## Errors
 
@@ -32,7 +33,9 @@ none of them call `DDEVService` statically anymore.
 
 ## Locating the binary
 
-`resolveExecutablePath()` resolves and caches the path once per run:
+Path resolution is delegated to `ExecutablePathResolver` (`Core/Services/ExecutablePathResolver.swift`,
+shared with `HomebrewService`/`DockerService` — see [startup.md](startup.md#the-three-services)),
+which resolves and caches the path once per run:
 
 1. Checks `/opt/homebrew/bin/ddev`, `/usr/local/bin/ddev`, `/opt/local/bin/ddev` in order.
 2. Falls back to `/usr/bin/which ddev` via `Process.executableURL` (no shell), with `PATH` seeded.

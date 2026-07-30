@@ -1,8 +1,9 @@
 # Project detail
 
 Per-project detail window, opened with a single click anywhere in a Project List row — see
-[list.md](list.md#view-states). Owned by `Features/ProjectDetail/ProjectDetailView.swift`,
-`ProjectDetailModel.swift`, and `ProjectDetailWindowManager.swift`.
+[list.md](list.md#view-states). Owned by `Features/ProjectDetail/ProjectDetailView.swift` and
+`ProjectDetailModel.swift`; windowing is `App/WindowRegistry.swift`'s job, shared with the app's
+other windows.
 
 ## Wiring
 
@@ -10,14 +11,13 @@ A regular, non-modal window per project — not a sheet, panel, or split view. M
 guidance that a fixed-contents "Info window" (not tracking list selection) should be a regular
 window, not a panel; also needed since planned editing wants a window that outlives the list.
 
-`ProjectDetailWindowManager` (`NSObject & NSWindowDelegate`) keeps a `[DDEVProject.ID: NSWindow]`
-dictionary, unlike the singleton windows in `AuxWindowController` (Settings/About/List) — several
-projects can be open side by side. `show(_:)` refocuses an open window or creates one hosting
-`ProjectDetailView(projectName:)`; `windowWillClose(_:)` removes it from the dictionary (keyed by
-`NSUserInterfaceItemIdentifier` = `project.id`), so closing fully tears the window down and
-reopening later fetches fresh data. `ListView` holds `detailWindows: ProjectDetailWindowManager`,
-injected from `AppDelegate` the same way `model` is. Window sizing lives in the manager, not the
-view.
+`ListView`'s tap gesture calls `openProjectDetail(project)`, a closure `AppDelegate` injects that
+calls `container.windowRegistry.show(.projectDetail(project.id), ...)`. `WindowRegistry` keys
+`.projectDetail` windows by `DDEVProject.ID`, unlike the app's singleton window kinds — several
+projects can be open side by side. Unlike those singleton kinds, `.projectDetail` windows don't
+retain their SwiftUI state across close (`WindowKind.retainsStateWhenClosed`) — closing one tears
+it down fully, so reopening later fetches fresh data. See
+[architecture.md](architecture.md#entry-point-and-app-shell) for `WindowRegistry` itself.
 
 `.task(id: model.projectName)` (not a bare `.task`) drives the fetch.
 

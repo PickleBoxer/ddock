@@ -22,10 +22,11 @@ see `.scratch/app-startup/map.md` for the full design history.
 ## The three services
 
 All three are `final class`, not `struct` — each caches a resolved executable path that must stay
-consistent across every holder, which value semantics would fork on copy. Each keeps its own
-private copy of the fixed-path-then-`which`-fallback probing logic (no shared helper extracted,
-per `AGENTS.md`'s anti-premature-abstraction stance) — see `docs/ddev.md` for `DDEVService`'s
-path list.
+consistent across every holder, which value semantics would fork on copy. Fixed-path-then-`which`-
+fallback probing is shared via `ExecutablePathResolver` (`Core/Services/ExecutablePathResolver.swift`)
+— each service holds one privately, constructed with its own path list and tool name; see
+`docs/ddev.md` for `DDEVService`'s path list. `run()`/`status()` stay separate per service, since
+those genuinely differ (see `DockerService` below).
 
 - `HomebrewService` — probes `/opt/homebrew/bin/brew`, `/usr/local/bin/brew`,
   `/opt/local/bin/brew`, then falls back to `/usr/bin/which brew`. Only ever `.notInstalled`/
@@ -39,15 +40,28 @@ path list.
   reliable signal, since stderr text has changed across CLI versions and each provider defaults to
   a different socket path.
 
+## Adding a new service
+
+A new `ToolDetecting`-conforming service should: default to `@MainActor` isolation like the
+existing three, rather than fighting for `nonisolated`/`actor` — `Decodable` conformances on
+response types force the same outcome anyway under this project's `InferIsolatedConformances`
+setting (see `docs/ddev.md#concurrency`); hold an `ExecutablePathResolver` if it needs path
+caching; choose cache-once-forever vs. re-check-live `status()` semantics based on whether
+reachability can change mid-session (`DockerService`'s case) or a binary's presence is
+effectively immutable for the process lifetime (`DDEVService`/`HomebrewService`'s case); and only
+expect to be invoked concurrently (`async let`) from rare or manual call sites — launch-once or an
+explicit user action — never a hot/interactive path, since `MainActor` is a single serial executor
+and `Process` calls block it regardless of `async let` structure.
+
 ## Composition root
 
 `App/Container.swift` is a plain `struct` holding the three service instances
-(`ddevService`/`homebrewService`/`dockerService`). Constructed once in `AppDelegate`
-(`private let container = Container()`), injected explicitly wherever a service is needed —
-`ListModel`, `ProjectDetailModel`, `SettingsView`, `OnboardingWizardView`, `OnboardingDisposition`.
-No `.shared`, no service locator. Deliberately minimal: doesn't own `ListModel` or any window
-controller — `AppDelegate`'s existing structure stays as `docs/architecture.md` describes it,
-services are just threaded in individually.
+(`ddevService`/`homebrewService`/`dockerService`) plus `windowRegistry` (a `WindowRegistry`
+instance — see `docs/architecture.md#entry-point-and-app-shell`). Constructed once in `AppDelegate`
+(`private let container = Container()`), injected explicitly wherever a service or window is
+needed — `ListModel`, `ProjectDetailModel`, `SettingsView`, `OnboardingWizardView`,
+`OnboardingDisposition`. No `.shared`, no service locator. Still doesn't own `ListModel` directly —
+`AppDelegate` holds that separately.
 
 ## Onboarding disposition
 
@@ -78,11 +92,12 @@ throwaway prototype on branch `prototype/onboarding-wizard-ui`:
   macOS `Form`/`Section`, explicitly width-constrained and centered rather than stretching to fill
   the window.
 - **Never blocks.** "Not now, I'll fix this later" is available on both steps; the window also has
-  the native close button every `AuxWindowController` window gets.
+  the native close button every window gets.
 
-Shown via a fourth `AuxWindowController` instance (`onboardingWizardWindow`) in `AppDelegate`,
-same pattern as the other three windows. `AuxWindowController.close()` lets the wizard's own
-buttons dismiss it, on top of the native close button.
+Shown via `container.windowRegistry.show(.onboarding, ...)` in `AppDelegate`'s
+`showOnboardingWizard()`, same mechanism as the app's other windows — see
+`docs/architecture.md#entry-point-and-app-shell`. `WindowRegistry.close(.onboarding)` lets the
+wizard's own buttons dismiss it, on top of the native close button.
 
 ## Projects folder preference
 

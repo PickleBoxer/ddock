@@ -3,8 +3,10 @@
 DDock is a native macOS menu-bar companion for [DDEV](https://ddev.com/): lists local DDEV
 projects and their running state, opens Settings/About. Swift 6 (latest language mode). Window
 content (`ListView`, `AboutView`, `SettingsView`) is SwiftUI; the app shell (menu bar item, menus,
-window management) is AppKit (`AppDelegate`). Accessory app, no Dock icon (`LSUIElement`). Targets
-macOS 26.5+, Xcode 26. [MIT licensed](LICENSE).
+window management) is AppKit (`AppDelegate`). Accessory app (`LSUIElement`) — no Dock icon by
+default, but `WindowRegistry` shows one while a Project List or Project Detail window is open (see
+[`docs/architecture.md`](docs/architecture.md#entry-point-and-app-shell)). Targets macOS 26.5+,
+Xcode 26. [MIT licensed](LICENSE).
 
 Long-term vision: [`docs/roadmap.md`](docs/roadmap.md) — not built yet, don't assume it exists.
 
@@ -66,8 +68,8 @@ Full detail: [`docs/architecture.md`](docs/architecture.md), [`docs/ddev.md`](do
   [`docs/architecture.md`](docs/architecture.md#when-to-add-shared).
 - **Entry point.** `App/DDockApp.swift` only wires `AppDelegate` via `@NSApplicationDelegateAdaptor`
   — its `Scene` body is unused. `AppDelegate` owns the `NSStatusItem`, two `NSMenu`s (right-click
-  action menu, left-click menu with a custom-view status item), and three `AuxWindowController`
-  instances (Project List, About, Settings). Detail:
+  action menu, left-click menu with a custom-view status item), and windows via `WindowRegistry`
+  (Project List, About, Settings, Onboarding Wizard, Project Detail). Detail:
   [`docs/architecture.md`](docs/architecture.md#entry-point-and-app-shell).
 
 ## Project Layout

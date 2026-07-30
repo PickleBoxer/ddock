@@ -10,9 +10,10 @@ How DDock is wired together. Subsystem docs: [DDEV integration](ddev.md) ·
 `@NSApplicationDelegateAdaptor` — its `Scene` body is an unused placeholder.
 
 **`Container`** (`App/Container.swift`) is the composition root: a plain `struct` holding the
-three tool-detection services (`ddevService`/`homebrewService`/`dockerService`), constructed once
-as `AppDelegate`'s first stored property and injected explicitly wherever a service is needed.
-Detail: [startup.md](startup.md#composition-root).
+three tool-detection services (`ddevService`/`homebrewService`/`dockerService`) plus
+`windowRegistry` (a `WindowRegistry`, below), constructed once as `AppDelegate`'s first stored
+property and injected explicitly wherever a service or window is needed. Detail:
+[startup.md](startup.md#composition-root).
 
 **Why AppKit, not `MenuBarExtra`.** Left-click and right-click need different content;
 `MenuBarExtra` has no secondary-click hook, so this needs `NSStatusItem` directly. AppKit menu
@@ -43,19 +44,23 @@ more content. Rich content is a custom-view `NSMenuItem`, not a different presen
   while refreshing in the background.
 - Both menus show via the same trick: assign to `statusItem.menu`, `button.performClick(nil)`,
   then clear `statusItem.menu` to `nil` — otherwise every click would show that menu automatically.
-- Four `AuxWindowController` instances (Project List, About, Settings, Onboarding Wizard) —
-  lazily create and reuse a plain `NSWindow` hosting the unchanged `ListView`/`AboutView`/
-  `SettingsView`/`OnboardingWizardView`. `.show()` brings the window forward and calls
-  `NSApp.activate()`; `.close()` lets hosted content dismiss its own window (the wizard's "Not
-  Now"/"Done" buttons), on top of the native close button every window already has.
-  `AuxWindowSizing`: `.fixed` (About), `.resizable(minSize:)` (Project List), `.autoFit`
-  (Settings, Onboarding Wizard — `NSHostingController.sizingOptions = [.intrinsicContentSize]`,
-  plus an explicit `layoutSubtreeIfNeeded()` + `setContentSize` at creation, since
-  `NSWindow(contentViewController:)` sizes the window before SwiftUI has laid out its content and
-  otherwise opens too small).
-- **`projectsModel`/`projectDetailWindows` are `lazy var`, not plain `let`** — both need
-  `container.ddevService`, only reachable once `self` is fully constructed (a plain stored
-  property's initializer expression can't reference another stored property).
+- **`WindowRegistry`** (`App/WindowRegistry.swift`, a property on `Container`) creates/reuses one
+  `NSWindow` per `WindowKind` — `.projectList`/`.about`/`.settings`/`.onboarding` (singleton,
+  retain SwiftUI state across close/reopen) and `.projectDetail(DDEVProject.ID)` (several open side
+  by side, rebuilt fresh each time). `AuxWindowSizing`: `.fixed` (About), `.resizable(minSize:)`
+  (Project List, Project Detail), `.autoFit` (Settings, Onboarding Wizard —
+  `NSHostingController.sizingOptions = [.intrinsicContentSize]`, plus an explicit
+  `layoutSubtreeIfNeeded()` + `setContentSize` at creation, since `NSWindow(contentViewController:)`
+  sizes the window before SwiftUI has laid out its content and otherwise opens too small). Only
+  Project List and Project Detail are **Dock-worthy**: `NSApp.activationPolicy` flips to `.regular`
+  before activating/ordering front and reverts to `.accessory` once no Dock-worthy window remains
+  visible (derived from actual window visibility, not a separate counter); the status item and its
+  menus never touch this. `AppDelegate` is `WindowRegistry`'s only direct consumer — `ListView`
+  gets an `openProjectDetail: (DDEVProject) -> Void` closure instead, matching `SettingsView`'s
+  `onRunOnboarding` pattern. Detail: [list.md](list.md), [project-detail.md](project-detail.md).
+- **`projectsModel` is a `lazy var`, not a plain `let`** — it needs `container.ddevService`, only
+  reachable once `self` is fully constructed (a plain stored property's initializer expression
+  can't reference another stored property).
 - At launch, a fire-and-forget `Task {}` runs `OnboardingDisposition.shouldShowWizard(container:)`
   and shows the onboarding wizard window if needed — never gates the status item above, which
   always appears regardless of outcome. Detail: [startup.md](startup.md#onboarding-disposition).
