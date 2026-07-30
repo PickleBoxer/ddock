@@ -64,9 +64,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         self.statusItem = statusItem
 
+        // Prefetch so the first menu/window open shows loaded data instead of a spinner -
+        // menuWillOpen(_:)/showProjectList() still refetch on each open (stale-while-revalidate).
+        Task { await projectsModel.fetchProjects() }
+
         // Detection never gates the status item above - it always appears regardless of outcome.
-        // Fire-and-forget, matching the existing `Task { await projectsModel.fetchProjects() }`
-        // pattern used elsewhere in this file.
         Task {
             if await OnboardingDisposition.shouldShowWizard(container: container) {
                 showOnboardingWizard()
