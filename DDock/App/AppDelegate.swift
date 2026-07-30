@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item("About DDock", action: #selector(showAbout), key: "")
         menu.addItem(.separator())
         item("Settings...", action: #selector(showSettings), key: ",")
+        item("Check Environment…", action: #selector(showOnboardingWizard), key: "")
         menu.addItem(.separator())
         item("Quit DDock", action: #selector(quit), key: "q")
         return menu
@@ -109,7 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func showOnboardingWizard() {
+    @objc private func showOnboardingWizard() {
         container.windowRegistry.show(.onboarding, title: "Welcome to DDock", sizing: .autoFit) { [container, weak self] in
             OnboardingWizardView(container: container, onDismiss: { self?.closeOnboardingWizard() })
         }
