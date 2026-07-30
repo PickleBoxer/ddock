@@ -30,6 +30,12 @@ final class AuxWindowController<Content: View> {
         NSApp.activate()
     }
 
+    /// Lets hosted content dismiss its own window (e.g. the onboarding wizard's "Not Now"/"Done"
+    /// buttons), on top of the native close button every window already has.
+    func close() {
+        window?.close()
+    }
+
     private func makeWindow() -> NSWindow {
         let hosting = NSHostingController(rootView: content())
         let window = NSWindow(contentViewController: hosting)
