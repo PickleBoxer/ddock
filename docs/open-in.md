@@ -31,8 +31,8 @@ a deliberate choice from the map that shipped this feature:
 - `.noDefaultEditor` — no editor chosen yet in Settings.
 - `.editorNotFound(name:)` — the chosen editor's bundle identifier no longer resolves (moved or
   uninstalled).
-- `.terminalScriptingFailed(message:)` — `NSAppleScript` execution failed (e.g. Automation
-  permission denied).
+- `.terminalNotFound` — neither the detected terminal nor the Terminal.app fallback resolved to
+  an installed app (effectively unreachable in practice — Terminal.app ships on every Mac).
 
 Both `ProjectDetailView` and `ListView` catch these into a local `@State` and surface them with a
 plain `.alert`.
@@ -45,36 +45,22 @@ scripts/`.command` files. It's a best-available signal, not a guaranteed reflect
 deliberate user choice — see `.scratch/open-in-actions/research/terminal-detection.md` for the
 research this rests on.
 
-Terminal.app and iTerm2 are handled precisely; any other detected default — or nothing registered
-— falls back to Terminal.app, the one terminal DDock can always reach.
+`openInTerminal(path:)` opens the project folder as a document with the detected app via
+`NSWorkspace.shared.open(_:withApplicationAt:configuration:)` — the same mechanism `openInEditor`
+uses, no AppleScript, no `cd`, no Automation permission needed anywhere in this service:
 
-**Terminal.app** — `openInTerminalApp(path:)` — no AppleScript at all. Terminal.app treats a
-folder passed to it as a "document" specially: opening it via
-`NSWorkspace.shared.open(_:withApplicationAt:configuration:)` (the same mechanism `openInEditor`
-uses) launches a new window already `cd`'d into that folder. This is undocumented by Apple, but
-long-established (the `open -a Terminal <path>` trick) and confirmed empirically on a real
-machine — cold-launched and already-running, the shell's actual working directory ends up at the
-target folder, with no double-window issue. No AppleScript means no `NSAppleEventsUsageDescription`
-prompt for this path.
-
-**iTerm2** — `openInITerm(path:)` — no equivalent confirmed folder-opening contract exists for
-iTerm2, so it stays on its documented AppleScript scripting dictionary:
-`create window with default profile command "cd " & quoted form of <path> && exec $SHELL -l"` —
-iTerm2's `command` *replaces* the session's startup entirely, so without `exec $SHELL -l` the
-window would just `cd` and immediately close. A cold-launched iTerm2 already has its own default
-startup window by the time this runs, so `wasAlreadyRunning` (via
-`NSRunningApplication.runningApplications(withBundleIdentifier:)`) picks between `create window`
-(already running — confirmed pattern, mirrored from Terminal.app's now-obsolete equivalent fix)
-and writing into the window the launch already created (`tell current window to tell current
-session to write text ...`) — not independently verified, since iTerm2 isn't installed on the
-machine this was built on.
-
-The path is escaped as an AppleScript string literal in Swift (`appleScriptStringLiteral(_:)`);
-the actual shell-quoting happens at script runtime via `quoted form of`, not in Swift.
-
-`INFOPLIST_KEY_NSAppleEventsUsageDescription` (both build configs in `project.pbxproj`) is
-required for `NSAppleScript` to control another app — without it, macOS's Automation permission
-prompt has no text to show and the request fails.
+- **Terminal.app** treats a folder passed to it as a "document" specially: opening it launches a
+  new window already `cd`'d into that folder. Undocumented by Apple, but long-established (the
+  `open -a Terminal <path>` trick) and confirmed empirically on a real machine — cold-launched
+  and already-running, the shell's actual working directory ends up at the target folder, with no
+  double-window issue.
+- **iTerm2** does the same, but documented: its `Info.plist` declares `CFBundleDocumentTypes` for
+  `public.folder`, and its app delegate's `application:openFile:` (confirmed from iTerm2's own
+  source, `sources/AppKit/iTermApplicationDelegate.m`) detects a directory path, sets a new
+  session's working directory to it, and launches that session via `iTermSessionLauncher` —
+  functionally identical to Terminal.app's behavior.
+- Any other detected default — or nothing registered — falls back to Terminal.app, the one
+  terminal DDock can always reach.
 
 ## Editor detection & launch
 
@@ -96,8 +82,8 @@ mechanism as the `open -a <App> <path>` CLI convention, without shelling out.
 
 - **`ProjectDetailView`** — a `ToolbarItemGroup` with three icon buttons (`terminal`, `folder`,
   `chevron.left.forwardslash.chevron.right`), shown once `detail` has loaded.
-- **`ListView`** — the same three actions, same order/copy, as a `.contextMenu` on each table
-  column's cell (mirroring the existing per-cell `.onTapGesture` pattern) — no persistent row
+- **`ListView`** — the same three actions, same order/copy, as a single `.contextMenu` on each
+  `TableRow` (via the explicit-rows `Table(of:columns:rows:)` initializer) — no persistent row
   highlight, consistent with this table having no `selection:` binding (see
   [list.md](list.md#view-states)).
 - **`SettingsView`** — a "Code Editor" `Section` with a `Picker` over `installedEditors`,

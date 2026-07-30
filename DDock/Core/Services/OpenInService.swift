@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 enum OpenInServiceError: Error {
     case noDefaultEditor
     case editorNotFound(name: String)
-    case terminalScriptingFailed(message: String)
+    case terminalNotFound
 }
 
 extension OpenInServiceError: LocalizedError {
@@ -14,8 +14,8 @@ extension OpenInServiceError: LocalizedError {
             "No default code editor is set. Choose one in Settings."
         case .editorNotFound(let name):
             "\(name) could not be found. It may have been moved or uninstalled."
-        case .terminalScriptingFailed(let message):
-            "Couldn't open Terminal: \(message)"
+        case .terminalNotFound:
+            "No terminal application could be found."
         }
     }
 }
@@ -82,79 +82,33 @@ enum OpenInService {
     }
 
     /// Detects the user's default terminal via LaunchServices' shell-script handler (see
-    /// `.scratch/open-in-actions/research/terminal-detection.md`). Terminal.app and iTerm2 are
-    /// handled precisely; any other detected terminal - or nothing registered - falls back to
-    /// Terminal.app, the one DDock can always reach.
+    /// `.scratch/open-in-actions/research/terminal-detection.md`), then opens the project folder
+    /// as a document with that app - no AppleScript, no `cd`, no Automation permission. Both
+    /// Terminal.app (undocumented but long-established: the `open -a Terminal <path>` trick,
+    /// confirmed empirically on this machine) and iTerm2 (documented: its `Info.plist` declares
+    /// `CFBundleDocumentTypes` for `public.folder`, and its app delegate's `application:openFile:`
+    /// sets a new session's working directory to a passed-in directory - confirmed from iTerm2's
+    /// own source) treat a folder document the same way: a new window/session already `cd`'d
+    /// into it. Any other detected terminal - or nothing registered - falls back to Terminal.app,
+    /// the one DDock can always reach.
     static func openInTerminal(path: String) throws(OpenInServiceError) {
         let iTermBundleID = "com.googlecode.iterm2"
-        let detectedBundleID = NSWorkspace.shared.urlForApplication(toOpen: .shellScript)
-            .flatMap { Bundle(url: $0)?.bundleIdentifier }
+        let detectedURL = NSWorkspace.shared.urlForApplication(toOpen: .shellScript)
+        let detectedBundleID = detectedURL.flatMap { Bundle(url: $0)?.bundleIdentifier }
 
-        guard detectedBundleID == iTermBundleID else {
-            try openInTerminalApp(path: path)
-            return
+        let terminalURL: URL
+        if detectedBundleID == iTermBundleID, let detectedURL {
+            terminalURL = detectedURL
+        } else if let fallbackURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") {
+            terminalURL = fallbackURL
+        } else {
+            throw .terminalNotFound
         }
-        try openInITerm(path: path)
-    }
 
-    /// Terminal.app treats a folder passed as a "document" specially: opening it launches a new
-    /// window already `cd`'d into that folder - no AppleScript, no Automation permission, no
-    /// cold-launch double-window bug. Undocumented by Apple, but long-established (the
-    /// `open -a Terminal <path>` trick) and confirmed empirically (osascript/`open`, this
-    /// machine, both cold-launched and already-running). No equivalent confirmed contract exists
-    /// for other terminals, which is why this path is Terminal.app-only.
-    private static func openInTerminalApp(path: String) throws(OpenInServiceError) {
-        guard let terminalURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else {
-            throw .terminalScriptingFailed(message: "Terminal.app could not be found.")
-        }
         NSWorkspace.shared.open(
             [URL(fileURLWithPath: path, isDirectory: true)],
             withApplicationAt: terminalURL,
             configuration: NSWorkspace.OpenConfiguration()
         )
-    }
-
-    /// iTerm2 has no confirmed folder-opening contract, so it stays on its documented AppleScript
-    /// scripting dictionary. A cold-launched iTerm2 already has its own default startup window by
-    /// the time a window-creating command runs - asking it to create *another* window on top of
-    /// that gives two (confirmed for Terminal.app's equivalent bug; mirrored here, not
-    /// independently verified since iTerm2 isn't installed on this machine). Only when iTerm2 was
-    /// already running does `create window` give exactly the one new window wanted; when it
-    /// wasn't, this targets the window the launch already created instead of asking for another.
-    private static func openInITerm(path: String) throws(OpenInServiceError) {
-        let iTermBundleID = "com.googlecode.iterm2"
-        let wasAlreadyRunning = !NSRunningApplication.runningApplications(withBundleIdentifier: iTermBundleID).isEmpty
-        let command = "\"cd \" & quoted form of \(appleScriptStringLiteral(path)) & \" && exec $SHELL -l\""
-        let script = wasAlreadyRunning
-            ? """
-              tell application "iTerm2"
-                  create window with default profile command \(command)
-                  activate
-              end tell
-              """
-            : """
-              tell application "iTerm2"
-                  activate
-                  tell current window to tell current session to write text \(command)
-              end tell
-              """
-
-        guard let appleScript = NSAppleScript(source: script) else {
-            throw .terminalScriptingFailed(message: "Couldn't compile the launch script.")
-        }
-        var errorInfo: NSDictionary?
-        appleScript.executeAndReturnError(&errorInfo)
-        if let message = errorInfo?[NSAppleScript.errorMessage] as? String {
-            throw .terminalScriptingFailed(message: message)
-        }
-    }
-
-    /// Escapes a path for embedding as an AppleScript string literal - not shell escaping.
-    /// `quoted form of` in the script above does the actual shell-quoting at runtime.
-    private static func appleScriptStringLiteral(_ string: String) -> String {
-        let escaped = string
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
-        return "\"\(escaped)\""
     }
 }
