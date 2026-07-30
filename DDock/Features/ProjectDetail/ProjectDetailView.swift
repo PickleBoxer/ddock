@@ -5,6 +5,7 @@ import SwiftUI
 /// `DDEVService` or the model.
 struct ProjectDetailView: View {
     @State private var model: ProjectDetailModel
+    @State private var openInError: OpenInServiceError?
 
     init(projectName: String) {
         _model = State(initialValue: ProjectDetailModel(projectName: projectName))
@@ -14,9 +15,60 @@ struct ProjectDetailView: View {
         NavigationStack {
             content
                 .navigationTitle(model.projectName)
+                .toolbar {
+                    if let detail = model.detail {
+                        ToolbarItemGroup(placement: .primaryAction) {
+                            Button {
+                                openInTerminal(path: detail.approot)
+                            } label: {
+                                Label("Open in Terminal", systemImage: "terminal")
+                            }
+                            .help("Open in Terminal")
+
+                            Button {
+                                OpenInService.openInFinder(path: detail.approot)
+                            } label: {
+                                Label("Open in Finder", systemImage: "folder")
+                            }
+                            .help("Open in Finder")
+
+                            Button {
+                                openInEditor(path: detail.approot)
+                            } label: {
+                                Label("Open in Editor", systemImage: "chevron.left.forwardslash.chevron.right")
+                            }
+                            .help("Open in Editor")
+                        }
+                    }
+                }
         }
         .task(id: model.projectName) {
             await model.fetchDetail()
+        }
+        .alert(
+            "Couldn't Complete Action",
+            isPresented: Binding(get: { openInError != nil }, set: { if !$0 { openInError = nil } }),
+            presenting: openInError
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { error in
+            Text(error.localizedDescription)
+        }
+    }
+
+    private func openInTerminal(path: String) {
+        do {
+            try OpenInService.openInTerminal(path: path)
+        } catch {
+            openInError = error
+        }
+    }
+
+    private func openInEditor(path: String) {
+        do {
+            try OpenInService.openInEditor(path: path)
+        } catch {
+            openInError = error
         }
     }
 
