@@ -5,14 +5,20 @@ How DDock talks to the `ddev` CLI. Owned by `Core/Services/DDEVService.swift` an
 
 ## Public surface
 
-`DDEVService` exposes three functions:
+`DDEVService` is a `final class` — not a static-enum namespace like it used to be — conforming to
+`ToolDetecting` (see [startup.md](startup.md)) so the composition root (`Container`) can hold and
+inject a real instance. It exposes:
 
-- `isInstalled() async -> Bool` — used by `SettingsView`. Never exposes the resolved path.
+- `status() async -> ToolStatus` — the `ToolDetecting` conformance, used by `SettingsView` and the
+  onboarding wizard. Never exposes the resolved path.
 - `fetchProjects() async throws(DDEVServiceError) -> [DDEVProject]` — used by `ListModel`.
 - `describe(_ projectName: String) async throws(DDEVServiceError) -> DDEVProjectDetail` — used by
   `ProjectDetailModel`. See [project-detail.md](project-detail.md).
 
-Callers never see the resolved executable path or how the command is invoked.
+Callers never see the resolved executable path or how the command is invoked. `AppDelegate`
+constructs one `DDEVService` instance inside `Container` and injects it into `ListModel`,
+`ProjectDetailModel` (via `ProjectDetailView`/`ProjectDetailWindowManager`), and `SettingsView` —
+none of them call `DDEVService` statically anymore.
 
 ## Errors
 
@@ -66,11 +72,20 @@ file (`Core/Models/DDEVProjectDetail.swift`) — detail: [project-detail.md](pro
 
 ## Concurrency
 
-`DDEVService` and the `DDEV*` model types are `Sendable`. `DDEVService.run(_:_:)` reads the pipe
-with `readToEnd()` inside an `async` function.
+`DDEVService` conforms to `ToolDetecting: Sendable` (see [startup.md](startup.md)), and the
+`DDEV*` model types are `Sendable` too. In practice, `DDEVService` runs `@MainActor`-isolated by
+this project's default (`SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`) — confirmed empirically: an
+explicit `nonisolated`/`actor` was tried and rejected by the compiler, because
+`DDEVListResponse`/`DDEVDescribeResponse`'s `Decodable` conformance is itself main-actor-isolated
+under this project's `InferIsolatedConformances` setting, and only a main-actor caller can use it.
+So `DDEVService.run(_:_:)`'s blocking `Process.run()`/`waitUntilExit()`/`readToEnd()` calls execute
+on the main actor, same as `HomebrewService`/`DockerService` — this was already true before
+`DDEVService` was a `final class` (previously a static-enum namespace), not a regression
+introduced by that change. Acceptable given DDEV/Homebrew/Docker CLI invocations are typically
+fast; revisit if that stops being true.
 
 ## App Sandbox must stay disabled
 
 Under App Sandbox, `Process` cannot launch an external binary — DDEV detection fails entirely.
-Don't re-enable it in Signing & Capabilities. If `DockerService`/`HomebrewService` are added (see
-[roadmap.md](roadmap.md)), same constraint applies project-wide.
+Don't re-enable it in Signing & Capabilities. `HomebrewService`/`DockerService` (see
+[startup.md](startup.md)) shell out the same way — same constraint applies project-wide.

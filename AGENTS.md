@@ -59,8 +59,9 @@ Full detail: [`docs/architecture.md`](docs/architecture.md), [`docs/ddev.md`](do
   since both display the same project list and must never disagree. `AppDelegate` triggers the
   fetch explicitly at each display point (`menuWillOpen`, `showProjectList()`), not via `.task`.
 - **Core holds cross-cutting infrastructure** — code more than one feature depends on
-  (`DDEVService`, `DDEVProject`, `DDEVProjectDetail`, `OpenInService`). Detail:
-  [`docs/ddev.md`](docs/ddev.md), [`docs/open-in.md`](docs/open-in.md).
+  (`DDEVService`, `HomebrewService`, `DockerService`, `DDEVProject`, `DDEVProjectDetail`,
+  `OpenInService`, `ProjectsPreferences`). Detail: [`docs/ddev.md`](docs/ddev.md),
+  [`docs/open-in.md`](docs/open-in.md), [`docs/startup.md`](docs/startup.md).
 - **No `Shared/` folder yet** — nothing generic enough to justify one; not pre-scaffolded. Rule:
   [`docs/architecture.md`](docs/architecture.md#when-to-add-shared).
 - **Entry point.** `App/DDockApp.swift` only wires `AppDelegate` via `@NSApplicationDelegateAdaptor`
@@ -73,15 +74,19 @@ Full detail: [`docs/architecture.md`](docs/architecture.md), [`docs/ddev.md`](do
 
 ```
 DDock/
-├── App/            — @main entry point + AppKit shell (AppDelegate, status item, windows)
+├── App/            — @main entry point + AppKit shell (AppDelegate, status item, windows,
+│                     Container composition root, OnboardingDisposition)
 ├── Core/
 │   ├── Models/     — domain models shared across features (DDEVProject, DDEVProjectDetail)
-│   └── Services/   — cross-cutting infrastructure (DDEVService: DDEV discovery/exec;
-│                     OpenInService: launch terminal/Finder/editor)
+│   └── Services/   — cross-cutting infrastructure (ToolDetecting: shared detection shape;
+│                     DDEVService/HomebrewService/DockerService: tool detection + DDEV exec;
+│                     OpenInService: launch terminal/Finder/editor; ProjectsPreferences: default
+│                     projects folder, inert until a future create-project feature)
 ├── Features/
 │   ├── List/           — ListView + ListModel (project list window)
 │   ├── ProjectDetail/  — ProjectDetailView + ProjectDetailModel (per-project detail pane)
 │   ├── Settings/       — SettingsView + LaunchAtLoginService (native Settings scene)
+│   ├── Onboarding/     — OnboardingWizardView (first-run tool setup wizard)
 │   └── About/          — AboutView (About window)
 ├── Assets.xcassets/
 └── DDock.icon/     — app icon (Icon Composer bundle, not a flat .appiconset)
@@ -97,5 +102,8 @@ DDock/
   `DDEVProjectDetail`).
 - [`docs/open-in.md`](docs/open-in.md) — the Open in Terminal/Finder/Editor feature
   (`OpenInService`, terminal detection, editor picker).
+- [`docs/startup.md`](docs/startup.md) — proactive tool detection and first-run onboarding
+  (`Container`, `ToolDetecting`, `HomebrewService`, `DockerService`, `OnboardingDisposition`,
+  the onboarding wizard, `ProjectsPreferences`).
 - [`docs/roadmap.md`](docs/roadmap.md) — long-term vision, not built, not a spec to implement
   from as-is.

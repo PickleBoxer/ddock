@@ -51,12 +51,16 @@ environments — a visual layer on top of DDEV, Docker, and Homebrew, fast, mini
 - No unnecessary abstractions
 - No Storyboards / No Interface Builder
 
-> **Review — DI not yet followed:** `ListView` constructs `ListModel()` inline, no injection. Fine
-> at one feature; adopt once a second service/feature pair needs a shared instance or a test fake.
+> **Review — resolved:** DI now exists — `App/Container.swift`, a plain `struct` holding the three
+> tool-detection services, constructed once in `AppDelegate` and injected explicitly (no
+> `.shared`). Adopted once a second/third service (`HomebrewService`, `DockerService`) needed a
+> shared instance, per the original "adopt once needed" note below. Detail:
+> [`docs/startup.md`](startup.md#composition-root).
 >
-> **Review — unresolved contradiction:** "No unnecessary abstractions" vs. `AppEnvironment` /
-> `WindowRegistry` / `DependencyContainer` below — three composition roots for one feature needing
-> state. Tinycast (the reference repo) uses one (`AppCore.shared`). Collapse to one if/when needed.
+> **Review — resolved:** the "three composition roots" tension is settled — `Container` is the
+> one, deliberately minimal (just the three tool services, not `ListModel` or window controllers).
+> `AppEnvironment`/`WindowRegistry`/`DependencyContainer` below were never built as separate
+> things; `Container` is what "collapse to one" became.
 
 ## Architecture
 
@@ -131,11 +135,13 @@ Not present today (no XCTest target). Add `Tests` when there's logic worth cover
 
 ## Core Services (future)
 
-`ProcessRunner`, `DdevService` (exists as `DDEVService`), `DockerService`, `HomebrewService`,
-`ProjectDiscoveryService`, `SettingsService`, `UpdateService`.
+`ProcessRunner`, `DdevService` (exists as `DDEVService`), `DockerService` (exists),
+`HomebrewService` (exists), `ProjectDiscoveryService`, `SettingsService`, `UpdateService`.
 
-> **Review:** `DockerService`/`HomebrewService` need the same App Sandbox constraint as
-> `DDEVService` — [ddev.md](ddev.md#app-sandbox-must-stay-disabled). Project-wide, not per-service.
+> **Review — partially resolved:** `DockerService`/`HomebrewService` exist now
+> ([startup.md](startup.md)), both under the same App Sandbox constraint as `DDEVService` —
+> [ddev.md](ddev.md#app-sandbox-must-stay-disabled). Both are detection-only (`ToolDetecting`
+> conformance) — neither runs Docker/Homebrew commands beyond that yet.
 
 ## Startup Flow (future)
 
@@ -155,6 +161,14 @@ Launch
 
 Detect Homebrew, Docker Desktop, DDEV; install missing dependencies with approval; choose a
 project directory; discover existing DDEV projects; open Dashboard.
+
+> **Review — partially built, scope narrowed:** detection + a first-run wizard exist now
+> ([startup.md](startup.md)) — proactive, concurrent, first-launch-only. "Install missing
+> dependencies with approval" (auto-fix) was explicitly decided against — detect-and-inform (link
+> out) is the ceiling. "Choose a project directory" exists as a preference
+> (`ProjectsPreferences`), but is inert — no "create project" feature reads it yet. "Discover
+> existing DDEV projects" already works today via `ddev list -j`, unrelated to onboarding. No
+> Dashboard.
 
 ## Main Features (future)
 

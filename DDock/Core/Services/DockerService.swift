@@ -2,8 +2,7 @@ import Foundation
 
 /// Detects whether a container runtime is installed and reachable - generic across Docker
 /// Desktop, OrbStack, and Colima (see `.scratch/app-startup/research/docker-detection.md`), not
-/// Docker-Desktop-specific. `final class`, not `struct`: the resolved-path cache must stay
-/// consistent across every holder.
+/// Docker-Desktop-specific. `final class`, not `struct` - see `DDEVService`'s doc comment for why.
 final class DockerService: ToolDetecting {
     private let commonPaths = [
         "/opt/homebrew/bin/docker",

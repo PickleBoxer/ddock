@@ -2,8 +2,8 @@ import Foundation
 
 /// Detects whether Homebrew is installed. Reuses `DDEVService`'s exact fixed-path-then-`which`
 /// strategy (own private copy, not a shared helper - see `.scratch/app-startup/issues/03-docker-service-design.md`'s
-/// resolution against extracting one). `final class`, not `struct`: the resolved-path cache must
-/// stay consistent across every holder, which value semantics would fork on copy.
+/// resolution against extracting one). `final class`, not `struct` - see `DDEVService`'s doc
+/// comment for why.
 final class HomebrewService: ToolDetecting {
     private let commonPaths = [
         "/opt/homebrew/bin/brew",  // Apple Silicon Homebrew

@@ -1,12 +1,18 @@
 # Architecture
 
 How DDock is wired together. Subsystem docs: [DDEV integration](ddev.md) ·
-[project list](list.md). Long-term direction, not built: [roadmap](roadmap.md).
+[project list](list.md) · [app startup](startup.md). Long-term direction, not built:
+[roadmap](roadmap.md).
 
 ## Entry point and app shell
 
 `DDockApp` (`App/DDockApp.swift`, `@main`) only wires `App/AppDelegate.swift` via
 `@NSApplicationDelegateAdaptor` — its `Scene` body is an unused placeholder.
+
+**`Container`** (`App/Container.swift`) is the composition root: a plain `struct` holding the
+three tool-detection services (`ddevService`/`homebrewService`/`dockerService`), constructed once
+as `AppDelegate`'s first stored property and injected explicitly wherever a service is needed.
+Detail: [startup.md](startup.md#composition-root).
 
 **Why AppKit, not `MenuBarExtra`.** Left-click and right-click need different content;
 `MenuBarExtra` has no secondary-click hook, so this needs `NSStatusItem` directly. AppKit menu
@@ -37,13 +43,22 @@ more content. Rich content is a custom-view `NSMenuItem`, not a different presen
   while refreshing in the background.
 - Both menus show via the same trick: assign to `statusItem.menu`, `button.performClick(nil)`,
   then clear `statusItem.menu` to `nil` — otherwise every click would show that menu automatically.
-- Three `AuxWindowController` instances (Project List, About, Settings) — lazily create and reuse a
-  plain `NSWindow` hosting the unchanged `ListView`/`AboutView`/`SettingsView`. `.show()` brings the
-  window forward and calls `NSApp.activate()`. `AuxWindowSizing`: `.fixed` (About),
-  `.resizable(minSize:)` (Project List), `.autoFit` (Settings — `NSHostingController.sizingOptions
-  = [.intrinsicContentSize]`, plus an explicit `layoutSubtreeIfNeeded()` + `setContentSize` at
-  creation, since `NSWindow(contentViewController:)` sizes the window before SwiftUI has laid out
-  its content and otherwise opens too small).
+- Four `AuxWindowController` instances (Project List, About, Settings, Onboarding Wizard) —
+  lazily create and reuse a plain `NSWindow` hosting the unchanged `ListView`/`AboutView`/
+  `SettingsView`/`OnboardingWizardView`. `.show()` brings the window forward and calls
+  `NSApp.activate()`; `.close()` lets hosted content dismiss its own window (the wizard's "Not
+  Now"/"Done" buttons), on top of the native close button every window already has.
+  `AuxWindowSizing`: `.fixed` (About), `.resizable(minSize:)` (Project List), `.autoFit`
+  (Settings, Onboarding Wizard — `NSHostingController.sizingOptions = [.intrinsicContentSize]`,
+  plus an explicit `layoutSubtreeIfNeeded()` + `setContentSize` at creation, since
+  `NSWindow(contentViewController:)` sizes the window before SwiftUI has laid out its content and
+  otherwise opens too small).
+- **`projectsModel`/`projectDetailWindows` are `lazy var`, not plain `let`** — both need
+  `container.ddevService`, only reachable once `self` is fully constructed (a plain stored
+  property's initializer expression can't reference another stored property).
+- At launch, a fire-and-forget `Task {}` runs `OnboardingDisposition.shouldShowWizard(container:)`
+  and shows the onboarding wizard window if needed — never gates the status item above, which
+  always appears regardless of outcome. Detail: [startup.md](startup.md#onboarding-disposition).
 
 ## Core vs. Features boundary
 
@@ -62,5 +77,8 @@ promote to `Core/` if it's infrastructure — don't create `Shared/` speculative
 ## Concurrency
 
 Full Swift 6 language mode (`SWIFT_VERSION = 6.0`), `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` —
-every type is `@MainActor` by default. Subsystem docs note where a type opts out (e.g. `DDEVService`
-is `Sendable` to run `Process` off the main actor).
+every type is `@MainActor` by default. `DDEVService`/`HomebrewService`/`DockerService` conform to
+`Sendable` (via `ToolDetecting`) but in practice still run `@MainActor`-isolated under this
+default — confirmed empirically, not by design: `nonisolated`/`actor` were tried and rejected by
+the compiler, since decoding `DDEVService`'s response types requires a main-actor caller under
+this project's `InferIsolatedConformances` setting. See [ddev.md](ddev.md#concurrency).
