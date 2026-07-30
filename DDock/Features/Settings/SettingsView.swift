@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     let ddevService: DDEVService
+    var onRunOnboarding: () -> Void
 
     @State private var isDDEVInstalled = false
     @State private var isChecking = true
@@ -28,6 +29,8 @@ struct SettingsView: View {
                         .foregroundStyle(isDDEVInstalled ? .green : .red)
                     }
                 }
+
+                Button("Check Environment…") { onRunOnboarding() }
             }
 
             Section {

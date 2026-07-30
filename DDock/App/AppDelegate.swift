@@ -29,7 +29,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var settingsWindow = AuxWindowController(
         title: "DDock Settings",
         sizing: .autoFit,
-        content: { [container] in SettingsView(ddevService: container.ddevService) }
+        content: { [container, weak self] in
+            SettingsView(ddevService: container.ddevService, onRunOnboarding: { self?.showOnboardingWizard() })
+        }
+    )
+
+    /// Shown automatically at first launch (gated by `OnboardingDisposition`, see
+    /// `applicationDidFinishLaunching`) or any time via `SettingsView`'s manual button - either
+    /// way through `showOnboardingWizard()`, never a second window controller.
+    private lazy var onboardingWizardWindow = AuxWindowController(
+        title: "Welcome to DDock",
+        sizing: .autoFit,
+        content: { [container, weak self] in
+            OnboardingWizardView(container: container, onDismiss: { self?.closeOnboardingWizard() })
+        }
     )
 
     private lazy var projectListWindow = AuxWindowController(
@@ -80,6 +93,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
         self.statusItem = statusItem
+
+        // Detection never gates the status item above - it always appears regardless of outcome.
+        // Fire-and-forget, matching the existing `Task { await projectsModel.fetchProjects() }`
+        // pattern used elsewhere in this file.
+        Task {
+            if await OnboardingDisposition.shouldShowWizard(container: container) {
+                showOnboardingWizard()
+            }
+        }
     }
 
     @objc private func handleStatusItemClick(_ sender: Any?) {
@@ -105,6 +127,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func showSettings() {
         settingsWindow.show()
+    }
+
+    private func showOnboardingWizard() {
+        onboardingWizardWindow.show()
+    }
+
+    private func closeOnboardingWizard() {
+        onboardingWizardWindow.close()
     }
 
     @objc private func quit() {
