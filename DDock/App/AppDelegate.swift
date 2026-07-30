@@ -6,8 +6,7 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
 
-    /// Composition root - constructed once, injected explicitly into whatever needs a tool
-    /// service. See `Container` and `.scratch/app-startup/issues/04-composition-root-design.md`.
+    /// Composition root - constructed once, injected explicitly wherever needed.
     private let container = Container()
 
     /// Single shared instance - `ProjectsStatusView` (the menu) and `ListView` (the window) both
@@ -15,41 +14,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// plain `let`, since it now needs `container` (available only once `self` is fully
     /// constructed).
     private lazy var projectsModel = ListModel(ddevService: container.ddevService)
-
-    /// Opens one independent window per project - several can be open side by side, unlike the
-    /// singleton `AuxWindowController` windows below.
-    private lazy var projectDetailWindows = ProjectDetailWindowManager(ddevService: container.ddevService)
-
-    private lazy var aboutWindow = AuxWindowController(
-        title: "About DDock",
-        sizing: .fixed(NSSize(width: 280, height: 160)),
-        content: { AboutView() }
-    )
-
-    private lazy var settingsWindow = AuxWindowController(
-        title: "DDock Settings",
-        sizing: .autoFit,
-        content: { [container, weak self] in
-            SettingsView(ddevService: container.ddevService, onRunOnboarding: { self?.showOnboardingWizard() })
-        }
-    )
-
-    /// Shown automatically at first launch (gated by `OnboardingDisposition`, see
-    /// `applicationDidFinishLaunching`) or any time via `SettingsView`'s manual button - either
-    /// way through `showOnboardingWizard()`, never a second window controller.
-    private lazy var onboardingWizardWindow = AuxWindowController(
-        title: "Welcome to DDock",
-        sizing: .autoFit,
-        content: { [container, weak self] in
-            OnboardingWizardView(container: container, onDismiss: { self?.closeOnboardingWizard() })
-        }
-    )
-
-    private lazy var projectListWindow = AuxWindowController(
-        title: "Project List",
-        sizing: .resizable(minSize: NSSize(width: 520, height: 420)),
-        content: { [projectsModel, projectDetailWindows] in ListView(model: projectsModel, detailWindows: projectDetailWindows) }
-    )
 
     private lazy var contextMenu: NSMenu = {
         let menu = NSMenu()
@@ -117,24 +81,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func showProjectList() {
-        projectListWindow.show()
+        container.windowRegistry.show(
+            .projectList, title: "Project List", sizing: .resizable(minSize: NSSize(width: 520, height: 420))
+        ) { [projectsModel, weak self] in
+            ListView(model: projectsModel, openProjectDetail: { self?.openProjectDetail($0) })
+        }
         Task { await projectsModel.fetchProjects() }
     }
 
     @objc private func showAbout() {
-        aboutWindow.show()
+        container.windowRegistry.show(.about, title: "About DDock", sizing: .fixed(NSSize(width: 280, height: 160))) {
+            AboutView()
+        }
     }
 
     @objc private func showSettings() {
-        settingsWindow.show()
+        container.windowRegistry.show(.settings, title: "DDock Settings", sizing: .autoFit) { [container, weak self] in
+            SettingsView(ddevService: container.ddevService, onRunOnboarding: { self?.showOnboardingWizard() })
+        }
     }
 
     private func showOnboardingWizard() {
-        onboardingWizardWindow.show()
+        container.windowRegistry.show(.onboarding, title: "Welcome to DDock", sizing: .autoFit) { [container, weak self] in
+            OnboardingWizardView(container: container, onDismiss: { self?.closeOnboardingWizard() })
+        }
     }
 
     private func closeOnboardingWizard() {
-        onboardingWizardWindow.close()
+        container.windowRegistry.close(.onboarding)
+    }
+
+    /// Several project-detail windows can be open side by side, unlike the singleton kinds above.
+    private func openProjectDetail(_ project: DDEVProject) {
+        container.windowRegistry.show(
+            .projectDetail(project.id), title: project.name, sizing: .resizable(minSize: NSSize(width: 480, height: 380))
+        ) { [ddevService = container.ddevService] in
+            ProjectDetailView(projectName: project.name, ddevService: ddevService)
+        }
     }
 
     @objc private func quit() {

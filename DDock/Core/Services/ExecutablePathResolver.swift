@@ -1,9 +1,6 @@
 import Foundation
 
-/// Shared fixed-path-then-`which`-fallback probing strategy, used by `DDEVService`,
-/// `HomebrewService`, and `DockerService` - the one piece of their detection logic that was
-/// genuinely identical across all three (see `.scratch/app-shell-composition/issues/04-tool-service-shape-consolidation.md`).
-/// Each service's own `run`/`status` behavior stays separate; this only resolves and caches a path.
+/// Fixed-path-then-`which`-fallback probing, shared by `DDEVService`/`HomebrewService`/`DockerService`.
 /// `final class`, not `struct` - see `DDEVService`'s doc comment for why.
 final class ExecutablePathResolver {
     private let commonPaths: [String]

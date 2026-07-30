@@ -1,7 +1,6 @@
 import Foundation
 
-/// Detects whether Homebrew is installed. Path resolution goes through the shared
-/// `ExecutablePathResolver` (see `.scratch/app-shell-composition/issues/04-tool-service-shape-consolidation.md`).
+/// Detects whether Homebrew is installed via the shared `ExecutablePathResolver`.
 /// `final class`, not `struct` - see `DDEVService`'s doc comment for why.
 final class HomebrewService: ToolDetecting {
     private let pathResolver = ExecutablePathResolver(

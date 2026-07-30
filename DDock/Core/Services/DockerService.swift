@@ -4,10 +4,8 @@ import Foundation
 /// Desktop, OrbStack, and Colima (see `.scratch/app-startup/research/docker-detection.md`), not
 /// Docker-Desktop-specific. `final class`, not `struct` - see `DDEVService`'s doc comment for why.
 final class DockerService: ToolDetecting {
-    /// Path resolution goes through the shared `ExecutablePathResolver` (see
-    /// `.scratch/app-shell-composition/issues/04-tool-service-shape-consolidation.md`); reachability
-    /// is always re-checked live below, so a later call reflects reality if the user starts Docker
-    /// mid-session.
+    /// Only the resolved path is cached; reachability is always re-checked live below, so a later
+    /// call reflects reality if the user starts Docker mid-session.
     private let pathResolver = ExecutablePathResolver(
         commonPaths: [
             "/opt/homebrew/bin/docker",

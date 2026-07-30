@@ -4,7 +4,7 @@ import SwiftUI
 /// view and the menu bar's status preview both read/refresh the same data.
 struct ListView: View {
     let model: ListModel
-    let detailWindows: ProjectDetailWindowManager
+    let openProjectDetail: (DDEVProject) -> Void
     @State private var searchText = ""
     @State private var openInError: OpenInServiceError?
 
@@ -114,7 +114,7 @@ struct ListView: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                         .accessibilityLabel(project.status.displayName)
                         .contentShape(Rectangle())
-                        .onTapGesture { detailWindows.show(project) }
+                        .onTapGesture { openProjectDetail(project) }
                 }
                 .width(36)
 
@@ -127,7 +127,7 @@ struct ListView: View {
                     }
                     .padding(.vertical, 6)
                     .contentShape(Rectangle())
-                    .onTapGesture { detailWindows.show(project) }
+                    .onTapGesture { openProjectDetail(project) }
                 }
 
                 TableColumn("Domain") { project in
@@ -145,13 +145,13 @@ struct ListView: View {
                     }
                     .foregroundStyle(.secondary)
                     .contentShape(Rectangle())
-                    .onTapGesture { detailWindows.show(project) }
+                    .onTapGesture { openProjectDetail(project) }
                 }
 
                 TableColumn("Type") { project in
                     ProjectTypeBadge(type: project.type, size: .compact)
                         .contentShape(Rectangle())
-                        .onTapGesture { detailWindows.show(project) }
+                        .onTapGesture { openProjectDetail(project) }
                 }
                 .width(70)
             } rows: {
