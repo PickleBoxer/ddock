@@ -6,11 +6,12 @@ struct DDEVProject: Identifiable, Sendable, Decodable {
     let name: String
     let status: DDEVStatus
     let location: String
+    let approot: String
     let primaryURL: String?
     let type: String
 
     enum CodingKeys: String, CodingKey {
-        case name, status, type
+        case name, status, type, approot
         case location = "shortroot"
         case primaryURL = "primary_url"
     }

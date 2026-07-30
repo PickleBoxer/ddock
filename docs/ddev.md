@@ -46,12 +46,14 @@ Decoded from `ddev list -j`:
   "name": "dobrovita",
   "status": "paused",
   "shortroot": "~/dev/code/dobrovita",
+  "approot": "/Users/matic/dev/code/dobrovita",
   "primary_url": "https://dobrovita.ddev.site",
   "type": "laravel"
 }
 ```
 
-- `location` maps from `shortroot`.
+- `location` maps from `shortroot` (tilde-abbreviated, display-only); `approot` is the full
+  absolute path, used to launch external apps — see [open-in.md](open-in.md).
 - `status` decodes into `DDEVStatus` (`running`, `paused`, `stopped`, `starting`, `stopping`,
   `unknown`) — falls back to `.unknown` for unrecognized values instead of crashing. `isRunning`
   checks `status == .running`.
