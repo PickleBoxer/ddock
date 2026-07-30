@@ -5,6 +5,9 @@ struct SettingsView: View {
     @State private var isChecking = true
     @State private var isLaunchAtLoginEnabled = LaunchAtLoginService.isEnabled
     @State private var launchAtLoginError: String?
+    @State private var selectedEditorBundleID = OpenInService.selectedEditorBundleID
+
+    private var installedEditors: [OpenInService.CodeEditor] { OpenInService.installedEditors }
 
     var body: some View {
         Form {
@@ -31,12 +34,40 @@ struct SettingsView: View {
                         .foregroundStyle(.red)
                 }
             }
+
+            Section("Code Editor") {
+                // Only installed editors are offered as options - if the stored selection is no
+                // longer among them (uninstalled since last chosen), no tag matches it and the
+                // Picker shows nothing selected rather than a stale/ghost entry.
+                Picker("Default Editor", selection: editorBinding) {
+                    ForEach(installedEditors) { editor in
+                        Text(editor.name).tag(editor.bundleIdentifier as String?)
+                    }
+                }
+                .disabled(installedEditors.isEmpty)
+
+                if installedEditors.isEmpty {
+                    Text("No supported editors found")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
         .padding(20)
         .task {
             isDDEVInstalled = await DDEVService.isInstalled()
             isChecking = false
         }
+    }
+
+    private var editorBinding: Binding<String?> {
+        Binding(
+            get: { selectedEditorBundleID },
+            set: { newValue in
+                selectedEditorBundleID = newValue
+                OpenInService.selectedEditorBundleID = newValue
+            }
+        )
     }
 
     private var launchAtLoginBinding: Binding<Bool> {
