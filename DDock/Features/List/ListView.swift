@@ -32,10 +32,11 @@ struct ListView: View {
         }
     }
 
-    /// Same order/copy as `ProjectDetailView`'s toolbar. No persistent row highlight - plain
-    /// `.contextMenu` already dismisses its transient press-state the moment the menu closes,
-    /// consistent with this table having no `selection:` binding (see `ListModel`/`ListView`
-    /// docs).
+    /// Same order/copy as `ProjectDetailView`'s toolbar. Attached once per row via `TableRow`
+    /// (the explicit-rows `Table(of:columns:rows:)` initializer), not duplicated per column - no
+    /// persistent row highlight either, since plain `.contextMenu` dismisses its transient
+    /// press-state the moment the menu closes, consistent with this table having no
+    /// `selection:` binding (see `ListModel`/`ListView` docs).
     @ViewBuilder
     private func openInMenu(for project: DDEVProject) -> some View {
         Button {
@@ -105,7 +106,7 @@ struct ListView: View {
         } else if filteredProjects.isEmpty {
             ContentUnavailableView.search(text: searchText)
         } else {
-            Table(filteredProjects) {
+            Table(of: DDEVProject.self) {
                 TableColumn("Status") { project in
                     Image(systemName: project.status.symbolName)
                         .foregroundStyle(project.status.tint)
@@ -114,7 +115,6 @@ struct ListView: View {
                         .accessibilityLabel(project.status.displayName)
                         .contentShape(Rectangle())
                         .onTapGesture { detailWindows.show(project) }
-                        .contextMenu { openInMenu(for: project) }
                 }
                 .width(36)
 
@@ -128,7 +128,6 @@ struct ListView: View {
                     .padding(.vertical, 6)
                     .contentShape(Rectangle())
                     .onTapGesture { detailWindows.show(project) }
-                    .contextMenu { openInMenu(for: project) }
                 }
 
                 TableColumn("Domain") { project in
@@ -147,16 +146,19 @@ struct ListView: View {
                     .foregroundStyle(.secondary)
                     .contentShape(Rectangle())
                     .onTapGesture { detailWindows.show(project) }
-                    .contextMenu { openInMenu(for: project) }
                 }
 
                 TableColumn("Type") { project in
                     ProjectTypeBadge(type: project.type, size: .compact)
                         .contentShape(Rectangle())
                         .onTapGesture { detailWindows.show(project) }
-                        .contextMenu { openInMenu(for: project) }
                 }
                 .width(70)
+            } rows: {
+                ForEach(filteredProjects) { project in
+                    TableRow(project)
+                        .contextMenu { openInMenu(for: project) }
+                }
             }
         }
     }
