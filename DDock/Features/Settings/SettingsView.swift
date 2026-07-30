@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var launchAtLoginError: String?
     @State private var selectedEditorBundleID = OpenInService.selectedEditorBundleID
     @State private var selectedTerminalBundleID = OpenInService.selectedTerminalBundleID
+    @State private var defaultFolderPath = ProjectsPreferences.defaultFolderPath
 
     private var installedEditors: [OpenInService.KnownApp] { OpenInService.installedEditors }
     private var installedTerminals: [OpenInService.KnownApp] { OpenInService.installedTerminals }
@@ -67,6 +68,21 @@ struct SettingsView: View {
                     Text("Automatic").tag(String?.none)
                     ForEach(installedTerminals) { terminal in
                         Text(terminal.name).tag(terminal.bundleIdentifier as String?)
+                    }
+                }
+            }
+
+            // Inert today - no consumer until a future "create a new DDEV project" feature reads
+            // it. Editable here anyway, matching Terminal/Editor's not-onboarding-only precedent.
+            Section("Projects") {
+                LabeledContent("Default Folder") {
+                    HStack {
+                        Text(defaultFolderPath ?? "Not Set")
+                            .foregroundStyle(defaultFolderPath == nil ? .secondary : .primary)
+                        Button("Choose…") {
+                            ProjectsPreferences.chooseDefaultFolder()
+                            defaultFolderPath = ProjectsPreferences.defaultFolderPath
+                        }
                     }
                 }
             }

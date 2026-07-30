@@ -14,6 +14,7 @@ struct OnboardingWizardView: View {
     @State private var tools: [Tool]?
     @State private var selectedEditorBundleID = OpenInService.selectedEditorBundleID
     @State private var selectedTerminalBundleID = OpenInService.selectedTerminalBundleID
+    @State private var defaultFolderPath = ProjectsPreferences.defaultFolderPath
 
     private let contentWidth: CGFloat = 360
 
@@ -143,11 +144,21 @@ struct OnboardingWizardView: View {
                     }
                 }
                 .disabled(OpenInService.installedEditors.isEmpty)
+
+                LabeledContent("Projects Folder") {
+                    HStack {
+                        Text(defaultFolderPath ?? "Not Set").foregroundStyle(.secondary)
+                        Button("Choose…") {
+                            ProjectsPreferences.chooseDefaultFolder()
+                            defaultFolderPath = ProjectsPreferences.defaultFolderPath
+                        }
+                    }
+                }
             }
         }
         .formStyle(.grouped)
         .scrollDisabled(true)
-        .frame(width: contentWidth, height: 120)
+        .frame(width: contentWidth, height: 160)
         .frame(maxWidth: .infinity, alignment: .center)
     }
 
