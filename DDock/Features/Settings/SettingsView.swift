@@ -1,6 +1,93 @@
 import SwiftUI
 
+private enum SettingsGroup: String, CaseIterable, Identifiable {
+    case general = "General"
+    case integrations = "Integrations"
+    case projects = "Projects"
+
+    var id: String { rawValue }
+
+    var systemImage: String {
+        switch self {
+        case .general: "gearshape"
+        case .integrations: "puzzlepiece.extension"
+        case .projects: "folder"
+        }
+    }
+}
+
 struct SettingsView: View {
+    let ddevService: DDEVService
+    var onRunOnboarding: () -> Void
+
+    @Namespace private var selectionNamespace
+    @State private var selectedGroup: SettingsGroup = .general
+
+    // Matches OnboardingWizardView's fixed, centered content column.
+    private let contentWidth: CGFloat = 380
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                ForEach(SettingsGroup.allCases) { group in
+                    tabButton(for: group)
+                }
+            }
+            .padding(.top, 14)
+            .padding(.horizontal, 14)
+            .padding(.bottom, 10)
+            .background(.bar)
+
+            Form {
+                switch selectedGroup {
+                case .general:
+                    GeneralSection(ddevService: ddevService, onRunOnboarding: onRunOnboarding)
+                case .integrations:
+                    IntegrationsSection()
+                case .projects:
+                    ProjectsSection()
+                }
+            }
+            .formStyle(.grouped)
+            .scrollDisabled(true)
+            .frame(width: contentWidth)
+            .padding(20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    private func tabButton(for group: SettingsGroup) -> some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.15)) {
+                selectedGroup = group
+            }
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: group.systemImage)
+                    .font(.system(size: 22))
+                Text(group.rawValue)
+                    .font(.caption)
+            }
+            .frame(width: 76, height: 54)
+            .background {
+                if selectedGroup == group {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.accentColor.opacity(0.15))
+                        .matchedGeometryEffect(id: "selection", in: selectionNamespace)
+                }
+            }
+            // Without this, an unselected tab's transparent background doesn't catch clicks -
+            // only the rendered icon/text glyphs do, so most of the 76x54 box misses.
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // Otherwise the window's initial key-view lands here, leaving a permanent system focus
+        // ring around General - selection is already shown by the highlight, this isn't needed.
+        .focusEffectDisabled()
+    }
+}
+
+private struct GeneralSection: View {
     let ddevService: DDEVService
     var onRunOnboarding: () -> Void
 
@@ -8,89 +95,86 @@ struct SettingsView: View {
     @State private var isChecking = true
     @State private var isLaunchAtLoginEnabled = LaunchAtLoginService.isEnabled
     @State private var launchAtLoginError: String?
+
+    var body: some View {
+        Group {
+            LabeledContent("DDEV") {
+                if isChecking {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Label(
+                        isDDEVInstalled ? "Installed" : "Not Found",
+                        systemImage: isDDEVInstalled ? "checkmark.circle.fill" : "xmark.circle.fill"
+                    )
+                    .foregroundStyle(isDDEVInstalled ? .green : .red)
+                }
+            }
+
+            Button("Check Environment…") { onRunOnboarding() }
+
+            Toggle("Launch DDock at login", isOn: launchAtLoginBinding)
+            if let launchAtLoginError {
+                Label(launchAtLoginError, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
+        .task {
+            isDDEVInstalled = await ddevService.status() == .ready
+            isChecking = false
+        }
+    }
+
+    private var launchAtLoginBinding: Binding<Bool> {
+        Binding(
+            get: { isLaunchAtLoginEnabled },
+            set: { newValue in
+                do {
+                    try LaunchAtLoginService.setEnabled(newValue)
+                    isLaunchAtLoginEnabled = newValue
+                    launchAtLoginError = nil
+                } catch {
+                    launchAtLoginError = error.localizedDescription
+                }
+            }
+        )
+    }
+}
+
+private struct IntegrationsSection: View {
     @State private var selectedEditorBundleID = OpenInService.selectedEditorBundleID
     @State private var selectedTerminalBundleID = OpenInService.selectedTerminalBundleID
-    @State private var defaultFolderPath = ProjectsPreferences.defaultFolderPath
 
     private var installedEditors: [OpenInService.KnownApp] { OpenInService.installedEditors }
     private var installedTerminals: [OpenInService.KnownApp] { OpenInService.installedTerminals }
 
     var body: some View {
-        Form {
-            Section("System Information") {
-                LabeledContent("DDEV") {
-                    if isChecking {
-                        ProgressView()
-                            .controlSize(.small)
-                    } else {
-                        Label(
-                            isDDEVInstalled ? "Installed" : "Not Found",
-                            systemImage: isDDEVInstalled ? "checkmark.circle.fill" : "xmark.circle.fill"
-                        )
-                        .foregroundStyle(isDDEVInstalled ? .green : .red)
-                    }
-                }
-
-                Button("Check Environment…") { onRunOnboarding() }
-            }
-
-            Section {
-                Toggle("Launch DDock at login", isOn: launchAtLoginBinding)
-                if let launchAtLoginError {
-                    Label(launchAtLoginError, systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.red)
+        Group {
+            // Only installed editors are offered as options - if the stored selection is no
+            // longer among them (uninstalled since last chosen), no tag matches it and the
+            // Picker shows nothing selected rather than a stale/ghost entry.
+            Picker("Default Editor", selection: editorBinding) {
+                ForEach(installedEditors) { editor in
+                    Text(editor.name).tag(editor.bundleIdentifier as String?)
                 }
             }
+            .disabled(installedEditors.isEmpty)
 
-            Section("Code Editor") {
-                // Only installed editors are offered as options - if the stored selection is no
-                // longer among them (uninstalled since last chosen), no tag matches it and the
-                // Picker shows nothing selected rather than a stale/ghost entry.
-                Picker("Default Editor", selection: editorBinding) {
-                    ForEach(installedEditors) { editor in
-                        Text(editor.name).tag(editor.bundleIdentifier as String?)
-                    }
-                }
-                .disabled(installedEditors.isEmpty)
-
-                if installedEditors.isEmpty {
-                    Text("No supported editors found")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+            if installedEditors.isEmpty {
+                Text("No supported editors found")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
-            Section("Terminal") {
-                // "Automatic" (nil) detects the OS default terminal at launch time - unlike the
-                // editor, nil is a meaningful, intentional choice here, not just unset/stale.
-                Picker("Preferred Terminal", selection: terminalBinding) {
-                    Text("Automatic").tag(String?.none)
-                    ForEach(installedTerminals) { terminal in
-                        Text(terminal.name).tag(terminal.bundleIdentifier as String?)
-                    }
+            // "Automatic" (nil) detects the OS default terminal at launch time - unlike the
+            // editor, nil is a meaningful, intentional choice here, not just unset/stale.
+            Picker("Preferred Terminal", selection: terminalBinding) {
+                Text("Automatic").tag(String?.none)
+                ForEach(installedTerminals) { terminal in
+                    Text(terminal.name).tag(terminal.bundleIdentifier as String?)
                 }
             }
-
-            // Inert today - no consumer until a future "create a new DDEV project" feature reads
-            // it. Editable here anyway, matching Terminal/Editor's not-onboarding-only precedent.
-            Section("Projects") {
-                LabeledContent("Default Folder") {
-                    HStack {
-                        Text(defaultFolderPath ?? "Not Set")
-                            .foregroundStyle(defaultFolderPath == nil ? .secondary : .primary)
-                        Button("Choose…") {
-                            ProjectsPreferences.chooseDefaultFolder()
-                            defaultFolderPath = ProjectsPreferences.defaultFolderPath
-                        }
-                    }
-                }
-            }
-        }
-        .padding(20)
-        .task {
-            isDDEVInstalled = await ddevService.status() == .ready
-            isChecking = false
         }
     }
 
@@ -113,19 +197,22 @@ struct SettingsView: View {
             }
         )
     }
+}
 
-    private var launchAtLoginBinding: Binding<Bool> {
-        Binding(
-            get: { isLaunchAtLoginEnabled },
-            set: { newValue in
-                do {
-                    try LaunchAtLoginService.setEnabled(newValue)
-                    isLaunchAtLoginEnabled = newValue
-                    launchAtLoginError = nil
-                } catch {
-                    launchAtLoginError = error.localizedDescription
+private struct ProjectsSection: View {
+    // Inert today - no consumer until a future "create a new DDEV project" feature reads it.
+    @State private var defaultFolderPath = ProjectsPreferences.defaultFolderPath
+
+    var body: some View {
+        LabeledContent("Default Folder") {
+            HStack {
+                Text(defaultFolderPath ?? "Not Set")
+                    .foregroundStyle(defaultFolderPath == nil ? .secondary : .primary)
+                Button("Choose…") {
+                    ProjectsPreferences.chooseDefaultFolder()
+                    defaultFolderPath = ProjectsPreferences.defaultFolderPath
                 }
             }
-        )
+        }
     }
 }

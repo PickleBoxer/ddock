@@ -105,7 +105,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func showSettings() {
-        container.windowRegistry.show(.settings, title: "DDock Settings", sizing: .autoFit) { [container, weak self] in
+        container.windowRegistry.show(
+            .settings, title: "DDock Settings", sizing: .fixed(NSSize(width: 480, height: 380))
+        ) { [container, weak self] in
             SettingsView(ddevService: container.ddevService, onRunOnboarding: { self?.showOnboardingWizard() })
         }
     }
