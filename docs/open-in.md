@@ -45,26 +45,32 @@ scripts/`.command` files. It's a best-available signal, not a guaranteed reflect
 deliberate user choice — see `.scratch/open-in-actions/research/terminal-detection.md` for the
 research this rests on.
 
-Only Terminal.app and iTerm2 are scripted precisely, since they're the only two with a confirmed,
-documented AppleScript surface:
+Terminal.app and iTerm2 are handled precisely; any other detected default — or nothing registered
+— falls back to Terminal.app, the one terminal DDock can always reach.
 
-- **Terminal.app**: `do script "cd " & quoted form of <path>` — the shell keeps running normally
-  afterward.
-- **iTerm2**: `create window with default profile command "cd " & quoted form of <path> && exec
-  $SHELL -l"` — iTerm2's `command` *replaces* the session's startup entirely, so without `exec
-  $SHELL -l` the window would just `cd` and immediately close.
+**Terminal.app** — `openInTerminalApp(path:)` — no AppleScript at all. Terminal.app treats a
+folder passed to it as a "document" specially: opening it via
+`NSWorkspace.shared.open(_:withApplicationAt:configuration:)` (the same mechanism `openInEditor`
+uses) launches a new window already `cd`'d into that folder. This is undocumented by Apple, but
+long-established (the `open -a Terminal <path>` trick) and confirmed empirically on a real
+machine — cold-launched and already-running, the shell's actual working directory ends up at the
+target folder, with no double-window issue. No AppleScript means no `NSAppleEventsUsageDescription`
+prompt for this path.
 
-`activate` runs *after* the window-creating command in both scripts, not before. Sent first on a
-terminal that isn't already running, `activate` alone launches it through its normal startup path
-— which opens its own default window — before the window-creating command opens a second one:
-one launch, two windows. Sending the window-creating command first launches the app targeting
-exactly that command, so only one window is ever created; `activate` afterward just brings it to
-the front.
+**iTerm2** — `openInITerm(path:)` — no equivalent confirmed folder-opening contract exists for
+iTerm2, so it stays on its documented AppleScript scripting dictionary:
+`create window with default profile command "cd " & quoted form of <path> && exec $SHELL -l"` —
+iTerm2's `command` *replaces* the session's startup entirely, so without `exec $SHELL -l` the
+window would just `cd` and immediately close. A cold-launched iTerm2 already has its own default
+startup window by the time this runs, so `wasAlreadyRunning` (via
+`NSRunningApplication.runningApplications(withBundleIdentifier:)`) picks between `create window`
+(already running — confirmed pattern, mirrored from Terminal.app's now-obsolete equivalent fix)
+and writing into the window the launch already created (`tell current window to tell current
+session to write text ...`) — not independently verified, since iTerm2 isn't installed on the
+machine this was built on.
 
-Any other detected default — or nothing registered — falls back to scripting Terminal.app
-directly, the one terminal DDock can always reach. The path is escaped as an AppleScript string
-literal in Swift (`appleScriptStringLiteral(_:)`); the actual shell-quoting happens at script
-runtime via `quoted form of`, not in Swift.
+The path is escaped as an AppleScript string literal in Swift (`appleScriptStringLiteral(_:)`);
+the actual shell-quoting happens at script runtime via `quoted form of`, not in Swift.
 
 `INFOPLIST_KEY_NSAppleEventsUsageDescription` (both build configs in `project.pbxproj`) is
 required for `NSAppleScript` to control another app — without it, macOS's Automation permission

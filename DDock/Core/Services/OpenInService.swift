@@ -82,61 +82,62 @@ enum OpenInService {
     }
 
     /// Detects the user's default terminal via LaunchServices' shell-script handler (see
-    /// `.scratch/open-in-actions/research/terminal-detection.md`), then scripts a new window
-    /// cd'd into `path`. Terminal.app and iTerm2 are scripted precisely; any other detected
-    /// terminal - or nothing registered - falls back to Terminal.app, the one DDock can always
-    /// reach via a documented, stable AppleScript dictionary.
+    /// `.scratch/open-in-actions/research/terminal-detection.md`). Terminal.app and iTerm2 are
+    /// handled precisely; any other detected terminal - or nothing registered - falls back to
+    /// Terminal.app, the one DDock can always reach.
     static func openInTerminal(path: String) throws(OpenInServiceError) {
         let iTermBundleID = "com.googlecode.iterm2"
-        let terminalBundleID = "com.apple.Terminal"
         let detectedBundleID = NSWorkspace.shared.urlForApplication(toOpen: .shellScript)
             .flatMap { Bundle(url: $0)?.bundleIdentifier }
-        let usesITerm = detectedBundleID == iTermBundleID
-        let targetBundleID = usesITerm ? iTermBundleID : terminalBundleID
 
-        // A cold-launched Terminal/iTerm2 already has its own default startup window by the time
-        // our script's window-creating command runs - asking it to create *another* window on
-        // top of that gives two. Confirmed empirically (osascript, this machine): quitting
-        // Terminal first, then `do script "cd ..."` after `activate`, opens 2 windows every time.
-        // Only when the app was already running does that plain command give exactly the one new
-        // window wanted; when it wasn't, the fix is to target the window the launch already
-        // created (Terminal: `in window 1`; iTerm2: `current window`/`current session`) instead
-        // of asking for another. iTerm2's branch is the same fix mirrored, not independently
-        // verified - iTerm2 isn't installed on this machine.
-        let wasAlreadyRunning = !NSRunningApplication.runningApplications(withBundleIdentifier: targetBundleID).isEmpty
-        let pathLiteral = appleScriptStringLiteral(path)
-        let script: String
-        if usesITerm {
-            let command = "\"cd \" & quoted form of \(pathLiteral) & \" && exec $SHELL -l\""
-            script = wasAlreadyRunning
-                ? """
-                  tell application "iTerm2"
-                      create window with default profile command \(command)
-                      activate
-                  end tell
-                  """
-                : """
-                  tell application "iTerm2"
-                      activate
-                      tell current window to tell current session to write text \(command)
-                  end tell
-                  """
-        } else {
-            let command = "\"cd \" & quoted form of \(pathLiteral)"
-            script = wasAlreadyRunning
-                ? """
-                  tell application "Terminal"
-                      do script \(command)
-                      activate
-                  end tell
-                  """
-                : """
-                  tell application "Terminal"
-                      activate
-                      do script \(command) in window 1
-                  end tell
-                  """
+        guard detectedBundleID == iTermBundleID else {
+            try openInTerminalApp(path: path)
+            return
         }
+        try openInITerm(path: path)
+    }
+
+    /// Terminal.app treats a folder passed as a "document" specially: opening it launches a new
+    /// window already `cd`'d into that folder - no AppleScript, no Automation permission, no
+    /// cold-launch double-window bug. Undocumented by Apple, but long-established (the
+    /// `open -a Terminal <path>` trick) and confirmed empirically (osascript/`open`, this
+    /// machine, both cold-launched and already-running). No equivalent confirmed contract exists
+    /// for other terminals, which is why this path is Terminal.app-only.
+    private static func openInTerminalApp(path: String) throws(OpenInServiceError) {
+        guard let terminalURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else {
+            throw .terminalScriptingFailed(message: "Terminal.app could not be found.")
+        }
+        NSWorkspace.shared.open(
+            [URL(fileURLWithPath: path, isDirectory: true)],
+            withApplicationAt: terminalURL,
+            configuration: NSWorkspace.OpenConfiguration()
+        )
+    }
+
+    /// iTerm2 has no confirmed folder-opening contract, so it stays on its documented AppleScript
+    /// scripting dictionary. A cold-launched iTerm2 already has its own default startup window by
+    /// the time a window-creating command runs - asking it to create *another* window on top of
+    /// that gives two (confirmed for Terminal.app's equivalent bug; mirrored here, not
+    /// independently verified since iTerm2 isn't installed on this machine). Only when iTerm2 was
+    /// already running does `create window` give exactly the one new window wanted; when it
+    /// wasn't, this targets the window the launch already created instead of asking for another.
+    private static func openInITerm(path: String) throws(OpenInServiceError) {
+        let iTermBundleID = "com.googlecode.iterm2"
+        let wasAlreadyRunning = !NSRunningApplication.runningApplications(withBundleIdentifier: iTermBundleID).isEmpty
+        let command = "\"cd \" & quoted form of \(appleScriptStringLiteral(path)) & \" && exec $SHELL -l\""
+        let script = wasAlreadyRunning
+            ? """
+              tell application "iTerm2"
+                  create window with default profile command \(command)
+                  activate
+              end tell
+              """
+            : """
+              tell application "iTerm2"
+                  activate
+                  tell current window to tell current session to write text \(command)
+              end tell
+              """
 
         guard let appleScript = NSAppleScript(source: script) else {
             throw .terminalScriptingFailed(message: "Couldn't compile the launch script.")
