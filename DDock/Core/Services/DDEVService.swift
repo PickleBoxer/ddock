@@ -16,23 +16,24 @@ extension DDEVServiceError: LocalizedError {
     }
 }
 
-/// `final class`, not `struct`: the resolved-path cache must stay consistent across every holder
-/// (injected via `Container`), which value semantics would fork on copy.
+/// `final class`, not `struct`: stays consistent across every holder (injected via `Container`),
+/// which value semantics would fork on copy.
 final class DDEVService: ToolDetecting {
-    private let commonPaths = [
-        "/opt/homebrew/bin/ddev",  // Apple Silicon Homebrew
-        "/usr/local/bin/ddev",     // Intel Mac Homebrew / Manual
-        "/opt/local/bin/ddev"      // MacPorts
-    ]
-
-    private var resolvedPath: String?
+    private let pathResolver = ExecutablePathResolver(
+        commonPaths: [
+            "/opt/homebrew/bin/ddev",  // Apple Silicon Homebrew
+            "/usr/local/bin/ddev",     // Intel Mac Homebrew / Manual
+            "/opt/local/bin/ddev"      // MacPorts
+        ],
+        toolName: "ddev"
+    )
 
     func status() async -> ToolStatus {
-        await resolveExecutablePath() != nil ? .ready : .notInstalled
+        await pathResolver.resolve() != nil ? .ready : .notInstalled
     }
 
     func fetchProjects() async throws(DDEVServiceError) -> [DDEVProject] {
-        guard let path = await resolveExecutablePath() else {
+        guard let path = await pathResolver.resolve() else {
             throw .notInstalled
         }
         do {
@@ -44,7 +45,7 @@ final class DDEVService: ToolDetecting {
     }
 
     func describe(_ projectName: String) async throws(DDEVServiceError) -> DDEVProjectDetail {
-        guard let path = await resolveExecutablePath() else {
+        guard let path = await pathResolver.resolve() else {
             throw .notInstalled
         }
         do {
@@ -53,21 +54,6 @@ final class DDEVService: ToolDetecting {
         } catch {
             throw .invalidOutput(underlying: error)
         }
-    }
-
-    private func resolveExecutablePath() async -> String? {
-        if let resolvedPath { return resolvedPath }
-
-        if let found = commonPaths.first(where: FileManager.default.fileExists) {
-            resolvedPath = found
-            return found
-        }
-
-        guard let output = try? await run("/usr/bin/which", "ddev") else { return nil }
-        let path = output.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !path.isEmpty else { return nil }
-        resolvedPath = path
-        return path
     }
 
     private func run(_ executable: String, _ arguments: String...) async throws -> String {
