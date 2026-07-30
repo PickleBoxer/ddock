@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 enum OpenInServiceError: Error {
     case noDefaultEditor
     case editorNotFound(name: String)
+    case selectedTerminalNotFound(name: String)
     case terminalNotFound
 }
 
@@ -14,6 +15,8 @@ extension OpenInServiceError: LocalizedError {
             "No default code editor is set. Choose one in Settings."
         case .editorNotFound(let name):
             "\(name) could not be found. It may have been moved or uninstalled."
+        case .selectedTerminalNotFound(let name):
+            "\(name) could not be found. It may have been moved or uninstalled."
         case .terminalNotFound:
             "No terminal application could be found."
         }
@@ -21,10 +24,12 @@ extension OpenInServiceError: LocalizedError {
 }
 
 /// Cross-cutting: launches external apps against a project's `approot`. Used by both
-/// `ProjectDetailView` and `ListView`, not just `SettingsView` where the editor is chosen - see
-/// `docs/open-in.md`.
+/// `ProjectDetailView` and `ListView`, not just `SettingsView` where the editor/terminal are
+/// chosen - see `docs/open-in.md`.
 enum OpenInService {
-    struct CodeEditor: Identifiable, Sendable, Hashable {
+    /// A known third-party app, identified by bundle identifier - shared shape for both the
+    /// editor and terminal candidate lists below.
+    struct KnownApp: Identifiable, Sendable, Hashable {
         let bundleIdentifier: String
         let name: String
         var id: String { bundleIdentifier }
@@ -34,31 +39,55 @@ enum OpenInService {
     /// `.scratch/open-in-actions/research/editor-bundle-ids.md`. Cursor's is a frozen artifact of
     /// a discontinued third-party build tool (ToDesktop) - the single highest-risk entry here if
     /// Cursor changes build tooling again.
-    static let knownEditors: [CodeEditor] = [
-        CodeEditor(bundleIdentifier: "com.microsoft.VSCode", name: "Visual Studio Code"),
-        CodeEditor(bundleIdentifier: "com.microsoft.VSCodeInsiders", name: "Visual Studio Code Insiders"),
-        CodeEditor(bundleIdentifier: "com.todesktop.230313mzl4w4u92", name: "Cursor"),
-        CodeEditor(bundleIdentifier: "com.sublimetext.4", name: "Sublime Text"),
-        CodeEditor(bundleIdentifier: "dev.zed.Zed", name: "Zed"),
-        CodeEditor(bundleIdentifier: "dev.zed.Zed-Preview", name: "Zed Preview"),
-        CodeEditor(bundleIdentifier: "dev.zed.Zed-Nightly", name: "Zed Nightly"),
-        CodeEditor(bundleIdentifier: "com.apple.dt.Xcode", name: "Xcode"),
-        CodeEditor(bundleIdentifier: "com.barebones.bbedit", name: "BBEdit"),
-        CodeEditor(bundleIdentifier: "com.macromates.TextMate", name: "TextMate"),
-        CodeEditor(bundleIdentifier: "com.panic.Nova", name: "Nova")
+    static let knownEditors: [KnownApp] = [
+        KnownApp(bundleIdentifier: "com.microsoft.VSCode", name: "Visual Studio Code"),
+        KnownApp(bundleIdentifier: "com.microsoft.VSCodeInsiders", name: "Visual Studio Code Insiders"),
+        KnownApp(bundleIdentifier: "com.todesktop.230313mzl4w4u92", name: "Cursor"),
+        KnownApp(bundleIdentifier: "com.sublimetext.4", name: "Sublime Text"),
+        KnownApp(bundleIdentifier: "dev.zed.Zed", name: "Zed"),
+        KnownApp(bundleIdentifier: "dev.zed.Zed-Preview", name: "Zed Preview"),
+        KnownApp(bundleIdentifier: "dev.zed.Zed-Nightly", name: "Zed Nightly"),
+        KnownApp(bundleIdentifier: "com.apple.dt.Xcode", name: "Xcode"),
+        KnownApp(bundleIdentifier: "com.barebones.bbedit", name: "BBEdit"),
+        KnownApp(bundleIdentifier: "com.macromates.TextMate", name: "TextMate"),
+        KnownApp(bundleIdentifier: "com.panic.Nova", name: "Nova")
     ]
 
-    static var installedEditors: [CodeEditor] {
+    static var installedEditors: [KnownApp] {
         knownEditors.filter { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.bundleIdentifier) != nil }
     }
 
+    /// Only terminals confirmed (or, for closed-source Warp, strongly evidenced from its own
+    /// docs) to honor a folder passed as a document by opening a new window/session `cd`'d into
+    /// it - see `docs/open-in.md`. Alacritty and WezTerm are deliberately excluded: neither
+    /// supports this mechanism at all (confirmed from their own source).
+    static let knownTerminals: [KnownApp] = [
+        KnownApp(bundleIdentifier: "com.apple.Terminal", name: "Terminal"),
+        KnownApp(bundleIdentifier: "com.googlecode.iterm2", name: "iTerm2"),
+        KnownApp(bundleIdentifier: "com.mitchellh.ghostty", name: "Ghostty"),
+        KnownApp(bundleIdentifier: "dev.warp.Warp-Stable", name: "Warp")
+    ]
+
+    static var installedTerminals: [KnownApp] {
+        knownTerminals.filter { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.bundleIdentifier) != nil }
+    }
+
     private static let selectedEditorDefaultsKey = "OpenInService.selectedEditorBundleID"
+    private static let selectedTerminalDefaultsKey = "OpenInService.selectedTerminalBundleID"
 
     /// One source of truth for the persisted preference - `SettingsView`'s `Picker` binds here
     /// directly rather than each reader declaring its own `@AppStorage`.
     static var selectedEditorBundleID: String? {
         get { UserDefaults.standard.string(forKey: selectedEditorDefaultsKey) }
         set { UserDefaults.standard.set(newValue, forKey: selectedEditorDefaultsKey) }
+    }
+
+    /// `nil` means "no explicit choice" - `openInTerminal(path:)` falls back to auto-detecting
+    /// the OS default. Unlike the editor (where `nil` just means unset/broken), `nil` here is a
+    /// meaningful, intentional state, not just an absence.
+    static var selectedTerminalBundleID: String? {
+        get { UserDefaults.standard.string(forKey: selectedTerminalDefaultsKey) }
+        set { UserDefaults.standard.set(newValue, forKey: selectedTerminalDefaultsKey) }
     }
 
     static func openInEditor(path: String) throws(OpenInServiceError) {
@@ -81,34 +110,41 @@ enum OpenInService {
         NSWorkspace.shared.open(URL(fileURLWithPath: path, isDirectory: true))
     }
 
-    /// Detects the user's default terminal via LaunchServices' shell-script handler (see
-    /// `.scratch/open-in-actions/research/terminal-detection.md`), then opens the project folder
-    /// as a document with that app - no AppleScript, no `cd`, no Automation permission. Both
-    /// Terminal.app (undocumented but long-established: the `open -a Terminal <path>` trick,
-    /// confirmed empirically on this machine) and iTerm2 (documented: its `Info.plist` declares
-    /// `CFBundleDocumentTypes` for `public.folder`, and its app delegate's `application:openFile:`
-    /// sets a new session's working directory to a passed-in directory - confirmed from iTerm2's
-    /// own source) treat a folder document the same way: a new window/session already `cd`'d
-    /// into it. Any other detected terminal - or nothing registered - falls back to Terminal.app,
-    /// the one DDock can always reach.
+    /// Opens the project folder as a document with the resolved terminal - no AppleScript, no
+    /// `cd`, no Automation permission. `knownTerminals` are all confirmed (or, for closed-source
+    /// Warp, strongly evidenced) to honor a folder document by opening a new window/session
+    /// already `cd`'d into it - see `docs/open-in.md`.
     static func openInTerminal(path: String) throws(OpenInServiceError) {
-        let iTermBundleID = "com.googlecode.iterm2"
-        let detectedURL = NSWorkspace.shared.urlForApplication(toOpen: .shellScript)
-        let detectedBundleID = detectedURL.flatMap { Bundle(url: $0)?.bundleIdentifier }
-
-        let terminalURL: URL
-        if detectedBundleID == iTermBundleID, let detectedURL {
-            terminalURL = detectedURL
-        } else if let fallbackURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") {
-            terminalURL = fallbackURL
-        } else {
-            throw .terminalNotFound
-        }
-
+        let terminalURL = try resolveTerminalURL()
         NSWorkspace.shared.open(
             [URL(fileURLWithPath: path, isDirectory: true)],
             withApplicationAt: terminalURL,
             configuration: NSWorkspace.OpenConfiguration()
         )
+    }
+
+    private static func resolveTerminalURL() throws(OpenInServiceError) -> URL {
+        // An explicit choice always wins over auto-detection, same precedence as the editor.
+        if let bundleID = selectedTerminalBundleID {
+            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
+                let name = knownTerminals.first { $0.bundleIdentifier == bundleID }?.name ?? "The selected terminal"
+                throw .selectedTerminalNotFound(name: name)
+            }
+            return url
+        }
+
+        // No explicit choice: trust LaunchServices' shell-script default handler (see
+        // `.scratch/open-in-actions/research/terminal-detection.md`) only when it points at a
+        // terminal DDock knows supports the folder-document trick - anything else falls back to
+        // Terminal.app, the one DDock can always reach.
+        if let detectedURL = NSWorkspace.shared.urlForApplication(toOpen: .shellScript),
+           let detectedBundleID = Bundle(url: detectedURL)?.bundleIdentifier,
+           knownTerminals.contains(where: { $0.bundleIdentifier == detectedBundleID }) {
+            return detectedURL
+        }
+        guard let fallbackURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else {
+            throw .terminalNotFound
+        }
+        return fallbackURL
     }
 }

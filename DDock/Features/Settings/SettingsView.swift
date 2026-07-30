@@ -6,8 +6,10 @@ struct SettingsView: View {
     @State private var isLaunchAtLoginEnabled = LaunchAtLoginService.isEnabled
     @State private var launchAtLoginError: String?
     @State private var selectedEditorBundleID = OpenInService.selectedEditorBundleID
+    @State private var selectedTerminalBundleID = OpenInService.selectedTerminalBundleID
 
-    private var installedEditors: [OpenInService.CodeEditor] { OpenInService.installedEditors }
+    private var installedEditors: [OpenInService.KnownApp] { OpenInService.installedEditors }
+    private var installedTerminals: [OpenInService.KnownApp] { OpenInService.installedTerminals }
 
     var body: some View {
         Form {
@@ -52,6 +54,17 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+
+            Section("Terminal") {
+                // "Automatic" (nil) detects the OS default terminal at launch time - unlike the
+                // editor, nil is a meaningful, intentional choice here, not just unset/stale.
+                Picker("Preferred Terminal", selection: terminalBinding) {
+                    Text("Automatic").tag(String?.none)
+                    ForEach(installedTerminals) { terminal in
+                        Text(terminal.name).tag(terminal.bundleIdentifier as String?)
+                    }
+                }
+            }
         }
         .padding(20)
         .task {
@@ -66,6 +79,16 @@ struct SettingsView: View {
             set: { newValue in
                 selectedEditorBundleID = newValue
                 OpenInService.selectedEditorBundleID = newValue
+            }
+        )
+    }
+
+    private var terminalBinding: Binding<String?> {
+        Binding(
+            get: { selectedTerminalBundleID },
+            set: { newValue in
+                selectedTerminalBundleID = newValue
+                OpenInService.selectedTerminalBundleID = newValue
             }
         )
     }
