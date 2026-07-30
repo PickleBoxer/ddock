@@ -31,6 +31,9 @@ Type column uses it too (`.compact` size vs. this header's `.header` size); see
 Below the header, a `TabView`: Runtime (always), Database/Services/URLs (only when that data
 exists). Database values use `.textSelection(.enabled)` for copying into a DB client.
 
+Once `detail` has loaded, a `ToolbarItemGroup` adds Open in Terminal/Finder/Editor buttons,
+backed by `detail.approot` — see [open-in.md](open-in.md).
+
 ## Model
 
 `ProjectDetailModel` (`@Observable`, `@MainActor`) is a fresh instance per window, not shared like

@@ -60,6 +60,10 @@ whichever triggers a fetch first updates data the other already displays.
   `detailWindows: ProjectDetailWindowManager` is injected the same way `model` is, from
   `AppDelegate`.
 
+  Right-click any cell for a context menu with Open in Terminal/Finder/Editor, backed by
+  `project.approot` — see [open-in.md](open-in.md). It uses the same transient press-state
+  highlight `.contextMenu` provides by default, not a persistent selection.
+
 `ProjectRow` (single-line dot + name/URL + type badge) still exists but is no longer used by
 `ListView` — it's `ProjectsStatusView`'s row style for the menu-bar popup, a different, more
 compact view.

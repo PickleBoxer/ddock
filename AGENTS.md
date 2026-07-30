@@ -59,7 +59,8 @@ Full detail: [`docs/architecture.md`](docs/architecture.md), [`docs/ddev.md`](do
   since both display the same project list and must never disagree. `AppDelegate` triggers the
   fetch explicitly at each display point (`menuWillOpen`, `showProjectList()`), not via `.task`.
 - **Core holds cross-cutting infrastructure** — code more than one feature depends on
-  (`DDEVService`, `DDEVProject`, `DDEVProjectDetail`). Detail: [`docs/ddev.md`](docs/ddev.md).
+  (`DDEVService`, `DDEVProject`, `DDEVProjectDetail`, `OpenInService`). Detail:
+  [`docs/ddev.md`](docs/ddev.md), [`docs/open-in.md`](docs/open-in.md).
 - **No `Shared/` folder yet** — nothing generic enough to justify one; not pre-scaffolded. Rule:
   [`docs/architecture.md`](docs/architecture.md#when-to-add-shared).
 - **Entry point.** `App/DDockApp.swift` only wires `AppDelegate` via `@NSApplicationDelegateAdaptor`
@@ -75,7 +76,8 @@ DDock/
 ├── App/            — @main entry point + AppKit shell (AppDelegate, status item, windows)
 ├── Core/
 │   ├── Models/     — domain models shared across features (DDEVProject, DDEVProjectDetail)
-│   └── Services/   — cross-cutting infrastructure (DDEVService: DDEV discovery/exec)
+│   └── Services/   — cross-cutting infrastructure (DDEVService: DDEV discovery/exec;
+│                     OpenInService: launch terminal/Finder/editor)
 ├── Features/
 │   ├── List/           — ListView + ListModel (project list window)
 │   ├── ProjectDetail/  — ProjectDetailView + ProjectDetailModel (per-project detail pane)
@@ -93,5 +95,7 @@ DDock/
 - [`docs/list.md`](docs/list.md) — the project list feature (view, model, states).
 - [`docs/project-detail.md`](docs/project-detail.md) — the per-project detail pane (view, model,
   `DDEVProjectDetail`).
+- [`docs/open-in.md`](docs/open-in.md) — the Open in Terminal/Finder/Editor feature
+  (`OpenInService`, terminal detection, editor picker).
 - [`docs/roadmap.md`](docs/roadmap.md) — long-term vision, not built, not a spec to implement
   from as-is.
