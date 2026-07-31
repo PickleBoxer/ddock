@@ -5,13 +5,13 @@ The project list window — DDock's main view today. Owned by `Features/List/Lis
 
 ## Wiring
 
-`AppDelegate`'s `showProjectList()` calls `container.windowRegistry.show(.projectList, ...)`,
-hosting `ListView` in a plain `NSWindow`; the right-click menu's "Show Project List…" and the
-left-click menu's "Open Project List…" both call into it. `ListView` takes `model: ListModel` as a
-plain `let`, not `@State` — it's the same shared instance `AppDelegate` passes to
-`ProjectsStatusView`, so the window and the menu's status preview never disagree. `AppDelegate`
-triggers the fetch explicitly (`showProjectList()`, `menuWillOpen(_:)`), not either view's own
-`.task` — see [architecture.md](architecture.md#entry-point-and-app-shell).
+`ListView` is hosted by a singleton `Window("Project List", id: WindowID.projectList)`, declared in
+`DDockApp` alongside every other window; the menu bar panel's "Project List" footer button opens it
+via `@Environment(\.openWindow)`. `ListView` takes `model: ListModel` as a plain `let`, not
+`@State` — it's the same shared instance `AppDelegate` passes into that `Window`'s content
+closure and into `ProjectsStatusView`, so the window and the menu's status preview never disagree.
+Each surface triggers its own fetch on `onAppear` (stale-while-revalidate), not a bare `.task` in
+either view — see [architecture.md](architecture.md#entry-point-and-app-shell).
 
 ## Model
 
@@ -65,14 +65,16 @@ whichever triggers a fetch first updates data the other already displays.
 
   `Table(filteredProjects)` has no `selection:` binding — no row highlighting, no selected state to
   leave dangling. A single click anywhere in a row (`.onTapGesture` on each data column's cell)
-  calls `openProjectDetail(project)`, opening (or refocusing) that project's own window via
-  `WindowRegistry`. This was a deliberate choice over persistent row selection: per
+  calls a private `openProjectDetail(_:)` method that opens (or refocuses) that project's own
+  window via `@Environment(\.openWindow)` — `openWindow(value: project.id)`, targeting the
+  Project Detail `WindowGroup` keyed by `DDEVProject.ID` (see
+  [architecture.md](architecture.md#entry-point-and-app-shell)) — followed by
+  `NSApp.activateAfterOpeningWindow()`, since `openWindow` doesn't activate the app or make the
+  new window key by itself. This was a deliberate choice over persistent row selection: per
   [Apple's HIG](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables),
   persistent highlighting is for tables that track "where you are" (hierarchy navigation, or a
   selection a visible detail pane stays in sync with) — neither applies here, since opening a
-  project's details spawns an independent window rather than updating something in place.
-  `openProjectDetail: (DDEVProject) -> Void` is a closure injected from `AppDelegate` (matching
-  `SettingsView`'s `onRunOnboarding` pattern) — `ListView` never sees `WindowRegistry` itself; see
+  project's details spawns an independent window rather than updating something in place. See
   [project-detail.md](project-detail.md).
 
   Right-click any cell for a context menu: lifecycle actions first (Start, or Stop/Restart,

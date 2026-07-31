@@ -34,9 +34,9 @@ renaming a source file needs no `project.pbxproj` edit; Xcode picks it up from d
 `CODE_SIGN_STYLE` is `Automatic` ("Sign to Run Locally") — no stable identity or paid Apple
 Developer account needed. That's only a requirement for apps that request a TCC-gated permission
 (Accessibility, Input Monitoring, etc.), since macOS ties those grants to the code signature and
-forgets them when the signature changes between builds. DDock requests none — `AppDelegate` only
-uses `NSStatusItem`/`NSMenu`, and `DDEVService` shells out via plain `Process` — so there's nothing
-for a rebuild to lose. Revisit this if that ever changes.
+forgets them when the signature changes between builds. DDock requests none — the menu bar item is
+a plain `MenuBarExtra`, and `DDEVService`/`Toolchain` shell out via plain `Process` — so there's
+nothing for a rebuild to lose. Revisit this if that ever changes.
 
 ## Editor (VS Code) code-intelligence
 

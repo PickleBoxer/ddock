@@ -21,8 +21,8 @@ only returns the page title, no guideline text — so look up HIG guidance via t
 - Feature-first architecture
 - Do not introduce third-party frameworks without asking first.
 - No XCTest target — no tests today. Don't add a Tests target without asking first.
-- App Sandbox must stay **off** — `DDEVService`/`HomebrewService`/`DockerService` shell out via
-  `Process`; sandboxing blocks that.
+- App Sandbox must stay **off** — `DDEVService`/`Toolchain` shell out via `Process`; sandboxing
+  blocks that.
 - `DDock.xcodeproj` uses a filesystem-synchronized group (`PBXFileSystemSynchronizedRootGroup`) —
   file moves/adds need no `project.pbxproj` edits.
 

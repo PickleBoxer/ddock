@@ -2,8 +2,8 @@
 
 Per-project detail window, opened with a single click anywhere in a Project List row — see
 [list.md](list.md#view-states). Owned by `Features/ProjectDetail/ProjectDetailView.swift` and
-`ProjectDetailModel.swift`; windowing is `App/WindowRegistry.swift`'s job, shared with the app's
-other windows.
+`ProjectDetailModel.swift`; windowing is a `WindowGroup` declared in `DDockApp`, shared with the
+app's other windows.
 
 ## Wiring
 
@@ -11,21 +11,20 @@ A regular, non-modal window per project — not a sheet, panel, or split view. M
 guidance that a fixed-contents "Info window" (not tracking list selection) should be a regular
 window, not a panel; also needed since planned editing wants a window that outlives the list.
 
-`ListView`'s tap gesture calls `openProjectDetail(project)`, a closure `AppDelegate` injects that
-calls `container.windowRegistry.show(.projectDetail(project.id), ...)`. `WindowRegistry` keys
-`.projectDetail` windows by `DDEVProject.ID`, unlike the app's singleton window kinds — several
-projects can be open side by side. Unlike those singleton kinds, `.projectDetail` windows don't
-retain their SwiftUI state across close (`WindowKind.retainsStateWhenClosed`) — closing one tears
-it down fully, so reopening later fetches fresh data. See
-[architecture.md](architecture.md#entry-point-and-app-shell) for `WindowRegistry` itself.
+`ListView`'s tap gesture calls `openWindow(value: project.id)` directly
+(`@Environment(\.openWindow)`), targeting `WindowGroup(id: "projectDetail", for:
+DDEVProject.ID.self)`. This kind keys windows by `DDEVProject.ID`, unlike the app's singleton
+window kinds — several projects can be open side by side, and unlike those singleton kinds,
+closing one fully tears down its SwiftUI state (confirmed empirically - not just hidden), so
+reopening later fetches fresh data. See
+[architecture.md](architecture.md#entry-point-and-app-shell) for the Scene itself.
 
-`AppDelegate.openProjectDetail(_:)` looks up or constructs the `ProjectDetailModel` *before*
-calling `windowRegistry.show` (not inside its `content` closure) and keeps it in
-`openProjectDetailModels: [DDEVProject.ID: ProjectDetailModel]` - `show`'s `content` closure is
-only invoked when actually creating a new window, so wiring inside it would never run again for an
-already-open window. `WindowRegistry.show` takes an `onClose` closure (a small addition on top of
-its existing `NSWindowDelegate` machinery) that evicts the matching entry once the window closes,
-keeping this in step with `.projectDetail`'s existing "no state retained across close" behavior.
+`AppDelegate.detailModel(for:)` looks up or constructs the `ProjectDetailModel` *before* the
+`WindowGroup`'s content closure uses it, and keeps it in
+`openProjectDetailModels: [DDEVProject.ID: ProjectDetailModel]` - an already-open project's window
+reuses its existing model instance rather than constructing a fresh one. The `WindowGroup`'s
+`onDisappear` (in `DDockApp`, not inside this view) calls `AppDelegate.evictDetailModel(for:)`,
+keeping this in step with the "no state retained across close" behavior above.
 
 `.task(id: model.projectName)` (not a bare `.task`) drives the fetch.
 
@@ -72,15 +71,19 @@ A separate window (`Features/ProjectLogs/`), not a tab inline here - see
 compact structured data, while logs are a scrollable text blob people keep open as a persistent
 reference, not a glance-and-done view.
 
-Opened via a "View Logs" button next to each row in the Services tab
-(`openProjectLogs: (_ services: [String], _ selectedService: String) -> Void`, injected by
-`AppDelegate` the same way `ListView`'s `openProjectDetail` is) - tapping a specific service's
-button opens the window preselected to that service, though its own toolbar `Picker` can switch
-to any other service afterward. `WindowRegistry`'s `.projectLogs(DDEVProject.ID)` kind keys these
-windows by project id, same as `.projectDetail`, so several can be open side by side; unlike
-`.projectDetail`, `ProjectLogsView` owns its own `ProjectLogsModel` via `@State` rather than being
-`AppDelegate`-tracked - nothing else needs to reach into a logs window's state, so there's no
-two-way refresh or `onClose` eviction to wire here.
+Opened via a "View Logs" button next to each row in the Services tab, calling
+`openWindow(value:)` directly (`@Environment(\.openWindow)`) with a `ProjectLogsRequest` -
+tapping a specific service's button opens the window preselected to that service, though its own
+toolbar `Picker` can switch to any other service afterward. `WindowGroup(id: "projectLogs", for:
+ProjectLogsRequest.self)` keys these windows by `projectName` **and** `selectedService` together
+(not just project id, unlike `.projectDetail`) - `WindowGroup(for:)` only ever hands its content
+closure one identity value, and this window needs `services`/`selectedService` at creation time,
+not just an id to look something up by. Trade-off: requesting a different service for an
+already-open project's logs window now opens a second window rather than updating the first in
+place - a minor behavior difference, not the primary flow (the in-window `Picker` covers switching
+services once open). Unlike `.projectDetail`, `ProjectLogsView` owns its own `ProjectLogsModel`
+via `@State` rather than being `AppDelegate`-tracked - nothing else needs to reach into a logs
+window's state, so there's no two-way refresh or eviction to wire here.
 
 `ProjectLogsModel.fetchLogs()` calls `DDEVService.logs(_:service:tail:)` with a hardcoded
 `tail: 200` - one-shot, not live-tailing (`ddev logs -f` is unbounded/streaming and out of scope
