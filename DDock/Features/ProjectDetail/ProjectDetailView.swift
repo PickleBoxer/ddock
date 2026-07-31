@@ -9,6 +9,10 @@ import SwiftUI
 /// with `ListModel`; see `.scratch/ddev-lifecycle-actions/issues/03-start-stop-restart-ux.md`).
 struct ProjectDetailView: View {
     let model: ProjectDetailModel
+    /// Opens the Logs window for this project - `AppDelegate` injects this the same way it
+    /// injects `ListView`'s `openProjectDetail`. Takes the current service list and which one was
+    /// tapped, so `AppDelegate` doesn't need to reach back into `model.detail` itself.
+    let openProjectLogs: (_ services: [String], _ selectedService: String) -> Void
     @State private var openInError: OpenInServiceError?
 
     var body: some View {
@@ -186,9 +190,19 @@ struct ProjectDetailView: View {
                                     ForEach(detail.services.sorted(by: { $0.key < $1.key }), id: \.key) { name, service in
                                         let isRunning = service.status.lowercased() == "running"
                                         LabeledContent {
-                                            Label(service.status.capitalized, systemImage: isRunning ? "checkmark.circle.fill" : "circle")
-                                                .foregroundStyle(isRunning ? Color.green : Color.secondary)
-                                                .font(.caption)
+                                            HStack(spacing: 8) {
+                                                Label(service.status.capitalized, systemImage: isRunning ? "checkmark.circle.fill" : "circle")
+                                                    .foregroundStyle(isRunning ? Color.green : Color.secondary)
+                                                    .font(.caption)
+                                                Button {
+                                                    openProjectLogs(Array(detail.services.keys).sorted(), name)
+                                                } label: {
+                                                    Label("View Logs", systemImage: "doc.text.magnifyingglass")
+                                                }
+                                                .buttonStyle(.borderless)
+                                                .labelStyle(.iconOnly)
+                                                .help("View Logs")
+                                            }
                                         } label: {
                                             Text(name)
                                         }

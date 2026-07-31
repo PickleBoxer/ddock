@@ -65,6 +65,31 @@ async -> Void)?` — set by `AppDelegate`, not this file — is called so the sh
 (and therefore `ListView`/`ProjectsStatusView`) reflects the change too, even though the action
 was triggered from this window rather than a list row.
 
+## Logs
+
+A separate window (`Features/ProjectLogs/`), not a tab inline here - see
+`.scratch/ddev-lifecycle-actions/issues/05-logs-scope-and-ui.md` for why: every tab above is
+compact structured data, while logs are a scrollable text blob people keep open as a persistent
+reference, not a glance-and-done view.
+
+Opened via a "View Logs" button next to each row in the Services tab
+(`openProjectLogs: (_ services: [String], _ selectedService: String) -> Void`, injected by
+`AppDelegate` the same way `ListView`'s `openProjectDetail` is) - tapping a specific service's
+button opens the window preselected to that service, though its own toolbar `Picker` can switch
+to any other service afterward. `WindowRegistry`'s `.projectLogs(DDEVProject.ID)` kind keys these
+windows by project id, same as `.projectDetail`, so several can be open side by side; unlike
+`.projectDetail`, `ProjectLogsView` owns its own `ProjectLogsModel` via `@State` rather than being
+`AppDelegate`-tracked - nothing else needs to reach into a logs window's state, so there's no
+two-way refresh or `onClose` eviction to wire here.
+
+`ProjectLogsModel.fetchLogs()` calls `DDEVService.logs(_:service:tail:)` with a hardcoded
+`tail: 200` - one-shot, not live-tailing (`ddev logs -f` is unbounded/streaming and out of scope
+for this window; see [ddev.md](ddev.md#running-commands)). `.task(id: model.selectedService)`
+re-fetches whenever the picker changes service; a toolbar Refresh button re-fetches the current
+one on demand. No auto-polling, matching the rest of the app's explicit-refresh-points
+philosophy. An empty, error-free result (DDEV's own behavior for a stopped project - confirmed in
+[ddev.md](ddev.md#errors)) renders a `ContentUnavailableView`, not an error state.
+
 ## The `DDEVProjectDetail` model
 
 Decoded from `ddev describe <project> -j` — richer than `ddev list -j`: PHP/Node versions,

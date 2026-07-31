@@ -9,19 +9,20 @@ enum AuxWindowSizing {
     case autoFit
 }
 
-/// Every window `WindowRegistry` can show; `.projectDetail` is the only kind with several
-/// simultaneous instances, keyed by project id.
+/// Every window `WindowRegistry` can show; `.projectDetail`/`.projectLogs` are the only kinds
+/// with several simultaneous instances, keyed by project id.
 enum WindowKind: Hashable {
     case projectList
     case about
     case settings
     case onboarding
     case projectDetail(DDEVProject.ID)
+    case projectLogs(DDEVProject.ID)
 
     /// Whether this window flips the app to `.regular` (Dock icon shown) while open.
     var isDockWorthy: Bool {
         switch self {
-        case .projectList, .projectDetail: true
+        case .projectList, .projectDetail, .projectLogs: true
         case .about, .settings, .onboarding: false
         }
     }
@@ -30,7 +31,7 @@ enum WindowKind: Hashable {
     var retainsStateWhenClosed: Bool {
         switch self {
         case .projectList, .about, .settings, .onboarding: true
-        case .projectDetail: false
+        case .projectDetail, .projectLogs: false
         }
     }
 }

@@ -46,18 +46,23 @@ more content. Rich content is a custom-view `NSMenuItem`, not a different presen
   then clear `statusItem.menu` to `nil` — otherwise every click would show that menu automatically.
 - **`WindowRegistry`** (`App/WindowRegistry.swift`, a property on `Container`) creates/reuses one
   `NSWindow` per `WindowKind` — `.projectList`/`.about`/`.settings`/`.onboarding` (singleton,
-  retain SwiftUI state across close/reopen) and `.projectDetail(DDEVProject.ID)` (several open side
-  by side, rebuilt fresh each time). `AuxWindowSizing`: `.fixed` (About), `.resizable(minSize:)`
-  (Project List, Project Detail), `.autoFit` (Settings, Onboarding Wizard —
+  retain SwiftUI state across close/reopen), `.projectDetail(DDEVProject.ID)`, and
+  `.projectLogs(DDEVProject.ID)` (both several open side by side, rebuilt fresh each time).
+  `AuxWindowSizing`: `.fixed` (About), `.resizable(minSize:)` (Project List, Project Detail,
+  Project Logs), `.autoFit` (Settings, Onboarding Wizard —
   `NSHostingController.sizingOptions = [.intrinsicContentSize]`, plus an explicit
   `layoutSubtreeIfNeeded()` + `setContentSize` at creation, since `NSWindow(contentViewController:)`
-  sizes the window before SwiftUI has laid out its content and otherwise opens too small). Only
-  Project List and Project Detail are **Dock-worthy**: `NSApp.activationPolicy` flips to `.regular`
-  before activating/ordering front and reverts to `.accessory` once no Dock-worthy window remains
-  visible (derived from actual window visibility, not a separate counter); the status item and its
-  menus never touch this. `AppDelegate` is `WindowRegistry`'s only direct consumer — `ListView`
-  gets an `openProjectDetail: (DDEVProject) -> Void` closure instead, matching `SettingsView`'s
-  `onRunOnboarding` pattern. Detail: [list.md](list.md), [project-detail.md](project-detail.md).
+  sizes the window before SwiftUI has laid out its content and otherwise opens too small). Project
+  List, Project Detail, and Project Logs are **Dock-worthy**: `NSApp.activationPolicy` flips to
+  `.regular` before activating/ordering front and reverts to `.accessory` once no Dock-worthy
+  window remains visible (derived from actual window visibility, not a separate counter); the
+  status item and its menus never touch this. `show(_:title:sizing:onClose:content:)` takes an
+  optional `onClose` closure, fired once from `windowWillClose` for a window whose entry is
+  actually torn down — lets a caller evict its own per-window state (e.g. `AppDelegate`'s tracked
+  `ProjectDetailModel`s) without `WindowRegistry` knowing what that state is. `AppDelegate` is
+  `WindowRegistry`'s only direct consumer — `ListView` gets an `openProjectDetail: (DDEVProject)
+  -> Void` closure instead, matching `SettingsView`'s `onRunOnboarding` pattern. Detail:
+  [list.md](list.md), [project-detail.md](project-detail.md).
 - **`projectsModel` is a `lazy var`, not a plain `let`** — it needs `container.ddevService`, only
   reachable once `self` is fully constructed (a plain stored property's initializer expression
   can't reference another stored property).

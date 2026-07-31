@@ -76,7 +76,8 @@ whichever triggers a fetch first updates data the other already displays.
   [project-detail.md](project-detail.md).
 
   Right-click any cell for a context menu: lifecycle actions first (Start, or Stop/Restart,
-  depending on `isRunning`), then a divider, then Open in Terminal/Finder/Editor backed by
+  depending on `isRunning`), then a divider, then the Open-in group — Launch in Browser (only
+  when running and `primaryURL` is set), Open in Terminal/Finder/Editor, backed by
   `project.approot` — see [open-in.md](open-in.md). It uses the same transient press-state
   highlight `.contextMenu` provides by default, not a persistent selection.
 
@@ -86,6 +87,5 @@ compact view.
 
 ## Future: `Projects`
 
-[Roadmap](roadmap.md) describes a larger `Projects` feature (richer status, plus launch-in-browser
-and logs, tracked separately) that `List` is the seed of. Start/stop/restart are implemented as of
-this doc.
+[Roadmap](roadmap.md) describes a larger `Projects` feature (richer status) that `List` is the
+seed of. Start/stop/restart, launch in browser, and logs are all implemented as of this doc.

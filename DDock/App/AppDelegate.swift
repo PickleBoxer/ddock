@@ -152,8 +152,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         container.windowRegistry.show(
             .projectDetail(project.id), title: project.name, sizing: .resizable(minSize: NSSize(width: 480, height: 380)),
             onClose: { [weak self] in self?.openProjectDetailModels.removeValue(forKey: project.id) }
-        ) {
-            ProjectDetailView(model: detailModel)
+        ) { [weak self] in
+            ProjectDetailView(model: detailModel, openProjectLogs: { services, selectedService in
+                self?.openProjectLogs(projectName: project.name, services: services, selectedService: selectedService)
+            })
+        }
+    }
+
+    /// Several project-logs windows can be open side by side, same as Project Detail. Unlike
+    /// that window, this one owns its own model - nothing else needs to reach into it, so there's
+    /// no tracking dictionary or `onClose` handler to wire.
+    private func openProjectLogs(projectName: String, services: [String], selectedService: String) {
+        container.windowRegistry.show(
+            .projectLogs(projectName), title: "\(projectName) — Logs",
+            sizing: .resizable(minSize: NSSize(width: 560, height: 420))
+        ) { [ddevService = container.ddevService] in
+            ProjectLogsView(
+                projectName: projectName, services: services, selectedService: selectedService,
+                ddevService: ddevService
+            )
         }
     }
 

@@ -87,6 +87,7 @@ DDock/
 ├── Features/
 │   ├── List/           — ListView + ListModel (project list window)
 │   ├── ProjectDetail/  — ProjectDetailView + ProjectDetailModel (per-project detail pane)
+│   ├── ProjectLogs/    — ProjectLogsView + ProjectLogsModel (per-project logs window)
 │   ├── Settings/       — SettingsView + LaunchAtLoginService (native Settings scene)
 │   ├── Onboarding/     — OnboardingWizardView (first-run tool setup wizard)
 │   └── About/          — AboutView (About window)
