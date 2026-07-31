@@ -2,7 +2,6 @@
 /// No `.shared` - not a service locator.
 struct Container {
     let ddevService = DDEVService()
-    let homebrewService = HomebrewService()
-    let dockerService = DockerService()
+    let toolchain = Toolchain()
     let windowRegistry = WindowRegistry()
 }

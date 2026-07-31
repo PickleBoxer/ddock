@@ -1,6 +1,6 @@
 import Foundation
 
-/// Fixed-path-then-`which`-fallback probing, shared by `DDEVService`/`HomebrewService`/`DockerService`.
+/// Fixed-path-then-`which`-fallback probing, shared by `Toolchain`/`DDEVService`.
 /// `final class`, not `struct` - see `DDEVService`'s doc comment for why.
 final class ExecutablePathResolver {
     private let commonPaths: [String]
@@ -20,29 +20,10 @@ final class ExecutablePathResolver {
             return found
         }
 
-        guard let output = try? await which() else { return nil }
-        let path = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let output = try? await Shell.run("/usr/bin/which", [toolName]) else { return nil }
+        let path = output.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !path.isEmpty else { return nil }
         resolvedPath = path
         return path
-    }
-
-    private func which() async throws -> String {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/which")
-        process.arguments = [toolName]
-
-        var environment = ProcessInfo.processInfo.environment
-        environment["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/opt/local/bin:" + (environment["PATH"] ?? "")
-        process.environment = environment
-
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-
-        try process.run()
-        let data = try pipe.fileHandleForReading.readToEnd() ?? Data()
-        process.waitUntilExit()
-        return String(decoding: data, as: UTF8.self)
     }
 }

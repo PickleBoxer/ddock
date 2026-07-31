@@ -22,8 +22,9 @@ extension DDEVServiceError: LocalizedError {
 }
 
 /// `final class`, not `struct`: stays consistent across every holder (injected via `Container`),
-/// which value semantics would fork on copy.
-final class DDEVService: ToolDetecting {
+/// which value semantics would fork on copy. Execution-only - see `Toolchain` for whether `ddev`
+/// itself is installed and reachable.
+final class DDEVService {
     private let pathResolver = ExecutablePathResolver(
         commonPaths: [
             "/opt/homebrew/bin/ddev",  // Apple Silicon Homebrew
@@ -33,17 +34,13 @@ final class DDEVService: ToolDetecting {
         toolName: "ddev"
     )
 
-    func status() async -> ToolStatus {
-        await pathResolver.resolve() != nil ? .ready : .notInstalled
-    }
-
     func fetchProjects() async throws(DDEVServiceError) -> [DDEVProject] {
         guard let path = await pathResolver.resolve() else {
             throw .notInstalled
         }
         do {
-            let output = try await run(path, "list", "-j")
-            return try JSONDecoder().decode(DDEVListResponse.self, from: Data(output.utf8)).raw
+            let output = try await Shell.run(path, ["list", "-j"])
+            return try JSONDecoder().decode(DDEVListResponse.self, from: Data(output.stdout.utf8)).raw
         } catch {
             throw .invalidOutput(underlying: error)
         }
@@ -54,30 +51,11 @@ final class DDEVService: ToolDetecting {
             throw .notInstalled
         }
         do {
-            let output = try await run(path, "describe", projectName, "-j")
-            return try JSONDecoder().decode(DDEVDescribeResponse.self, from: Data(output.utf8)).raw
+            let output = try await Shell.run(path, ["describe", projectName, "-j"])
+            return try JSONDecoder().decode(DDEVDescribeResponse.self, from: Data(output.stdout.utf8)).raw
         } catch {
             throw .invalidOutput(underlying: error)
         }
-    }
-
-    private func run(_ executable: String, _ arguments: String...) async throws -> String {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = arguments
-
-        var environment = ProcessInfo.processInfo.environment
-        environment["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/opt/local/bin:" + (environment["PATH"] ?? "")
-        process.environment = environment
-
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-
-        try process.run()
-        let data = try pipe.fileHandleForReading.readToEnd() ?? Data()
-        process.waitUntilExit()
-        return String(decoding: data, as: UTF8.self)
     }
 
     // MARK: - Lifecycle actions
@@ -98,78 +76,41 @@ final class DDEVService: ToolDetecting {
     /// `list`/`describe`), so this is never decoded.
     func logs(_ projectName: String, service: String, tail: Int) async throws(DDEVServiceError) -> String {
         guard let path = await pathResolver.resolve() else { throw .notInstalled }
+        let output: Shell.Output
         do {
-            return try await Self.runToCompletion(path, "logs", projectName, "-s", service, "--tail", String(tail))
-        } catch let failure as CommandFailure {
-            throw .commandFailed(message: failure.message)
+            output = try await Shell.run(path, ["logs", projectName, "-s", service, "--tail", String(tail)])
         } catch {
             throw .commandFailed(message: error.localizedDescription)
         }
+        guard output.exitCode == 0 else {
+            throw .commandFailed(message: Self.failureMessage(from: output))
+        }
+        return output.stdout
     }
 
     /// `start`/`stop`/`restart` share this shape: no JSON requested at all (their `-j` output is
     /// an unstructured JSON-lines log stream, not worth parsing - see `docs/ddev.md`), success or
-    /// failure decided purely by exit code.
+    /// failure decided purely by exit code. `Shell.run` is `@concurrent` - see its doc comment for
+    /// why `start`/`restart`'s tens-of-seconds latency needs that, not just `nonisolated`.
     private func runLifecycleCommand(_ projectName: String, _ command: String) async throws(DDEVServiceError) {
         guard let path = await pathResolver.resolve() else { throw .notInstalled }
+        let output: Shell.Output
         do {
-            _ = try await Self.runToCompletion(path, command, projectName)
-        } catch let failure as CommandFailure {
-            throw .commandFailed(message: failure.message)
+            output = try await Shell.run(path, [command, projectName])
         } catch {
             throw .commandFailed(message: error.localizedDescription)
         }
-    }
-
-    /// `@concurrent`, not just `nonisolated`: `start`/`restart` can run for tens of seconds, and
-    /// blocking the main actor that long would freeze the entire app, not just one row - see
-    /// `docs/ddev.md`'s Concurrency section. `nonisolated` alone doesn't guarantee this project
-    /// actually leaves the caller's actor - with `SWIFT_APPROACHABLE_CONCURRENCY` enabled, a plain
-    /// `nonisolated async` function runs on the caller's actor by default, so this synchronous,
-    /// blocking `Process` work would still execute on `@MainActor` where every caller lives.
-    /// `@concurrent` forces genuine execution on the concurrent thread pool regardless of caller.
-    /// Safe to detach because, unlike `run(_:_:)` above, nothing here touches a
-    /// main-actor-isolated `Decodable` type; it's plain exit-code-and-text handling. `static`, not
-    /// an instance method, so it can't accidentally capture `self` and re-introduce isolation.
-    @concurrent
-    private nonisolated static func runToCompletion(
-        _ executable: String, _ arguments: String...
-    ) async throws -> String {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = arguments
-
-        var environment = ProcessInfo.processInfo.environment
-        environment["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/opt/local/bin:" + (environment["PATH"] ?? "")
-        process.environment = environment
-
-        let stdoutPipe = Pipe()
-        let stderrPipe = Pipe()
-        process.standardOutput = stdoutPipe
-        process.standardError = stderrPipe
-
-        try process.run()
-        let stdoutData = try stdoutPipe.fileHandleForReading.readToEnd() ?? Data()
-        let stderrData = try stderrPipe.fileHandleForReading.readToEnd() ?? Data()
-        process.waitUntilExit()
-
-        guard process.terminationStatus == 0 else {
-            let message = stripANSIEscapeCodes(String(decoding: stderrData, as: UTF8.self))
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            throw CommandFailure(
-                message: message.isEmpty ? "ddev exited with status \(process.terminationStatus)." : message
-            )
+        guard output.exitCode == 0 else {
+            throw .commandFailed(message: Self.failureMessage(from: output))
         }
-        return String(decoding: stdoutData, as: UTF8.self)
     }
 
-    private nonisolated static func stripANSIEscapeCodes(_ string: String) -> String {
+    private static func failureMessage(from output: Shell.Output) -> String {
+        let message = stripANSIEscapeCodes(output.stderr).trimmingCharacters(in: .whitespacesAndNewlines)
+        return message.isEmpty ? "ddev exited with status \(output.exitCode)." : message
+    }
+
+    private static func stripANSIEscapeCodes(_ string: String) -> String {
         string.replacingOccurrences(of: #"\u{1B}\[[0-9;]*m"#, with: "", options: .regularExpression)
     }
-}
-
-/// Plain `Sendable` error for `runToCompletion`'s nonisolated boundary - kept separate from
-/// `DDEVServiceError` itself so that type doesn't need a `Sendable` conformance just to cross it.
-private struct CommandFailure: Error, Sendable {
-    let message: String
 }

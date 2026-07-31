@@ -17,7 +17,7 @@ private enum SettingsGroup: String, CaseIterable, Identifiable {
 }
 
 struct SettingsView: View {
-    let ddevService: DDEVService
+    let toolchain: Toolchain
     var onRunOnboarding: () -> Void
 
     @Namespace private var selectionNamespace
@@ -41,7 +41,7 @@ struct SettingsView: View {
             Form {
                 switch selectedGroup {
                 case .general:
-                    GeneralSection(ddevService: ddevService, onRunOnboarding: onRunOnboarding)
+                    GeneralSection(toolchain: toolchain, onRunOnboarding: onRunOnboarding)
                 case .integrations:
                     IntegrationsSection()
                 case .projects:
@@ -88,7 +88,7 @@ struct SettingsView: View {
 }
 
 private struct GeneralSection: View {
-    let ddevService: DDEVService
+    let toolchain: Toolchain
     var onRunOnboarding: () -> Void
 
     @State private var isDDEVInstalled = false
@@ -121,7 +121,7 @@ private struct GeneralSection: View {
             }
         }
         .task {
-            isDDEVInstalled = await ddevService.status() == .ready
+            isDDEVInstalled = await toolchain.status(.ddev) == .ready
             isChecking = false
         }
     }

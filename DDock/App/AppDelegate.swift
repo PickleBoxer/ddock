@@ -121,7 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         container.windowRegistry.show(
             .settings, title: "DDock Settings", sizing: .fixed(NSSize(width: 480, height: 380))
         ) { [container, weak self] in
-            SettingsView(ddevService: container.ddevService, onRunOnboarding: { self?.showOnboardingWizard() })
+            SettingsView(toolchain: container.toolchain, onRunOnboarding: { self?.showOnboardingWizard() })
         }
     }
 
