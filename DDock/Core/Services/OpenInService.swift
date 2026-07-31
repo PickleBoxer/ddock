@@ -110,6 +110,17 @@ enum OpenInService {
         NSWorkspace.shared.open(URL(fileURLWithPath: path, isDirectory: true))
     }
 
+    /// Opens a project's primary URL directly, never shelling out to `ddev launch` itself - that
+    /// command only works from inside the project directory and, per
+    /// `.scratch/ddev-lifecycle-actions/research/command-catalog-gap-analysis.md`, its own
+    /// no-argument default behavior is just opening this same URL, which DDock already has
+    /// decoded. No error case: an unparseable/missing URL is a silent no-op, since callers are
+    /// expected to only offer this action when `primaryURL` is present (see `docs/open-in.md`).
+    static func openInBrowser(urlString: String) {
+        guard let url = URL(string: urlString) else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     /// Opens the project folder as a document with the resolved terminal - no AppleScript, no
     /// `cd`, no Automation permission. `knownTerminals` are all confirmed (or, for closed-source
     /// Warp, strongly evidenced) to honor a folder document by opening a new window/session

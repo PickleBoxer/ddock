@@ -25,6 +25,11 @@ identifier + display name — is the shared shape for both):
 - `openInEditor(path:) throws(OpenInServiceError)` — resolves `selectedEditorBundleID` to a
   launchable URL and opens `path` with it.
 - `openInTerminal(path:) throws(OpenInServiceError)` — see below.
+- `openInBrowser(urlString:)` — `NSWorkspace.shared.open(_:)` on the project's `primaryURL`.
+  Never throws: an unparseable URL is a silent no-op, since callers only offer this action when
+  `primaryURL` is present (see Launch in browser below). Never shells out to `ddev launch` itself
+  — see `.scratch/ddev-lifecycle-actions/research/command-catalog-gap-analysis.md` for why that
+  command's own default behavior is just opening this same already-decoded URL.
 
 ## Errors
 
@@ -100,14 +105,24 @@ carried over from that research:
 with that app via `NSWorkspace.shared.open(_:withApplicationAt:configuration:)` — the same
 mechanism as the `open -a <App> <path>` CLI convention, without shelling out.
 
+## Launch in browser
+
+`openInBrowser(urlString:)` opens a project's `primaryURL` directly — a fourth action in this same
+group, not a lifecycle action (see [list.md](list.md#lifecycle-actions) and
+[project-detail.md](project-detail.md#lifecycle-actions) for start/stop/restart). Gated on
+`isRunning` in both UI touchpoints below, with no auto-start: unlike `ddev launch` itself, DDock's
+version never starts a stopped project first — it's just hidden until the project is already
+running, avoiding both a broken "can't connect" browser tab and dragging this otherwise-instant
+action into start's async/loading-state machinery.
+
 ## UI touchpoints
 
-- **`ProjectDetailView`** — a `ToolbarItemGroup` with three icon buttons (`terminal`, `folder`,
-  `chevron.left.forwardslash.chevron.right`), shown once `detail` has loaded.
-- **`ListView`** — the same three actions, same order/copy, as a single `.contextMenu` on each
-  `TableRow` (via the explicit-rows `Table(of:columns:rows:)` initializer) — no persistent row
-  highlight, consistent with this table having no `selection:` binding (see
-  [list.md](list.md#view-states)).
+- **`ProjectDetailView`** — a `ToolbarItemGroup` with up to four icon buttons: Launch in Browser
+  (`safari`, only when running and `primaryURL` is present), then Open in Terminal/Finder/Editor
+  (`terminal`, `folder`, `chevron.left.forwardslash.chevron.right`), shown once `detail` has
+  loaded.
+- **`ListView`** — the same actions, same order/copy, as a single `.contextMenu` on each
+  `TableRow` (via the explicit-rows `Table(of:columns:rows:)` initializer).
 - **`SettingsView`** — a "Code Editor" `Section` with a `Picker` over `installedEditors`,
   disabled with a caption when none are installed (only installed editors are offered, so a
   previously-chosen editor that's since been uninstalled shows no selection rather than a

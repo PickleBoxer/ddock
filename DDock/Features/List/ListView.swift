@@ -7,6 +7,7 @@ struct ListView: View {
     let openProjectDetail: (DDEVProject) -> Void
     @State private var searchText = ""
     @State private var openInError: OpenInServiceError?
+    @State private var selection: DDEVProject.ID? = nil
 
     private var filteredProjects: [DDEVProject] {
         guard !searchText.isEmpty else { return model.projects }
@@ -23,7 +24,8 @@ struct ListView: View {
         }
         .alert(
             "Couldn't Complete Action",
-            isPresented: Binding(get: { openInError != nil }, set: { if !$0 { openInError = nil } }),
+            isPresented: Binding(
+                get: { openInError != nil }, set: { if !$0 { openInError = nil } }),
             presenting: openInError
         ) { _ in
             Button("OK", role: .cancel) {}
@@ -32,7 +34,8 @@ struct ListView: View {
         }
         .alert(
             "Couldn't Complete Action",
-            isPresented: Binding(get: { model.actionError != nil }, set: { if !$0 { model.actionError = nil } }),
+            isPresented: Binding(
+                get: { model.actionError != nil }, set: { if !$0 { model.actionError = nil } }),
             presenting: model.actionError
         ) { _ in
             Button("OK", role: .cancel) {}
@@ -85,6 +88,13 @@ struct ListView: View {
     /// `selection:` binding (see `ListModel`/`ListView` docs).
     @ViewBuilder
     private func openInMenu(for project: DDEVProject) -> some View {
+        if project.isRunning, let url = project.primaryURL, !url.isEmpty {
+            Button {
+                OpenInService.openInBrowser(urlString: url)
+            } label: {
+                Label("Launch in Browser", systemImage: "safari")
+            }
+        }
         Button {
             openInTerminal(path: project.approot)
         } label: {
@@ -152,7 +162,7 @@ struct ListView: View {
         } else if filteredProjects.isEmpty {
             ContentUnavailableView.search(text: searchText)
         } else {
-            Table(of: DDEVProject.self) {
+            Table(of: DDEVProject.self, selection: $selection) {
                 TableColumn("Status") { project in
                     Group {
                         if model.pendingActions.contains(project.id) {
@@ -220,8 +230,8 @@ struct ListView: View {
 
 /// Display mapping kept local to `ListView` - `DDEVStatus` itself stays a plain, UI-agnostic
 /// Foundation model (see `DDEVProject.swift`).
-private extension DDEVStatus {
-    var displayName: String {
+extension DDEVStatus {
+    fileprivate var displayName: String {
         switch self {
         case .running: "Running"
         case .paused: "Paused"
@@ -232,7 +242,7 @@ private extension DDEVStatus {
         }
     }
 
-    var symbolName: String {
+    fileprivate var symbolName: String {
         switch self {
         case .running: "checkmark.circle.fill"
         case .paused: "pause.circle.fill"
@@ -242,7 +252,7 @@ private extension DDEVStatus {
         }
     }
 
-    var tint: Color {
+    fileprivate var tint: Color {
         switch self {
         case .running: .green
         case .paused: .orange

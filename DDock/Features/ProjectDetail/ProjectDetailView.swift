@@ -21,6 +21,15 @@ struct ProjectDetailView: View {
                             lifecycleButtons(for: detail)
                         }
                         ToolbarItemGroup(placement: .primaryAction) {
+                            if detail.isRunning, let url = detail.primaryURL, !url.isEmpty {
+                                Button {
+                                    OpenInService.openInBrowser(urlString: url)
+                                } label: {
+                                    Label("Launch in Browser", systemImage: "safari")
+                                }
+                                .help("Launch in Browser")
+                            }
+
                             Button {
                                 openInTerminal(path: detail.approot)
                             } label: {
