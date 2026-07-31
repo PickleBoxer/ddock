@@ -139,14 +139,11 @@ struct ListView: View {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let error = model.error {
-            VStack(spacing: 8) {
-                Text("Error Loading Projects")
-                    .font(.headline)
-                    .foregroundColor(.red)
+            ContentUnavailableView {
+                Label("Error Loading Projects", systemImage: error.symbolName)
+            } description: {
                 Text(error.localizedDescription)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
+            } actions: {
                 switch error {
                 case .notInstalled:
                     Link("Install DDEV", destination: URL(string: "https://ddev.com/get-started/")!)
@@ -156,8 +153,6 @@ struct ListView: View {
                     }
                 }
             }
-            .padding()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if model.projects.isEmpty {
             ContentUnavailableView(
                 "No Projects",
@@ -233,10 +228,21 @@ struct ListView: View {
     }
 }
 
-/// Display mapping kept local to `ListView` - `DDEVStatus` itself stays a plain, UI-agnostic
-/// Foundation model (see `DDEVProject.swift`).
+/// Display mapping shared with `ProjectsStatusView` - `DDEVServiceError` itself stays a plain,
+/// UI-agnostic error type (see `DDEVService.swift`).
+extension DDEVServiceError {
+    var symbolName: String {
+        switch self {
+        case .notInstalled: "arrow.down.circle"
+        case .invalidOutput, .commandFailed: "exclamationmark.triangle"
+        }
+    }
+}
+
+/// Display mapping shared with `ProjectsStatusView` - `DDEVStatus` itself stays a plain,
+/// UI-agnostic Foundation model (see `DDEVProject.swift`).
 extension DDEVStatus {
-    fileprivate var displayName: String {
+    var displayName: String {
         switch self {
         case .running: "Running"
         case .paused: "Paused"
@@ -247,7 +253,7 @@ extension DDEVStatus {
         }
     }
 
-    fileprivate var symbolName: String {
+    var symbolName: String {
         switch self {
         case .running: "checkmark.circle.fill"
         case .paused: "pause.circle.fill"
@@ -257,7 +263,7 @@ extension DDEVStatus {
         }
     }
 
-    fileprivate var tint: Color {
+    var tint: Color {
         switch self {
         case .running: .green
         case .paused: .orange

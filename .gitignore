@@ -12,3 +12,6 @@ buildServer.json
 
 # macOS
 .DS_Store
+
+# Scratch planning/design docs - not shipped, not part of the product
+.scratch/

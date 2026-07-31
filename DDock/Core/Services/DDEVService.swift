@@ -38,8 +38,8 @@ final class DDEVService {
         guard let path = await pathResolver.resolve() else {
             throw .notInstalled
         }
+        let output = try await runJSON(path, ["list", "-j"])
         do {
-            let output = try await Shell.run(path, ["list", "-j"])
             return try JSONDecoder().decode(DDEVListResponse.self, from: Data(output.stdout.utf8)).raw
         } catch {
             throw .invalidOutput(underlying: error)
@@ -50,12 +50,29 @@ final class DDEVService {
         guard let path = await pathResolver.resolve() else {
             throw .notInstalled
         }
+        let output = try await runJSON(path, ["describe", projectName, "-j"])
         do {
-            let output = try await Shell.run(path, ["describe", projectName, "-j"])
             return try JSONDecoder().decode(DDEVDescribeResponse.self, from: Data(output.stdout.utf8)).raw
         } catch {
             throw .invalidOutput(underlying: error)
         }
+    }
+
+    /// Shared by `fetchProjects()`/`describe(_:)`: checks the exit code *before* attempting to
+    /// decode - a fatal error before `ddev` can even run the command (e.g. Docker unreachable)
+    /// exits non-zero with empty stdout, which used to surface as an opaque "couldn't understand
+    /// the output" `.invalidOutput` instead of ddev's own specific, already-descriptive message.
+    private func runJSON(_ path: String, _ arguments: [String]) async throws(DDEVServiceError) -> Shell.Output {
+        let output: Shell.Output
+        do {
+            output = try await Shell.run(path, arguments)
+        } catch {
+            throw .commandFailed(message: error.localizedDescription)
+        }
+        guard output.exitCode == 0 else {
+            throw .commandFailed(message: Self.failureMessage(from: output))
+        }
+        return output
     }
 
     // MARK: - Lifecycle actions
@@ -105,9 +122,28 @@ final class DDEVService {
         }
     }
 
+    /// Fatal errors ddev hits before it can even run the command (Docker unreachable, etc.) are a
+    /// single JSON log line on stderr - `{"level":"fatal","msg":"...","time":"..."}` - regardless
+    /// of whether `-j` was passed. Prefer `msg` from that when present; it's already specific
+    /// (e.g. "Docker error: failed to connect to the docker API at ...") - falls back to the raw,
+    /// ANSI-stripped stderr text for commands whose failures aren't this structured (`start`/
+    /// `stop`/`restart`/`logs` don't request `-j` at all - see their doc comment above).
     private static func failureMessage(from output: Shell.Output) -> String {
+        if let fatalMessage = parseFatalLogMessage(output.stderr) {
+            return fatalMessage
+        }
         let message = stripANSIEscapeCodes(output.stderr).trimmingCharacters(in: .whitespacesAndNewlines)
         return message.isEmpty ? "ddev exited with status \(output.exitCode)." : message
+    }
+
+    private struct FatalLogLine: Decodable {
+        let msg: String
+    }
+
+    private static func parseFatalLogMessage(_ stderr: String) -> String? {
+        let trimmed = stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let data = trimmed.data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode(FatalLogLine.self, from: data).msg
     }
 
     private static func stripANSIEscapeCodes(_ string: String) -> String {
