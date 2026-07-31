@@ -1,5 +1,16 @@
 import Observation
 
+/// Identity for the Project Logs `WindowGroup` (declared in `DDockApp`) - bundles everything a
+/// fresh window needs, since `WindowGroup(for:)` only ever hands its content closure this one
+/// value. Note: including `selectedService` means requesting a different service for an
+/// already-open project's logs opens a second window rather than updating the first in place -
+/// a minor behavior difference from the old `WindowRegistry`, which keyed purely by project name.
+struct ProjectLogsRequest: Hashable, Codable {
+    let projectName: String
+    let services: [String]
+    let selectedService: String
+}
+
 @Observable
 @MainActor
 final class ProjectLogsModel {

@@ -1,10 +1,11 @@
+import AppKit
 import SwiftUI
 
 /// `model` is shared, injected state - see `AppDelegate.projectsModel` - not owned here, so this
 /// view and the menu bar's status preview both read/refresh the same data.
 struct ListView: View {
     let model: ListModel
-    let openProjectDetail: (DDEVProject) -> Void
+    @Environment(\.openWindow) private var openWindow
     @State private var searchText = ""
     @State private var openInError: OpenInServiceError?
     @State private var selection: DDEVProject.ID? = nil
@@ -117,6 +118,11 @@ struct ListView: View {
         }
     }
 
+    private func openProjectDetail(_ project: DDEVProject) {
+        openWindow(value: project.id)
+        NSApp.activateAfterOpeningWindow()
+    }
+
     private func openInTerminal(path: String) {
         do {
             try OpenInService.openInTerminal(path: path)
@@ -223,7 +229,7 @@ struct ListView: View {
                     TableRow(project)
                         .contextMenu { rowMenu(for: project) }
                 }
-            }
+            }.tableStyle(.bordered(alternatesRowBackgrounds: false))
         }
     }
 }

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Shows a curated subset of `DDEVProjectDetail` - the model already carries everything
@@ -9,10 +10,7 @@ import SwiftUI
 /// with `ListModel`; see `.scratch/ddev-lifecycle-actions/issues/03-start-stop-restart-ux.md`).
 struct ProjectDetailView: View {
     let model: ProjectDetailModel
-    /// Opens the Logs window for this project - `AppDelegate` injects this the same way it
-    /// injects `ListView`'s `openProjectDetail`. Takes the current service list and which one was
-    /// tapped, so `AppDelegate` doesn't need to reach back into `model.detail` itself.
-    let openProjectLogs: (_ services: [String], _ selectedService: String) -> Void
+    @Environment(\.openWindow) private var openWindow
     @State private var openInError: OpenInServiceError?
 
     var body: some View {
@@ -199,7 +197,12 @@ struct ProjectDetailView: View {
                                                     .foregroundStyle(isRunning ? Color.green : Color.secondary)
                                                     .font(.caption)
                                                 Button {
-                                                    openProjectLogs(Array(detail.services.keys).sorted(), name)
+                                                    openWindow(value: ProjectLogsRequest(
+                                                        projectName: model.projectName,
+                                                        services: Array(detail.services.keys).sorted(),
+                                                        selectedService: name
+                                                    ))
+                                                    NSApp.activateAfterOpeningWindow()
                                                 } label: {
                                                     Label("View Logs", systemImage: "doc.text.magnifyingglass")
                                                 }

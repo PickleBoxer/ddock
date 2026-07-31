@@ -16,6 +16,7 @@ struct ProjectLogsView: View {
 
     var body: some View {
         content
+            .navigationTitle("\(model.projectName) — Logs")
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Picker("Service", selection: $model.selectedService) {

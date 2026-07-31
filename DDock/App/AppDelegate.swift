@@ -1,31 +1,46 @@
 import AppKit
 import SwiftUI
 
-/// App shell: constructs the composition root, wires the shared `ListModel`, and opens windows.
-/// The menu bar surface itself is `MenuBarExtra` (declared in `DDockApp`), not managed here - one
-/// unified panel on either click, no more left/right-click distinction or manual `NSStatusItem`/
-/// `NSMenu` construction.
+/// App shell: holds the composition root and the shared `ListModel`, tracks per-window state that
+/// outlives any single window's `WindowGroup` instance, and does the two things left that have no
+/// SwiftUI Scene equivalent - the Dock-icon visibility toggle and the fire-and-forget onboarding
+/// check at launch. Window presentation itself is native `Window`/`WindowGroup` Scenes, declared
+/// in `DDockApp` - not managed here.
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    /// Composition root - constructed once, injected explicitly wherever needed.
-    private let container = Container()
+    /// Composition root - constructed once, injected explicitly wherever needed. Not `private` -
+    /// `DDockApp`'s Scenes read `container.toolchain`/`container.ddevService` directly.
+    let container = Container()
 
     /// Single shared instance - `ProjectsStatusView` (the menu bar panel) and `ListView` (the
     /// window) both read and refresh this same `ListModel`, so they never show conflicting data.
     /// `lazy`, not a plain `let`, since it now needs `container` (available only once `self` is
-    /// fully constructed). Not `private` - `DDockApp`'s `MenuBarExtra` reads it directly.
+    /// fully constructed). Not `private` - `DDockApp`'s Scenes read it directly.
     lazy var projectsModel = ListModel(ddevService: container.ddevService)
+
+    /// Captured from `DDockApp`'s `@Environment(\.openWindow)` - lets the onboarding auto-check
+    /// below open a SwiftUI window despite running from `applicationDidFinishLaunching`, which has
+    /// no View context of its own to read the environment action from.
+    var openWindow: OpenWindowAction?
 
     /// Open Project Detail windows' models, keyed by project id - lets a list-triggered lifecycle
     /// action refresh the matching open detail window too (two-way refresh with `projectsModel`;
     /// see `.scratch/ddev-lifecycle-actions/issues/03-start-stop-restart-ux.md`). Entries are
-    /// added in `openProjectDetail(_:)` and evicted via `WindowRegistry`'s `onClose` hook.
+    /// added in `detailModel(for:)` and evicted via the Project Detail `WindowGroup`'s
+    /// `onDisappear` in `DDockApp`.
     private var openProjectDetailModels: [DDEVProject.ID: ProjectDetailModel] = [:]
 
+    /// Count of visible Dock-worthy windows (Project List, Project Detail, Project Logs) - a
+    /// counter, not a per-kind flag, since Project Detail/Logs can have several instances open at
+    /// once; closing one must not drop the Dock icon while another's still open. Incremented/
+    /// decremented via `onAppear`/`onDisappear` at each Dock-worthy Scene's declaration site in
+    /// `DDockApp`, not inside the feature views themselves.
+    private var dockWorthyWindowCount = 0
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // WindowRegistry flips NSApp to .regular while a Dock-worthy window is open, which
-        // exposes DDock to macOS's automatic termination (regular apps with zero open windows
-        // can be silently killed) - closing the last such window can hit that state before the
-        // revert back to .accessory runs. DDock must never quit just because windows closed.
+        // Dock-worthy windows flip NSApp to .regular, which exposes DDock to macOS's automatic
+        // termination (regular apps with zero open windows can be silently killed) - closing the
+        // last such window can hit that state before the revert back to .accessory runs. DDock
+        // must never quit just because windows closed.
         ProcessInfo.processInfo.disableAutomaticTermination("DDock is a menu-bar utility; closing windows must not quit it")
 
         // Prefetch so the menu bar panel's first appearance shows loaded data instead of a
@@ -35,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Two-way refresh: a list-triggered lifecycle action also refreshes the matching open
         // Project Detail window, if any (the reverse direction is wired per-model in
-        // openProjectDetail(_:) below).
+        // detailModel(for:) below).
         projectsModel.refreshProjectDetail = { [weak self] projectID in
             await self?.openProjectDetailModels[projectID]?.fetchDetail()
         }
@@ -43,88 +58,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Detection never gates the menu bar item above - it always appears regardless of outcome.
         Task {
             if await OnboardingDisposition.shouldShowWizard(container: container) {
-                showOnboardingWizard()
+                openWindow?(id: WindowID.onboarding)
+                NSApp.activateAfterOpeningWindow()
             }
         }
     }
 
-    /// Not `private` - `DDockApp`'s `MenuBarExtra` calls this from the panel's footer.
-    func showProjectList() {
-        container.windowRegistry.show(
-            .projectList, title: "Project List", sizing: .resizable(minSize: NSSize(width: 520, height: 420))
-        ) { [projectsModel, weak self] in
-            ListView(model: projectsModel, openProjectDetail: { self?.openProjectDetail($0) })
+    /// Looked up/created before the Project Detail `WindowGroup`'s content is shown - a fresh
+    /// model (first open, or reopened after a full close) always needs its `refreshProjectList`
+    /// wired; an already-open project's window reuses its existing model instance.
+    func detailModel(for id: DDEVProject.ID) -> ProjectDetailModel {
+        if let existing = openProjectDetailModels[id] {
+            return existing
         }
-        Task { await projectsModel.fetchProjects() }
+        let model = ProjectDetailModel(projectName: id, ddevService: container.ddevService)
+        model.refreshProjectList = { [weak self] in await self?.projectsModel.fetchProjects() }
+        openProjectDetailModels[id] = model
+        return model
     }
 
-    /// Not `private` - `DDockApp`'s `MenuBarExtra` calls this from the panel's footer.
-    func showAbout() {
-        container.windowRegistry.show(.about, title: "About DDock", sizing: .fixed(NSSize(width: 280, height: 160))) {
-            AboutView()
-        }
+    func evictDetailModel(for id: DDEVProject.ID) {
+        openProjectDetailModels.removeValue(forKey: id)
     }
 
-    /// Not `private` - `DDockApp`'s `MenuBarExtra` calls this from the panel's footer.
-    func showSettings() {
-        container.windowRegistry.show(
-            .settings, title: "DDock Settings", sizing: .fixed(NSSize(width: 480, height: 380))
-        ) { [container, weak self] in
-            SettingsView(toolchain: container.toolchain, onRunOnboarding: { self?.showOnboardingWizard() })
-        }
+    func dockWorthyWindowOpened() {
+        dockWorthyWindowCount += 1
+        NSApp.setActivationPolicy(.regular)
     }
 
-    private func showOnboardingWizard() {
-        container.windowRegistry.show(.onboarding, title: "Welcome to DDock", sizing: .autoFit) { [container, weak self] in
-            OnboardingWizardView(container: container, onDismiss: { self?.closeOnboardingWizard() })
+    func dockWorthyWindowClosed() {
+        dockWorthyWindowCount = max(0, dockWorthyWindowCount - 1)
+        if dockWorthyWindowCount == 0 {
+            NSApp.setActivationPolicy(.accessory)
         }
     }
+}
 
-    private func closeOnboardingWizard() {
-        container.windowRegistry.close(.onboarding)
-    }
-
-    /// Several project-detail windows can be open side by side, unlike the singleton kinds above.
-    /// The model is looked up/created and wired *before* `WindowRegistry.show` - that call skips
-    /// its `content` closure entirely when the window's already open, so wiring inside it would
-    /// never re-run, but a fresh model (first open, or reopened after a full close) always needs it.
-    private func openProjectDetail(_ project: DDEVProject) {
-        let detailModel: ProjectDetailModel
-        if let existing = openProjectDetailModels[project.id] {
-            detailModel = existing
-        } else {
-            detailModel = ProjectDetailModel(projectName: project.name, ddevService: container.ddevService)
-            detailModel.refreshProjectList = { [weak self] in await self?.projectsModel.fetchProjects() }
-            openProjectDetailModels[project.id] = detailModel
-        }
-
-        container.windowRegistry.show(
-            .projectDetail(project.id), title: project.name, sizing: .resizable(minSize: NSSize(width: 480, height: 380)),
-            onClose: { [weak self] in self?.openProjectDetailModels.removeValue(forKey: project.id) }
-        ) { [weak self] in
-            ProjectDetailView(model: detailModel, openProjectLogs: { services, selectedService in
-                self?.openProjectLogs(projectName: project.name, services: services, selectedService: selectedService)
-            })
-        }
-    }
-
-    /// Several project-logs windows can be open side by side, same as Project Detail. Unlike
-    /// that window, this one owns its own model - nothing else needs to reach into it, so there's
-    /// no tracking dictionary or `onClose` handler to wire.
-    private func openProjectLogs(projectName: String, services: [String], selectedService: String) {
-        container.windowRegistry.show(
-            .projectLogs(projectName), title: "\(projectName) — Logs",
-            sizing: .resizable(minSize: NSSize(width: 560, height: 420))
-        ) { [ddevService = container.ddevService] in
-            ProjectLogsView(
-                projectName: projectName, services: services, selectedService: selectedService,
-                ddevService: ddevService
-            )
-        }
-    }
-
-    /// Not `private` - `DDockApp`'s `MenuBarExtra` calls this from the panel's footer.
-    func quit() {
-        NSApp.terminate(nil)
-    }
+/// Scene identifiers, shared between `DDockApp` (declaring each `Window`) and any call site that
+/// opens one by id (`openWindow(id:)`/`dismissWindow(id:)`).
+enum WindowID {
+    static let projectList = "projectList"
+    static let about = "about"
+    static let settings = "settings"
+    static let onboarding = "onboarding"
 }

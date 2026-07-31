@@ -3,5 +3,4 @@
 struct Container {
     let ddevService = DDEVService()
     let toolchain = Toolchain()
-    let windowRegistry = WindowRegistry()
 }
