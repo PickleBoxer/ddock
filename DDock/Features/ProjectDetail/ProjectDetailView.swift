@@ -72,8 +72,12 @@ struct ProjectDetailView: View {
         }
         .alert(
             "Couldn't Complete Action",
-            isPresented: Binding(get: { model.actionError != nil }, set: { if !$0 { model.actionError = nil } }),
-            presenting: model.actionError
+            isPresented: Binding(
+                get: { model.operationTracker.error(for: model.projectName) != nil },
+                set: { isPresented in
+                    if !isPresented { model.operationTracker.clearError(for: model.projectName) }
+                }),
+            presenting: model.operationTracker.error(for: model.projectName)
         ) { _ in
             Button("OK", role: .cancel) {}
         } message: { error in
@@ -85,7 +89,7 @@ struct ProjectDetailView: View {
     /// call gracefully, but there's no reason to offer one.
     @ViewBuilder
     private func lifecycleButtons(for detail: DDEVProjectDetail) -> some View {
-        if model.isPerformingAction {
+        if model.operationTracker.isPending(model.projectName) {
             ProgressView()
                 .controlSize(.small)
         } else if detail.isRunning {

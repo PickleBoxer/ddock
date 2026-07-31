@@ -121,12 +121,17 @@ final class DDEVService: ToolDetecting {
         }
     }
 
-    /// `nonisolated`, not this instance's implicit main-actor isolation: `start`/`restart` can run
-    /// for tens of seconds, and blocking the main actor that long would freeze the entire app, not
-    /// just one row - see `docs/ddev.md`'s Concurrency section. Safe to detach because, unlike
-    /// `run(_:_:)` above, nothing here touches a main-actor-isolated `Decodable` type; it's plain
-    /// exit-code-and-text handling. `static`, not an instance method, so it can't accidentally
-    /// capture `self` and re-introduce the isolation this exists to avoid.
+    /// `@concurrent`, not just `nonisolated`: `start`/`restart` can run for tens of seconds, and
+    /// blocking the main actor that long would freeze the entire app, not just one row - see
+    /// `docs/ddev.md`'s Concurrency section. `nonisolated` alone doesn't guarantee this project
+    /// actually leaves the caller's actor - with `SWIFT_APPROACHABLE_CONCURRENCY` enabled, a plain
+    /// `nonisolated async` function runs on the caller's actor by default, so this synchronous,
+    /// blocking `Process` work would still execute on `@MainActor` where every caller lives.
+    /// `@concurrent` forces genuine execution on the concurrent thread pool regardless of caller.
+    /// Safe to detach because, unlike `run(_:_:)` above, nothing here touches a
+    /// main-actor-isolated `Decodable` type; it's plain exit-code-and-text handling. `static`, not
+    /// an instance method, so it can't accidentally capture `self` and re-introduce isolation.
+    @concurrent
     private nonisolated static func runToCompletion(
         _ executable: String, _ arguments: String...
     ) async throws -> String {

@@ -35,8 +35,13 @@ struct ListView: View {
         .alert(
             "Couldn't Complete Action",
             isPresented: Binding(
-                get: { model.actionError != nil }, set: { if !$0 { model.actionError = nil } }),
-            presenting: model.actionError
+                get: { model.operationTracker.anyError != nil },
+                set: { isPresented in
+                    if !isPresented, let id = model.operationTracker.anyError?.id {
+                        model.operationTracker.clearError(for: id)
+                    }
+                }),
+            presenting: model.operationTracker.anyError?.error
         ) { _ in
             Button("OK", role: .cancel) {}
         } message: { error in
@@ -57,7 +62,7 @@ struct ListView: View {
 
     @ViewBuilder
     private func lifecycleMenu(for project: DDEVProject) -> some View {
-        let isPending = model.pendingActions.contains(project.id)
+        let isPending = model.operationTracker.isPending(project.id)
         if project.isRunning {
             Button {
                 Task { await model.stop(project) }
@@ -165,7 +170,7 @@ struct ListView: View {
             Table(of: DDEVProject.self, selection: $selection) {
                 TableColumn("Status") { project in
                     Group {
-                        if model.pendingActions.contains(project.id) {
+                        if model.operationTracker.isPending(project.id) {
                             ProgressView()
                                 .controlSize(.small)
                                 .accessibilityLabel("Action in progress")

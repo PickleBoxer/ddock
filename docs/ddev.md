@@ -112,12 +112,23 @@ fast; revisit if that stops being true.
 **`start`/`stop`/`restart`/`logs` don't stay on the main actor.** Their warm-case latency (~20-28s
 for `start`/`restart`, empirically measured) is exactly the "stops being true" case above -
 blocking the main actor that long would freeze the entire app, not just the calling view. Their
-shared `runToCompletion(_:_:)` helper is `private nonisolated static` - `static` so it can't
-accidentally capture `self` and re-introduce isolation, `nonisolated` so it runs off the main
-actor entirely. This is safe specifically because these four calls never touch a
+shared `runToCompletion(_:_:)` helper is `@concurrent private nonisolated static` - `static` so it
+can't accidentally capture `self` and re-introduce isolation, `@concurrent` so it actually runs on
+the concurrent thread pool. `nonisolated` alone is not enough for this: this project sets
+`SWIFT_APPROACHABLE_CONCURRENCY = YES`, which enables the `NonisolatedNonsendingByDefault`
+upcoming feature - under it, a plain `nonisolated async` function defaults to running on the
+*caller's* actor (here, `@MainActor`, since every caller lives there), so without `@concurrent`
+this would still block the main actor for the full duration. Confirmed both by a standalone
+compiler-flag-matched spike and by reproducing the freeze live in the debug build - see
+[`.scratch/ddev-nonblocking-actions/spec.md`](../.scratch/ddev-nonblocking-actions/spec.md).
+`@concurrent` is safe here specifically because these four calls never touch a
 main-actor-isolated `Decodable` type (they don't decode JSON at all, unlike `run(_:_:)` above) -
 the same obstacle that blocked going off-actor for `fetchProjects()`/`describe(_:)` doesn't apply
 here.
+
+Each project's in-flight `start`/`stop`/`restart` and its own error are tracked by
+`OperationTracker<ID>` (`Core/Services/OperationTracker.swift`), shared by `ListModel` and
+`ProjectDetailModel` - see [architecture.md](architecture.md#concurrency).
 
 ## App Sandbox must stay disabled
 

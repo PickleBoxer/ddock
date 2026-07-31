@@ -11,10 +11,9 @@ final class ListModel {
     // `isLoading = true` took effect, showing it before the spinner instead of after.
     var isLoading = true
     var error: DDEVServiceError?
-    /// Project ids with a start/stop/restart currently in flight - `ListView` shows a spinner in
-    /// place of the status icon for these rows.
-    var pendingActions: Set<DDEVProject.ID> = []
-    var actionError: DDEVServiceError?
+    /// Tracks in-flight start/stop/restart calls and their per-project errors - `ListView` shows
+    /// a spinner in place of the status icon for pending rows. See `OperationTracker`.
+    let operationTracker = OperationTracker<DDEVProject.ID>()
     private var hasLoadedOnce = false
     private let ddevService: DDEVService
 
@@ -46,28 +45,30 @@ final class ListModel {
     }
 
     func start(_ project: DDEVProject) async {
-        await performAction(project) { try await ddevService.start(project.name) }
+        await performAction(project) { () async throws(DDEVServiceError) in
+            try await ddevService.start(project.name)
+        }
     }
 
     func stop(_ project: DDEVProject) async {
-        await performAction(project) { try await ddevService.stop(project.name) }
+        await performAction(project) { () async throws(DDEVServiceError) in
+            try await ddevService.stop(project.name)
+        }
     }
 
     func restart(_ project: DDEVProject) async {
-        await performAction(project) { try await ddevService.restart(project.name) }
+        await performAction(project) { () async throws(DDEVServiceError) in
+            try await ddevService.restart(project.name)
+        }
     }
 
-    private func performAction(_ project: DDEVProject, _ action: () async throws -> Void) async {
-        pendingActions.insert(project.id)
-        defer { pendingActions.remove(project.id) }
-        do {
-            try await action()
+    private func performAction(
+        _ project: DDEVProject, _ action: () async throws(DDEVServiceError) -> Void
+    ) async {
+        await operationTracker.run(project.id, action)
+        if operationTracker.error(for: project.id) == nil {
             await fetchProjects()
             await refreshProjectDetail?(project.id)
-        } catch let ddevError as DDEVServiceError {
-            actionError = ddevError
-        } catch {
-            actionError = .commandFailed(message: error.localizedDescription)
         }
     }
 }

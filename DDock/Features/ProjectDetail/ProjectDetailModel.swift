@@ -11,9 +11,9 @@ final class ProjectDetailModel {
     // branches until .task ran, rendering blank in the meantime.
     var isLoading = true
     var error: DDEVServiceError?
-    /// Whether a start/stop/restart is currently in flight for this project.
-    var isPerformingAction = false
-    var actionError: DDEVServiceError?
+    /// Tracks a start/stop/restart in flight for this project and its error, keyed by
+    /// `projectName` (the only id this model ever uses). See `OperationTracker`.
+    let operationTracker = OperationTracker<String>()
     private let ddevService: DDEVService
 
     /// Set by `AppDelegate` after construction - lets a detail-triggered lifecycle action also
@@ -39,28 +39,28 @@ final class ProjectDetailModel {
     }
 
     func start() async {
-        await performAction { try await ddevService.start(projectName) }
+        await performAction { () async throws(DDEVServiceError) in
+            try await ddevService.start(projectName)
+        }
     }
 
     func stop() async {
-        await performAction { try await ddevService.stop(projectName) }
+        await performAction { () async throws(DDEVServiceError) in
+            try await ddevService.stop(projectName)
+        }
     }
 
     func restart() async {
-        await performAction { try await ddevService.restart(projectName) }
+        await performAction { () async throws(DDEVServiceError) in
+            try await ddevService.restart(projectName)
+        }
     }
 
-    private func performAction(_ action: () async throws -> Void) async {
-        isPerformingAction = true
-        defer { isPerformingAction = false }
-        do {
-            try await action()
+    private func performAction(_ action: () async throws(DDEVServiceError) -> Void) async {
+        await operationTracker.run(projectName, action)
+        if operationTracker.error(for: projectName) == nil {
             await fetchDetail()
             await refreshProjectList?()
-        } catch let ddevError as DDEVServiceError {
-            actionError = ddevError
-        } catch {
-            actionError = .commandFailed(message: error.localizedDescription)
         }
     }
 }
