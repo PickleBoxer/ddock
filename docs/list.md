@@ -84,8 +84,3 @@ whichever triggers a fetch first updates data the other already displays.
 `ProjectRow` (single-line dot + name/URL + type badge) still exists but is no longer used by
 `ListView` — it's `ProjectsStatusView`'s row style for the menu-bar popup, a different, more
 compact view.
-
-## Future: `Projects`
-
-[Roadmap](roadmap.md) describes a larger `Projects` feature (richer status) that `List` is the
-seed of. Start/stop/restart, launch in browser, and logs are all implemented as of this doc.

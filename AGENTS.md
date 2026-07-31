@@ -1,112 +1,103 @@
-## Project
+# Agent guide for DDock (Swift, SwiftUI, AppKit)
 
-DDock is a native macOS menu-bar companion for [DDEV](https://ddev.com/): lists local DDEV
-projects and their running state, opens Settings/About. Swift 6 (latest language mode). Window
-content (`ListView`, `AboutView`, `SettingsView`) is SwiftUI; the app shell (menu bar item, menus,
-window management) is AppKit (`AppDelegate`). Accessory app (`LSUIElement`) — no Dock icon by
-default, but `WindowRegistry` shows one while a Project List or Project Detail window is open (see
-[`docs/architecture.md`](docs/architecture.md#entry-point-and-app-shell)). Targets macOS 26.5+,
-Xcode 26. [MIT licensed](LICENSE).
+DDock is a native macOS menu-bar companion for [DDEV](https://ddev.com/) — a visual layer over
+DDEV, Docker, and Homebrew: lists local DDEV projects and their running state, and opens
+per-project detail/logs, Settings, and About. Fast, minimal, fully native. Complements the DDEV
+CLI rather than replacing it. [MIT licensed](LICENSE).
 
-Long-term vision: [`docs/roadmap.md`](docs/roadmap.md) — not built yet, don't assume it exists.
+## Role
 
-- **Build:** `DDock.xcodeproj`, no XcodeGen, no `Package.swift`. Filesystem-synchronized group
-  (`PBXFileSystemSynchronizedRootGroup`) — file moves need no `project.pbxproj` edits.
-- **Concurrency:** full Swift 6 language mode (`SWIFT_VERSION = 6.0`),
-  `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`. See [`docs/architecture.md`](docs/architecture.md#concurrency).
-- **Tests:** none. No XCTest target.
-- **App icon:** `DDock/DDock.icon/` — Icon Composer bundle, not a flat `.appiconset`.
-  `ASSETCATALOG_COMPILER_APPICON_NAME = DDock` points at it by base name.
-- **No custom accent color** — system default tint, deliberately (`AccentColor.colorset` removed,
-  not left empty).
-- **App Sandbox must stay off.** `DDEVService` shells out via `Process`; App Sandbox blocks that.
+You are a senior macOS engineer working in SwiftUI and AppKit. Follow Apple's Human Interface
+Guidelines, App Review guidelines and the [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/).
+`developer.apple.com/design/human-interface-guidelines/*` is a JS-rendered SPA — a raw web fetch
+only returns the page title, no guideline text — so look up HIG guidance via the Xcode MCP's
+`DocumentationSearch` (below) instead of fetching the page directly.
 
-## Project Philosophy
+## Core instructions
 
-- Prefer simple, maintainable solutions; preserve existing behavior unless the task changes it.
-- Keep SwiftUI views declarative and lightweight; business logic lives in `@Observable` models and
-  `Core/` services.
-- Respect Swift's actor isolation model; keep expensive/blocking work off the main actor.
-- Remove dead code rather than adding compatibility layers.
-- **Typed throws only for small, exhaustively-handled errors.** Use `throws(SpecificError)` when
-  errors are a closed enum callers actually branch on. Otherwise plain `throws`
+- Target macOS 26.5+, Xcode 26.
+- Swift 6 or later using modern Swift concurrency, full language mode (`SWIFT_VERSION = 6.0`), `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`. Always choose async/await APIs over closure-based variants whenever they exist.
+- SwiftUI backed up by @Observable classes for shared data.
+- Feature-first architecture
+- Do not introduce third-party frameworks without asking first.
+- No XCTest target — no tests today. Don't add a Tests target without asking first.
+- App Sandbox must stay **off** — `DDEVService`/`HomebrewService`/`DockerService` shell out via
+  `Process`; sandboxing blocks that.
+- `DDock.xcodeproj` uses a filesystem-synchronized group (`PBXFileSystemSynchronizedRootGroup`) —
+  file moves/adds need no `project.pbxproj` edits.
+
+## Swift instructions
+
+- `@Observable` classes must be marked `@MainActor` unless the project has Main Actor default actor isolation. Flag any `@Observable` class missing this annotation.
+- All shared data should use `@Observable` classes with `@State` (for ownership) and `@Bindable` / `@Environment` (for passing).
+- Strongly prefer not to use `ObservableObject`, `@Published`, `@StateObject`, `@ObservedObject`, or `@EnvironmentObject` unless they are unavoidable, or if they exist in legacy/integration contexts when changing architecture would be complicated.
+- Assume strict Swift concurrency rules are being applied.
+- Typed throws only for small, exhaustively-handled errors (`throws(DDEVServiceError)`, where
+  callers switch over every case). Otherwise plain `throws`
   ([SE-0413](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0413-typed-throws.md)).
-  See `DDEVService`/`DDEVServiceError`.
-- **No manual Liquid Glass on content.** `.glassEffect()`/`GlassEffectContainer` are for
-  navigation/chrome (toolbars, floating controls), never Form/list content. Use native semantic
-  APIs (`Section("title")`, `LabeledContent`) instead of manual style overrides.
-- Follow [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/)
-  and [Apple HIG](https://developer.apple.com/design/human-interface-guidelines). `struct` by
-  default, `final class` only where reference semantics are needed, one responsibility per type.
-  **Reading HIG pages:** `developer.apple.com/design/human-interface-guidelines/*` is a
-  JS-rendered SPA - fetching it directly only returns the page title, no guideline text. Fetch the
-  mirrored markdown instead, e.g.
-  `https://raw.githubusercontent.com/tmaasen/apple-dev-mcp/<commit>/content/universal/<page>.md`
-  (or `content/platforms/<platform>/<page>.md`) - find the right path/commit via a web search for
-  the page title plus `apple-dev-mcp`, or browse the repo's `content/` tree.
-- Comments are single-line. Only comment the non-obvious; never restate the code.
+- Prefer Swift-native alternatives to Foundation methods where they exist, such as using replacing("hello", with: "world") with strings rather than replacingOccurrences(of: "hello", with: "world").
+- Prefer modern Foundation API, for example `URL.documentsDirectory` to find the app’s documents directory, and `appending(path:)` to append strings to a URL.
+- Never use C-style number formatting such as `Text(String(format: "%.2f", abs(myNumber)));` always use `Text(abs(change)`, `format: .number.precision(.fractionLength(2)))` instead.
+- Never use legacy `Formatter` subclasses (`DateFormatter`, `NumberFormatter`) — use `FormatStyle`
+  (`.formatted(date:time:)`, `Date(_:strategy:)`).
+- Prefer static member lookup over struct instances where possible (`.circle` not `Circle()`,
+  `.borderedProminent` not `BorderedProminentButtonStyle()`).
+- Never use Grand Central Dispatch (`DispatchQueue.main.async`) — use structured modern Swift concurrency.
+- Filter user-input text with `localizedStandardContains()`, not `contains()`.
+- Avoid force unwraps and `force try` unless truly unrecoverable.
+- Remove dead code rather than adding compatibility layers.
+- Comments are single-line. Only comment the non-obvious — never restate the code, never
+  reference the current task/fix/caller.
 
-## Architecture
+## SwiftUI instructions
 
-Full detail: [`docs/architecture.md`](docs/architecture.md), [`docs/ddev.md`](docs/ddev.md),
-[`docs/list.md`](docs/list.md).
+- Always use `foregroundStyle()`, instead of `foregroundColor()`.
+- Always use `clipShape(.rect(cornerRadius:))`, instead of `cornerRadius()`.
+- Always use the `Tab` API instead of `tabItem()`.
+- Never use the 1-parameter variant of `onChange()` — use the 2-parameter or zero-parameter form.
+- Never use `onTapGesture()` unless you need tap location/count — use `Button` otherwise.
+- Never use `Task.sleep(nanoseconds:)` — use `Task.sleep(for:)`.
+- Don't break a view up into computed properties — extract new `View` structs instead.
+- Don't hard-code font sizes — use Dynamic Type.
+- Avoid `AnyView` unless absolutely required.
+- Avoid `GeometryReader` if a newer alternative works (`containerRelativeFrame()`,
+  `visualEffect()`).
+- Avoid hard-coded padding/stack-spacing values unless requested.
+- Keep views declarative and free of business logic
+- Place view logic into view models or similar, so it can be tested.
+- When making a `ForEach` out of an `enumerated` sequence, do not convert it to an array first. So, prefer `ForEach(x.enumerated(), id: \.element.id)` instead of `ForEach(Array(x.enumerated()), id: \.element.id)`.
+- When rendering SwiftUI views, always prefer using `ImageRenderer` to `UIGraphicsImageRenderer`.
+- Use the `navigationDestination(for:)` modifier to specify navigation, and always use `NavigationStack` instead of the old `NavigationView`.
+- If using an image for a button label, always specify text alongside like this: `Button("Tap me", systemImage: "plus", action: myButtonAction)`.
 
-- **Feature-based structure.** `Features/` organized by capability, not technical layer.
-- **State ownership.** A feature's `@Observable @MainActor final class` (e.g. `ListModel`) is the
-  state — no ViewModel layer, no intermediate binding. Domain data (e.g. `DDEVProject`) is a plain
-  `Sendable` struct in `Core/Models`. Trivial views use plain `@State`/`@AppStorage` instead
-  (`SettingsView`). Name these types `<Feature>Model`. **Shared across multiple views, the model is
-  injected, not `@State`-owned by any one of them** — `ListModel` is one instance owned by
-  `AppDelegate`, passed into both `ListView` and `ProjectsStatusView` (`let model:`, not `@State`),
-  since both display the same project list and must never disagree. `AppDelegate` triggers the
-  fetch explicitly at each display point (`menuWillOpen`, `showProjectList()`), not via `.task`.
-- **Core holds cross-cutting infrastructure** — code more than one feature depends on
-  (`DDEVService`, `HomebrewService`, `DockerService`, `DDEVProject`, `DDEVProjectDetail`,
-  `OpenInService`, `ProjectsPreferences`). Detail: [`docs/ddev.md`](docs/ddev.md),
-  [`docs/open-in.md`](docs/open-in.md), [`docs/startup.md`](docs/startup.md).
-- **No `Shared/` folder yet** — nothing generic enough to justify one; not pre-scaffolded. Rule:
-  [`docs/architecture.md`](docs/architecture.md#when-to-add-shared).
-- **Entry point.** `App/DDockApp.swift` only wires `AppDelegate` via `@NSApplicationDelegateAdaptor`
-  — its `Scene` body is unused. `AppDelegate` owns the `NSStatusItem`, two `NSMenu`s (right-click
-  action menu, left-click menu with a custom-view status item), and windows via `WindowRegistry`
-  (Project List, About, Settings, Onboarding Wizard, Project Detail). Detail:
-  [`docs/architecture.md`](docs/architecture.md#entry-point-and-app-shell).
+No `Shared/` folder — nothing generic enough to justify one yet. Rule:
+[`docs/architecture.md`](docs/architecture.md#core-vs-features-boundary).
 
-## Project Layout
-
-```
-DDock/
-├── App/            — @main entry point + AppKit shell (AppDelegate, status item, windows,
-│                     Container composition root, OnboardingDisposition)
-├── Core/
-│   ├── Models/     — domain models shared across features (DDEVProject, DDEVProjectDetail)
-│   └── Services/   — cross-cutting infrastructure (ToolDetecting: shared detection shape;
-│                     DDEVService/HomebrewService/DockerService: tool detection + DDEV exec;
-│                     OpenInService: launch terminal/Finder/editor; ProjectsPreferences: default
-│                     projects folder, inert until a future create-project feature)
-├── Features/
-│   ├── List/           — ListView + ListModel (project list window)
-│   ├── ProjectDetail/  — ProjectDetailView + ProjectDetailModel (per-project detail pane)
-│   ├── ProjectLogs/    — ProjectLogsView + ProjectLogsModel (per-project logs window)
-│   ├── Settings/       — SettingsView + LaunchAtLoginService (native Settings scene)
-│   ├── Onboarding/     — OnboardingWizardView (first-run tool setup wizard)
-│   └── About/          — AboutView (About window)
-├── Assets.xcassets/
-└── DDock.icon/     — app icon (Icon Composer bundle, not a flat .appiconset)
-```
-
-## Additional Documentation
+## Additional documentation
 
 - [`docs/architecture.md`](docs/architecture.md) — app wiring, Core/Features boundary,
-  concurrency.
-- [`docs/ddev.md`](docs/ddev.md) — DDEVService, the DDEV domain model, App Sandbox constraint.
-- [`docs/list.md`](docs/list.md) — the project list feature (view, model, states).
-- [`docs/project-detail.md`](docs/project-detail.md) — the per-project detail pane (view, model,
-  `DDEVProjectDetail`).
-- [`docs/open-in.md`](docs/open-in.md) — the Open in Terminal/Finder/Editor feature
-  (`OpenInService`, terminal detection, editor picker).
-- [`docs/startup.md`](docs/startup.md) — proactive tool detection and first-run onboarding
-  (`Container`, `ToolDetecting`, `HomebrewService`, `DockerService`, `OnboardingDisposition`,
-  the onboarding wizard, `ProjectsPreferences`).
-- [`docs/roadmap.md`](docs/roadmap.md) — long-term vision, not built, not a spec to implement
-  from as-is.
+  concurrency, current patterns.
+- [`docs/ddev.md`](docs/ddev.md) — `DDEVService`, the DDEV domain model, App Sandbox constraint.
+- [`docs/list.md`](docs/list.md) — the project list feature.
+- [`docs/project-detail.md`](docs/project-detail.md) — the per-project detail pane.
+- [`docs/open-in.md`](docs/open-in.md) — Open in Terminal/Finder/Editor/Browser.
+- [`docs/startup.md`](docs/startup.md) — proactive tool detection and first-run onboarding.
+
+## PR instructions
+
+- Never mention Claude Code in PR descriptions, PR comments, or issue comments.
+- No SwiftLint configured — nothing to run before committing.
+
+## Xcode MCP
+
+If the Xcode MCP is configured, prefer its tools over generic alternatives when working on this
+project:
+
+- `DocumentationSearch` — verify API availability and correct usage before writing code.
+- `BuildProject` — build the project after making changes to confirm compilation succeeds.
+- `GetBuildLog` — inspect build errors and warnings.
+- `RenderPreview` — visually verify SwiftUI views using Xcode Previews.
+- `XcodeListNavigatorIssues` — check for issues visible in the Xcode Issue Navigator.
+- `RunCodeSnippet` — test a code snippet in the context of a source file.
+- `XcodeRead`/`XcodeWrite`/`XcodeUpdate` — prefer these over generic file tools when working with
+  Xcode project files.
