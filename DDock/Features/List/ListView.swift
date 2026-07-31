@@ -89,7 +89,7 @@ struct ListView: View {
                 switch error {
                 case .notInstalled:
                     Link("Install DDEV", destination: URL(string: "https://ddev.com/get-started/")!)
-                case .invalidOutput:
+                case .invalidOutput, .commandFailed:
                     Button("Retry") {
                         Task { await model.fetchProjects() }
                     }

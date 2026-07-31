@@ -14,6 +14,12 @@ inject a real instance. It exposes:
 - `fetchProjects() async throws(DDEVServiceError) -> [DDEVProject]` — used by `ListModel`.
 - `describe(_ projectName: String) async throws(DDEVServiceError) -> DDEVProjectDetail` — used by
   `ProjectDetailModel`. See [project-detail.md](project-detail.md).
+- `start(_ projectName: String)`, `stop(_ projectName: String)`, `restart(_ projectName: String)
+  async throws(DDEVServiceError)` — lifecycle actions, no return value. Exit-code-only: none of
+  these request `-j`/JSON output (see below).
+- `logs(_ projectName: String, service: String, tail: Int) async throws(DDEVServiceError) ->
+  String` — one service's log tail as plain text. `ddev logs` has no JSON mode at all, unlike
+  every other command here.
 
 Callers never see the resolved executable path or how the command is invoked. `AppDelegate`
 constructs one `DDEVService` instance inside `Container` and injects it into `ListModel`,
@@ -23,13 +29,18 @@ statically anymore.
 
 ## Errors
 
-`fetchProjects()` uses typed throws — `DDEVServiceError` has two cases, and callers branch on both:
+`DDEVServiceError` has three cases:
 
 - `.notInstalled` — no `ddev` binary found. `ListView` links out to installing DDEV.
-- `.invalidOutput(underlying:)` — output couldn't be parsed (folds in whatever `JSONDecoder` or
-  `Process`/`Pipe` throws). `ListView` offers a retry.
+- `.invalidOutput(underlying:)` — JSON *decode* failure (folds in whatever `JSONDecoder` or
+  `Process`/`Pipe` throws). Only `fetchProjects()`/`describe(_:)` can throw this, since they're
+  the only calls that decode JSON. `ListView` offers a retry.
+- `.commandFailed(message:)` — DDEV itself reported a failure (non-zero exit); `message` is its
+  own stderr text, ANSI-stripped. Thrown by `start`/`stop`/`restart`/`logs`, which never decode
+  JSON at all, so a bad exit code is the only failure signal available.
 
-`ListModel` stores the typed error as-is (`error: DDEVServiceError?`), not flattened to a `String`.
+`ListModel`/`ProjectDetailModel` store the typed error as-is (`error: DDEVServiceError?`), not
+flattened to a `String`.
 
 ## Locating the binary
 
@@ -44,7 +55,18 @@ which resolves and caches the path once per run:
 
 `fetchProjects()` runs `["list", "-j"]`, `describe(_:)` runs `["describe", projectName, "-j"]` —
 both via `Process.executableURL` + an argument array, no shell string interpolation. Output decodes
-into `DDEVListResponse`/`DDEVDescribeResponse` → `raw`.
+into `DDEVListResponse`/`DDEVDescribeResponse` → `raw`. These two go through the private
+main-actor-isolated `run(_:_:)` helper.
+
+`start`/`stop`/`restart` run `["<command>", projectName]`, deliberately **without** `-j` — that
+flag's output for these three is an unstructured JSON-lines log stream (one `{"level","msg","time"}`
+object per line), not a final structured payload like `list`/`describe` produce, so there's nothing
+worth decoding. `logs` runs `["logs", projectName, "-s", service, "--tail", String(tail)]` — `-s`
+selects which container's log to show, `--tail` bounds the fetch (DDEV returns the *entire*
+buffered log with no `--tail` at all, confirmed empirically - unbounded for a long-running
+project). These four go through a separate `runToCompletion(_:_:)` helper (see Concurrency below):
+success or failure is decided purely by `process.terminationStatus` - a non-zero exit throws
+`.commandFailed` with stderr's text, ANSI-stripped.
 
 ## The `DDEVProject` model
 
@@ -86,6 +108,16 @@ on the main actor, same as `HomebrewService`/`DockerService` — this was alread
 `DDEVService` was a `final class` (previously a static-enum namespace), not a regression
 introduced by that change. Acceptable given DDEV/Homebrew/Docker CLI invocations are typically
 fast; revisit if that stops being true.
+
+**`start`/`stop`/`restart`/`logs` don't stay on the main actor.** Their warm-case latency (~20-28s
+for `start`/`restart`, empirically measured) is exactly the "stops being true" case above -
+blocking the main actor that long would freeze the entire app, not just the calling view. Their
+shared `runToCompletion(_:_:)` helper is `private nonisolated static` - `static` so it can't
+accidentally capture `self` and re-introduce isolation, `nonisolated` so it runs off the main
+actor entirely. This is safe specifically because these four calls never touch a
+main-actor-isolated `Decodable` type (they don't decode JSON at all, unlike `run(_:_:)` above) -
+the same obstacle that blocked going off-actor for `fetchProjects()`/`describe(_:)` doesn't apply
+here.
 
 ## App Sandbox must stay disabled
 
