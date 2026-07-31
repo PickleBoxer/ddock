@@ -20,6 +20,20 @@ triggers the fetch explicitly (`showProjectList()`, `menuWillOpen(_:)`), not eit
 no JSON handling, no knowledge of `ddev`. The typed error is caught with no cast (see
 [ddev.md](ddev.md#errors)) and stored as-is.
 
+**Lifecycle actions.** `start(_:)`/`stop(_:)`/`restart(_:)` each take a `DDEVProject`, track it in
+`pendingActions: Set<DDEVProject.ID>` for the duration of the call (`ListView`'s Status column
+shows a spinner in place of the status icon while pending), call the matching `DDEVService`
+method, then re-fetch `projects` on success. Failures land in `actionError`
+(`DDEVServiceError?`), surfaced via its own alert distinct from the initial-load `error`. Gated by
+`DDEVProject.isRunning` in the view, not the model — DDEV itself handles a "redundant" call (e.g.
+`start` on an already-running project) gracefully, so gating here is a UX choice, not a
+correctness one. See [ddev.md](ddev.md#running-commands).
+
+**Two-way refresh with Project Detail.** After a successful action, `refreshProjectDetail:
+((DDEVProject.ID) async -> Void)?` — set by `AppDelegate`, not this file — is called so an
+already-open Project Detail window for the same project reflects the change too. See
+[project-detail.md](project-detail.md#lifecycle-actions).
+
 **Stale-while-revalidate.** `isLoading` starts `true`, not `false` — `ListModel` is constructed
 once at app launch (`AppDelegate.projectsModel`), before its first fetch is ever triggered, so
 starting `false` let the menu/window's first render land in the "no projects" branch for the gap
@@ -61,7 +75,8 @@ whichever triggers a fetch first updates data the other already displays.
   `SettingsView`'s `onRunOnboarding` pattern) — `ListView` never sees `WindowRegistry` itself; see
   [project-detail.md](project-detail.md).
 
-  Right-click any cell for a context menu with Open in Terminal/Finder/Editor, backed by
+  Right-click any cell for a context menu: lifecycle actions first (Start, or Stop/Restart,
+  depending on `isRunning`), then a divider, then Open in Terminal/Finder/Editor backed by
   `project.approot` — see [open-in.md](open-in.md). It uses the same transient press-state
   highlight `.contextMenu` provides by default, not a persistent selection.
 
@@ -71,5 +86,6 @@ compact view.
 
 ## Future: `Projects`
 
-[Roadmap](roadmap.md) describes a larger `Projects` feature (start/stop/restart, richer status)
-that `List` is the seed of.
+[Roadmap](roadmap.md) describes a larger `Projects` feature (richer status, plus launch-in-browser
+and logs, tracked separately) that `List` is the seed of. Start/stop/restart are implemented as of
+this doc.

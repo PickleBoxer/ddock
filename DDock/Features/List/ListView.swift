@@ -30,6 +30,52 @@ struct ListView: View {
         } message: { error in
             Text(error.localizedDescription)
         }
+        .alert(
+            "Couldn't Complete Action",
+            isPresented: Binding(get: { model.actionError != nil }, set: { if !$0 { model.actionError = nil } }),
+            presenting: model.actionError
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { error in
+            Text(error.localizedDescription)
+        }
+    }
+
+    /// Lifecycle actions first, then the open-in group - same two places (this row menu and
+    /// `ProjectDetailView`'s toolbar) as both feature sets independently establish. Gated by
+    /// `isRunning`: DDEV itself handles a "redundant" call gracefully, but offering e.g. "Start"
+    /// on an already-running project is a pointless action to surface.
+    @ViewBuilder
+    private func rowMenu(for project: DDEVProject) -> some View {
+        lifecycleMenu(for: project)
+        Divider()
+        openInMenu(for: project)
+    }
+
+    @ViewBuilder
+    private func lifecycleMenu(for project: DDEVProject) -> some View {
+        let isPending = model.pendingActions.contains(project.id)
+        if project.isRunning {
+            Button {
+                Task { await model.stop(project) }
+            } label: {
+                Label("Stop", systemImage: "stop.fill")
+            }
+            .disabled(isPending)
+            Button {
+                Task { await model.restart(project) }
+            } label: {
+                Label("Restart", systemImage: "arrow.clockwise")
+            }
+            .disabled(isPending)
+        } else {
+            Button {
+                Task { await model.start(project) }
+            } label: {
+                Label("Start", systemImage: "play.fill")
+            }
+            .disabled(isPending)
+        }
     }
 
     /// Same order/copy as `ProjectDetailView`'s toolbar. Attached once per row via `TableRow`
@@ -108,13 +154,21 @@ struct ListView: View {
         } else {
             Table(of: DDEVProject.self) {
                 TableColumn("Status") { project in
-                    Image(systemName: project.status.symbolName)
-                        .foregroundStyle(project.status.tint)
-                        .font(.callout)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .accessibilityLabel(project.status.displayName)
-                        .contentShape(Rectangle())
-                        .onTapGesture { openProjectDetail(project) }
+                    Group {
+                        if model.pendingActions.contains(project.id) {
+                            ProgressView()
+                                .controlSize(.small)
+                                .accessibilityLabel("Action in progress")
+                        } else {
+                            Image(systemName: project.status.symbolName)
+                                .foregroundStyle(project.status.tint)
+                                .font(.callout)
+                                .accessibilityLabel(project.status.displayName)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .contentShape(Rectangle())
+                    .onTapGesture { openProjectDetail(project) }
                 }
                 .width(36)
 
@@ -157,7 +211,7 @@ struct ListView: View {
             } rows: {
                 ForEach(filteredProjects) { project in
                     TableRow(project)
-                        .contextMenu { openInMenu(for: project) }
+                        .contextMenu { rowMenu(for: project) }
                 }
             }
         }

@@ -3,13 +3,13 @@ import SwiftUI
 /// Shows a curated subset of `DDEVProjectDetail` - the model already carries everything
 /// `ddev describe` returns, so more sections can be added here later without touching
 /// `DDEVService` or the model.
+///
+/// `model` is shared, injected state - see `AppDelegate.openProjectDetailModels` - not owned
+/// here, so a list-triggered lifecycle action can refresh this same instance (two-way refresh
+/// with `ListModel`; see `.scratch/ddev-lifecycle-actions/issues/03-start-stop-restart-ux.md`).
 struct ProjectDetailView: View {
-    @State private var model: ProjectDetailModel
+    let model: ProjectDetailModel
     @State private var openInError: OpenInServiceError?
-
-    init(projectName: String, ddevService: DDEVService) {
-        _model = State(initialValue: ProjectDetailModel(projectName: projectName, ddevService: ddevService))
-    }
 
     var body: some View {
         NavigationStack {
@@ -17,6 +17,9 @@ struct ProjectDetailView: View {
                 .navigationTitle(model.projectName)
                 .toolbar {
                     if let detail = model.detail {
+                        ToolbarItemGroup(placement: .primaryAction) {
+                            lifecycleButtons(for: detail)
+                        }
                         ToolbarItemGroup(placement: .primaryAction) {
                             Button {
                                 openInTerminal(path: detail.approot)
@@ -53,6 +56,46 @@ struct ProjectDetailView: View {
             Button("OK", role: .cancel) {}
         } message: { error in
             Text(error.localizedDescription)
+        }
+        .alert(
+            "Couldn't Complete Action",
+            isPresented: Binding(get: { model.actionError != nil }, set: { if !$0 { model.actionError = nil } }),
+            presenting: model.actionError
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { error in
+            Text(error.localizedDescription)
+        }
+    }
+
+    /// Gated by `isRunning`, same reasoning as `ListView`'s row menu - DDEV handles a "redundant"
+    /// call gracefully, but there's no reason to offer one.
+    @ViewBuilder
+    private func lifecycleButtons(for detail: DDEVProjectDetail) -> some View {
+        if model.isPerformingAction {
+            ProgressView()
+                .controlSize(.small)
+        } else if detail.isRunning {
+            Button {
+                Task { await model.stop() }
+            } label: {
+                Label("Stop", systemImage: "stop.fill")
+            }
+            .help("Stop")
+
+            Button {
+                Task { await model.restart() }
+            } label: {
+                Label("Restart", systemImage: "arrow.clockwise")
+            }
+            .help("Restart")
+        } else {
+            Button {
+                Task { await model.start() }
+            } label: {
+                Label("Start", systemImage: "play.fill")
+            }
+            .help("Start")
         }
     }
 

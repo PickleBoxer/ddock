@@ -40,12 +40,18 @@ enum WindowKind: Hashable {
 @MainActor
 final class WindowRegistry: NSObject, NSWindowDelegate {
     private var windows: [WindowKind: NSWindow] = [:]
+    /// Fires once, from `windowWillClose`, only for a `kind` whose entry is actually being torn
+    /// down (i.e. `!kind.retainsStateWhenClosed`) - lets callers evict their own per-window state
+    /// (e.g. `AppDelegate`'s tracked `ProjectDetailModel`s) without `WindowRegistry` needing to
+    /// know anything about what that state is.
+    private var closeHandlers: [WindowKind: () -> Void] = [:]
 
     /// Shows the window for `kind`, creating it via `content()` if not already open, or bringing
     /// the existing one forward otherwise. Returns whether a new window was created.
     @discardableResult
     func show<Content: View>(
-        _ kind: WindowKind, title: String, sizing: AuxWindowSizing, content: () -> Content
+        _ kind: WindowKind, title: String, sizing: AuxWindowSizing, onClose: (() -> Void)? = nil,
+        content: () -> Content
     ) -> Bool {
         let isNew: Bool
         let window: NSWindow
@@ -62,6 +68,7 @@ final class WindowRegistry: NSObject, NSWindowDelegate {
             // releasing the dictionary's stored NSWindow once close() had already torn it down).
             window.isReleasedWhenClosed = false
             windows[kind] = window
+            if let onClose { closeHandlers[kind] = onClose }
         }
 
         // Must happen before activating/ordering front, or the Dock icon can lag the window.
@@ -88,7 +95,10 @@ final class WindowRegistry: NSObject, NSWindowDelegate {
         guard let window = notification.object as? NSWindow,
               let kind = windows.first(where: { $0.value === window })?.key
         else { return }
-        if !kind.retainsStateWhenClosed { windows.removeValue(forKey: kind) }
+        if !kind.retainsStateWhenClosed {
+            windows.removeValue(forKey: kind)
+            closeHandlers.removeValue(forKey: kind)?()
+        }
         guard kind.isDockWorthy else { return }
         // Deferred: `isVisible` on the closing window is still `true` at this exact point
         // (windowWillClose fires before it actually orders out), so checking it synchronously

@@ -15,6 +15,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// constructed).
     private lazy var projectsModel = ListModel(ddevService: container.ddevService)
 
+    /// Open Project Detail windows' models, keyed by project id - lets a list-triggered lifecycle
+    /// action refresh the matching open detail window too (two-way refresh with `projectsModel`;
+    /// see `.scratch/ddev-lifecycle-actions/issues/03-start-stop-restart-ux.md`). Entries are
+    /// added in `openProjectDetail(_:)` and evicted via `WindowRegistry`'s `onClose` hook.
+    private var openProjectDetailModels: [DDEVProject.ID: ProjectDetailModel] = [:]
+
     private lazy var contextMenu: NSMenu = {
         let menu = NSMenu()
         func item(_ title: String, action: Selector, key: String) {
@@ -68,6 +74,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Prefetch so the first menu/window open shows loaded data instead of a spinner -
         // menuWillOpen(_:)/showProjectList() still refetch on each open (stale-while-revalidate).
         Task { await projectsModel.fetchProjects() }
+
+        // Two-way refresh: a list-triggered lifecycle action also refreshes the matching open
+        // Project Detail window, if any (the reverse direction is wired per-model in
+        // openProjectDetail(_:) below).
+        projectsModel.refreshProjectDetail = { [weak self] projectID in
+            await self?.openProjectDetailModels[projectID]?.fetchDetail()
+        }
 
         // Detection never gates the status item above - it always appears regardless of outcome.
         Task {
@@ -123,11 +136,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Several project-detail windows can be open side by side, unlike the singleton kinds above.
+    /// The model is looked up/created and wired *before* `WindowRegistry.show` - that call skips
+    /// its `content` closure entirely when the window's already open, so wiring inside it would
+    /// never re-run, but a fresh model (first open, or reopened after a full close) always needs it.
     private func openProjectDetail(_ project: DDEVProject) {
+        let detailModel: ProjectDetailModel
+        if let existing = openProjectDetailModels[project.id] {
+            detailModel = existing
+        } else {
+            detailModel = ProjectDetailModel(projectName: project.name, ddevService: container.ddevService)
+            detailModel.refreshProjectList = { [weak self] in await self?.projectsModel.fetchProjects() }
+            openProjectDetailModels[project.id] = detailModel
+        }
+
         container.windowRegistry.show(
-            .projectDetail(project.id), title: project.name, sizing: .resizable(minSize: NSSize(width: 480, height: 380))
-        ) { [ddevService = container.ddevService] in
-            ProjectDetailView(projectName: project.name, ddevService: ddevService)
+            .projectDetail(project.id), title: project.name, sizing: .resizable(minSize: NSSize(width: 480, height: 380)),
+            onClose: { [weak self] in self?.openProjectDetailModels.removeValue(forKey: project.id) }
+        ) {
+            ProjectDetailView(model: detailModel)
         }
     }
 

@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 @Observable
@@ -10,8 +11,17 @@ final class ListModel {
     // `isLoading = true` took effect, showing it before the spinner instead of after.
     var isLoading = true
     var error: DDEVServiceError?
+    /// Project ids with a start/stop/restart currently in flight - `ListView` shows a spinner in
+    /// place of the status icon for these rows.
+    var pendingActions: Set<DDEVProject.ID> = []
+    var actionError: DDEVServiceError?
     private var hasLoadedOnce = false
     private let ddevService: DDEVService
+
+    /// Set by `AppDelegate` after construction - lets a list-triggered lifecycle action also
+    /// refresh an already-open Project Detail window for the same project, so both stay in sync
+    /// (two-way refresh; see `.scratch/ddev-lifecycle-actions/issues/03-start-stop-restart-ux.md`).
+    var refreshProjectDetail: ((DDEVProject.ID) async -> Void)?
 
     init(ddevService: DDEVService) {
         self.ddevService = ddevService
@@ -33,5 +43,31 @@ final class ListModel {
             }
         }
         isLoading = false
+    }
+
+    func start(_ project: DDEVProject) async {
+        await performAction(project) { try await ddevService.start(project.name) }
+    }
+
+    func stop(_ project: DDEVProject) async {
+        await performAction(project) { try await ddevService.stop(project.name) }
+    }
+
+    func restart(_ project: DDEVProject) async {
+        await performAction(project) { try await ddevService.restart(project.name) }
+    }
+
+    private func performAction(_ project: DDEVProject, _ action: () async throws -> Void) async {
+        pendingActions.insert(project.id)
+        defer { pendingActions.remove(project.id) }
+        do {
+            try await action()
+            await fetchProjects()
+            await refreshProjectDetail?(project.id)
+        } catch let ddevError as DDEVServiceError {
+            actionError = ddevError
+        } catch {
+            actionError = .commandFailed(message: error.localizedDescription)
+        }
     }
 }

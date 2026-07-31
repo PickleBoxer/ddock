@@ -85,6 +85,8 @@ struct DDEVProjectDetail: Sendable, Decodable {
         case sshAgentStatus = "ssh_agent_status"
         case failOnHookFail = "fail_on_hook_fail"
     }
+
+    var isRunning: Bool { status == .running }
 }
 
 struct DDEVDatabaseInfo: Sendable, Decodable {
