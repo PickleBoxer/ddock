@@ -33,10 +33,9 @@ struct SettingsView: View {
                     tabButton(for: group)
                 }
             }
-            .padding(.top, 14)
-            .padding(.horizontal, 14)
-            .padding(.bottom, 10)
-            .background(.bar)
+            .padding(.top, Theme.Spacing.md)
+            .padding(.horizontal, Theme.Spacing.md)
+            .padding(.bottom, Theme.Spacing.sm)
 
             Form {
                 switch selectedGroup {
@@ -51,9 +50,10 @@ struct SettingsView: View {
             .formStyle(.grouped)
             .scrollDisabled(true)
             .frame(width: contentWidth)
-            .padding(20)
+            .padding(Theme.Spacing.lg)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
+        .containerBackground(Theme.Materials.window, for: .window)
     }
 
     private func tabButton(for group: SettingsGroup) -> some View {
@@ -64,15 +64,15 @@ struct SettingsView: View {
         } label: {
             VStack(spacing: 4) {
                 Image(systemName: group.systemImage)
-                    .font(.system(size: 22))
+                    .font(Theme.Typography.title)
                 Text(group.rawValue)
-                    .font(.caption)
+                    .font(Theme.Typography.caption)
             }
             .frame(width: 76, height: 54)
             .background {
                 if selectedGroup == group {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(Color.accentColor.opacity(0.15))
+                    Color.clear
+                        .themedGlass(.regular.tint(.accentColor), cornerRadius: Theme.Radius.md)
                         .matchedGeometryEffect(id: "selection", in: selectionNamespace)
                 }
             }
@@ -107,7 +107,7 @@ private struct GeneralSection: View {
                         isDDEVInstalled ? "Installed" : "Not Found",
                         systemImage: isDDEVInstalled ? "checkmark.circle.fill" : "xmark.circle.fill"
                     )
-                    .foregroundStyle(isDDEVInstalled ? .green : .red)
+                    .foregroundStyle(isDDEVInstalled ? Theme.Colors.success : Theme.Colors.error)
                 }
             }
 
@@ -116,8 +116,8 @@ private struct GeneralSection: View {
             Toggle("Launch DDock at login", isOn: launchAtLoginBinding)
             if let launchAtLoginError {
                 Label(launchAtLoginError, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.red)
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.error)
             }
         }
         .task {

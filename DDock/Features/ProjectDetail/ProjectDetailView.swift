@@ -56,6 +56,7 @@ struct ProjectDetailView: View {
                     }
                 }
         }
+        .containerBackground(Theme.Materials.window, for: .window)
         .task(id: model.projectName) {
             await model.fetchDetail()
         }
@@ -140,9 +141,9 @@ struct ProjectDetailView: View {
                 VStack(spacing: 8) {
                     Text("Error Loading Details")
                         .font(.headline)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.Colors.error)
                     Text(error.localizedDescription)
-                        .font(.caption)
+                        .font(Theme.Typography.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                     Button("Retry") {
@@ -194,8 +195,8 @@ struct ProjectDetailView: View {
                                         LabeledContent {
                                             HStack(spacing: 8) {
                                                 Label(service.status.capitalized, systemImage: isRunning ? "checkmark.circle.fill" : "circle")
-                                                    .foregroundStyle(isRunning ? Color.green : Color.secondary)
-                                                    .font(.caption)
+                                                    .foregroundStyle(isRunning ? Theme.Colors.success : Color.secondary)
+                                                    .font(Theme.Typography.caption)
                                                 Button {
                                                     openWindow(value: ProjectLogsRequest(
                                                         projectName: model.projectName,
@@ -263,9 +264,8 @@ struct ProjectTypeBadge: View {
 
         fileprivate var logoHeight: CGFloat { self == .compact ? 18 : 28 }
         fileprivate var maxLogoWidth: CGFloat { self == .compact ? 60 : 100 }
-        fileprivate var fallbackFontSize: CGFloat { self == .compact ? 9 : 11 }
-        fileprivate var fallbackPadding: (h: CGFloat, v: CGFloat) { self == .compact ? (4, 2) : (8, 6) }
-        fileprivate var fallbackCornerRadius: CGFloat { self == .compact ? 4 : 6 }
+        fileprivate var fallbackPadding: (h: CGFloat, v: CGFloat) { self == .compact ? (Theme.Spacing.xs, 2) : (Theme.Spacing.sm, 6) }
+        fileprivate var fallbackCornerRadius: CGFloat { self == .compact ? Theme.Radius.sm : Theme.Radius.md }
     }
 
     let type: String
@@ -280,12 +280,12 @@ struct ProjectTypeBadge: View {
                 .frame(maxWidth: size.maxLogoWidth)
         } else {
             Text(type.uppercased())
-                .font(.system(size: size.fallbackFontSize, weight: .bold, design: .monospaced))
+                .font(Theme.Typography.badge)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, size.fallbackPadding.h)
                 .padding(.vertical, size.fallbackPadding.v)
-                .background(Color(.controlBackgroundColor))
-                .clipShape(RoundedRectangle(cornerRadius: size.fallbackCornerRadius))
+                .background(Theme.Colors.cardBackground)
+                .clipShape(.rect(cornerRadius: size.fallbackCornerRadius))
         }
     }
 }

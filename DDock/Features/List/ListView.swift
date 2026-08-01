@@ -23,6 +23,7 @@ struct ListView: View {
             content
                 .searchable(text: $searchText, placement: .toolbar, prompt: "Search Projects")
         }
+        .containerBackground(Theme.Materials.window, for: .window)
         .alert(
             "Couldn't Complete Action",
             isPresented: Binding(
@@ -229,7 +230,9 @@ struct ListView: View {
                     TableRow(project)
                         .contextMenu { rowMenu(for: project) }
                 }
-            }.tableStyle(.bordered(alternatesRowBackgrounds: false))
+            }
+            .tableStyle(.bordered(alternatesRowBackgrounds: false))
+            .scrollContentBackground(.hidden)
         }
     }
 }
@@ -294,24 +297,24 @@ struct ProjectRow: View {
                     .font(.body)
                 if let url = project.primaryURL, !url.isEmpty {
                     Text(url)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(.secondary)
                 } else {
                     Text(project.location)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
 
             Spacer()
 
             Text(project.type.uppercased())
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                .foregroundColor(.secondary)
-                .padding(.horizontal, 4)
+                .font(Theme.Typography.badge)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, Theme.Spacing.xs)
                 .padding(.vertical, 2)
-                .background(Color(.controlBackgroundColor))
-                .cornerRadius(4)
+                .background(Theme.Colors.cardBackground)
+                .clipShape(.rect(cornerRadius: Theme.Radius.sm))
         }
         .padding(.vertical, 2)
     }

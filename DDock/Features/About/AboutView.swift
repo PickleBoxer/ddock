@@ -20,15 +20,15 @@ struct AboutView: View {
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .frame(width: 48, height: 48)
-                .foregroundColor(.accentColor)
-            
+                .foregroundStyle(Color.accentColor)
+
             VStack(spacing: 4) {
                 Text("DDock")
-                    .font(.title2)
+                    .font(Theme.Typography.title)
                     .bold()
                 Text(versionString)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(.secondary)
             }
             
             Text("A lightweight DDEV companion for macOS.")
@@ -37,5 +37,7 @@ struct AboutView: View {
                 .padding(.horizontal)
         }
         .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .containerBackground(Theme.Materials.window, for: .window)
     }
 }

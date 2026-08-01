@@ -20,7 +20,7 @@ struct ProjectsStatusView: View {
             Text("DDEV Projects")
                 .font(.headline)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
+                .padding(Theme.Spacing.md)
 
             Divider()
 
@@ -32,7 +32,7 @@ struct ProjectsStatusView: View {
             footer
         }
         .frame(width: 300)
-        .background(.regularMaterial)
+        .containerBackground(Theme.Materials.window, for: .window)
         .onAppear { Task { await model.fetchProjects() } }
         .alert(
             "Couldn't Complete Action",
@@ -84,7 +84,7 @@ struct ProjectsStatusView: View {
                         row(for: project)
                     }
                 }
-                .padding(8)
+                .padding(Theme.Spacing.sm)
             }
         }
     }
@@ -109,17 +109,17 @@ struct ProjectsStatusView: View {
             .frame(width: 16)
 
             Text(project.name)
-                .font(.system(size: 13, weight: .medium))
+                .font(Theme.Typography.body.weight(.medium))
 
             Spacer()
 
             Text(project.type.uppercased())
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                .font(Theme.Typography.badge)
                 .foregroundStyle(.secondary)
         }
-        .padding(8)
+        .padding(Theme.Spacing.sm)
         .background(
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: Theme.Radius.md)
                 .fill(hovering == project.id ? Color.gray.opacity(0.15) : .clear)
         )
         .contentShape(Rectangle())
@@ -195,6 +195,6 @@ struct ProjectsStatusView: View {
             .buttonStyle(.borderless)
             .help("Quit DDock")
         }
-        .padding(12)
+        .padding(Theme.Spacing.md)
     }
 }

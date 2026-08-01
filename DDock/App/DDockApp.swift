@@ -40,6 +40,7 @@ struct DDockApp: App {
                 }
                 .onDisappear { appDelegate.dockWorthyWindowClosed() }
         }
+        .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
         .defaultSize(width: 520, height: 420)
         .defaultLaunchBehavior(.suppressed)
@@ -49,6 +50,7 @@ struct DDockApp: App {
                 .frame(width: 280, height: 160)
                 .windowResizeBehavior(.disabled)
         }
+        .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(.suppressed)
 
@@ -60,6 +62,7 @@ struct DDockApp: App {
             .frame(width: 480, height: 380)
             .windowResizeBehavior(.disabled)
         }
+        .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(.suppressed)
 
@@ -70,6 +73,7 @@ struct DDockApp: App {
             )
             .windowResizeBehavior(.disabled)
         }
+        .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(.suppressed)
 
@@ -87,6 +91,7 @@ struct DDockApp: App {
                     }
             }
         }
+        .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
         .defaultSize(width: 480, height: 380)
         .defaultLaunchBehavior(.suppressed)
@@ -102,6 +107,7 @@ struct DDockApp: App {
                 .onDisappear { appDelegate.dockWorthyWindowClosed() }
             }
         }
+        .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
         .defaultSize(width: 560, height: 420)
         .defaultLaunchBehavior(.suppressed)

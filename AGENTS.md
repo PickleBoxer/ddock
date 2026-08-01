@@ -73,6 +73,16 @@ only returns the page title, no guideline text — so look up HIG guidance via t
 No `Shared/` folder — nothing generic enough to justify one yet. Rule:
 [`docs/architecture.md`](docs/architecture.md#core-vs-features-boundary).
 
+## Skills
+
+Invoke these proactively when working on this project, not just when asked:
+
+- `swift-architecture-skill` — designing, implementing, refactoring, or reviewing feature/module
+  architecture.
+- `swift-concurrency-pro` — reading, writing, or reviewing any Swift concurrency code (actors,
+  `async`/`await`, `Task`, isolation).
+- `swiftui-pro` — reading, writing, or reviewing SwiftUI views and view state.
+
 ## Additional documentation
 
 - [`docs/architecture.md`](docs/architecture.md) — app wiring, Core/Features boundary,
@@ -82,6 +92,7 @@ No `Shared/` folder — nothing generic enough to justify one yet. Rule:
 - [`docs/project-detail.md`](docs/project-detail.md) — the per-project detail pane.
 - [`docs/open-in.md`](docs/open-in.md) — Open in Terminal/Finder/Editor/Browser.
 - [`docs/startup.md`](docs/startup.md) — proactive tool detection and first-run onboarding.
+- [`docs/ui.md`](docs/ui.md) — the shared theme (`Core/Theme.swift`) and Liquid Glass usage.
 
 ## PR instructions
 
