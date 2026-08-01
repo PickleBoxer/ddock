@@ -1,6 +1,10 @@
 import Foundation
 
-struct DDEVProject: Identifiable, Sendable, Decodable {
+// `nonisolated`: without it, `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` implicitly isolates this
+// type to the main actor even though it conforms to `Sendable` - isolation and Sendable are
+// separate axes, and an isolated type's `KeyPath`s can't be proven `Sendable` (needed for
+// `Table`'s `sortOrder`/`KeyPathComparator`, see docs/list.md).
+nonisolated struct DDEVProject: Identifiable, Sendable, Decodable {
     var id: String { name }
 
     let name: String
@@ -19,7 +23,7 @@ struct DDEVProject: Identifiable, Sendable, Decodable {
     var isRunning: Bool { status == .running }
 }
 
-enum DDEVStatus: String, Sendable, Decodable {
+nonisolated enum DDEVStatus: String, Sendable, Decodable {
     case running, paused, stopped, starting, stopping
     case unknown
 

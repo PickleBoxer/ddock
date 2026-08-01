@@ -9,6 +9,7 @@ struct ListView: View {
     @State private var searchText = ""
     @State private var openInError: OpenInServiceError?
     @State private var selection: DDEVProject.ID? = nil
+    @State private var sortOrder = [KeyPathComparator(\DDEVProject.name)]
 
     private var filteredProjects: [DDEVProject] {
         guard !searchText.isEmpty else { return model.projects }
@@ -16,6 +17,10 @@ struct ListView: View {
             $0.name.localizedCaseInsensitiveContains(searchText)
                 || ($0.primaryURL?.localizedCaseInsensitiveContains(searchText) ?? false)
         }
+    }
+
+    private var sortedProjects: [DDEVProject] {
+        filteredProjects.sorted(using: sortOrder)
     }
 
     var body: some View {
@@ -48,6 +53,13 @@ struct ListView: View {
             Button("OK", role: .cancel) {}
         } message: { error in
             Text(error.localizedDescription)
+        }
+        // The Table's own selection is the one click target that spans an entire row - driving
+        // navigation off it (rather than a per-column tap gesture) means clicking anywhere in a
+        // row opens it, not just whichever column happens to have a gesture attached.
+        .onChange(of: selection) { _, newValue in
+            guard let newValue, let project = sortedProjects.first(where: { $0.id == newValue }) else { return }
+            openProjectDetail(project)
         }
     }
 
@@ -169,8 +181,8 @@ struct ListView: View {
         } else if filteredProjects.isEmpty {
             ContentUnavailableView.search(text: searchText)
         } else {
-            Table(of: DDEVProject.self, selection: $selection) {
-                TableColumn("Status") { project in
+            Table(of: DDEVProject.self, selection: $selection, sortOrder: $sortOrder) {
+                TableColumn("Status", sortUsing: KeyPathComparator(\.status.sortRank)) { project in
                     Group {
                         if model.operationTracker.isPending(project.id) {
                             ProgressView()
@@ -184,12 +196,10 @@ struct ListView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .center)
-                    .contentShape(Rectangle())
-                    .onTapGesture { openProjectDetail(project) }
                 }
                 .width(36)
 
-                TableColumn("Name") { project in
+                TableColumn("Name", sortUsing: KeyPathComparator(\.name)) { project in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(project.name)
                         Text(project.location)
@@ -197,8 +207,6 @@ struct ListView: View {
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 6)
-                    .contentShape(Rectangle())
-                    .onTapGesture { openProjectDetail(project) }
                 }
 
                 TableColumn("Domain") { project in
@@ -215,22 +223,19 @@ struct ListView: View {
                         }
                     }
                     .foregroundStyle(.secondary)
-                    .contentShape(Rectangle())
-                    .onTapGesture { openProjectDetail(project) }
                 }
 
-                TableColumn("Type") { project in
+                TableColumn("Type", sortUsing: KeyPathComparator(\.type)) { project in
                     ProjectTypeBadge(type: project.type, size: .compact)
-                        .contentShape(Rectangle())
-                        .onTapGesture { openProjectDetail(project) }
                 }
                 .width(70)
             } rows: {
-                ForEach(filteredProjects) { project in
+                ForEach(sortedProjects) { project in
                     TableRow(project)
                         .contextMenu { rowMenu(for: project) }
                 }
             }
+            .tint(.gray)
             .tableStyle(.bordered(alternatesRowBackgrounds: false))
             .scrollContentBackground(.hidden)
         }
@@ -249,8 +254,10 @@ extension DDEVServiceError {
 }
 
 /// Display mapping shared with `ProjectsStatusView` - `DDEVStatus` itself stays a plain,
-/// UI-agnostic Foundation model (see `DDEVProject.swift`).
-extension DDEVStatus {
+/// UI-agnostic Foundation model (see `DDEVProject.swift`). `nonisolated`: see `DDEVProject`'s own
+/// comment - the type is `nonisolated`, but this extension is a separate declaration and needs
+/// its own annotation for `sortRank`'s `KeyPath` to stay `Sendable`.
+nonisolated extension DDEVStatus {
     var displayName: String {
         switch self {
         case .running: "Running"
@@ -279,6 +286,19 @@ extension DDEVStatus {
         case .stopped: .secondary
         case .starting, .stopping: .blue
         case .unknown: .secondary
+        }
+    }
+
+    /// For the Status column's sort order - most-active first, since `DDEVStatus` itself has no
+    /// inherent ordering (it's decoded straight off `ddev describe`'s raw string).
+    var sortRank: Int {
+        switch self {
+        case .running: 0
+        case .starting: 1
+        case .paused: 2
+        case .stopping: 3
+        case .stopped: 4
+        case .unknown: 5
         }
     }
 }

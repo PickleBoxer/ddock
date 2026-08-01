@@ -60,28 +60,39 @@ whichever triggers a fetch first updates data the other already displays.
   private `DDEVStatus` extension kept local to this file so the Core model stays UI-agnostic),
   Name (project name + folder path as a two-line cell — this is what makes rows taller, driven by
   content, not a fixed row-height hack), Domain (`primaryURL`, prefixed with a lock icon when it's
-  `https`), and Type (`ProjectTypeBadge` — a project type logo, or the type name as a fallback
-  badge — shared with [`ProjectDetailView`](project-detail.md#layout)).
+  `https` — not sortable, unlike the other three), and Type (`ProjectTypeBadge` — a project type
+  logo, or the type name as a fallback badge — shared with
+  [`ProjectDetailView`](project-detail.md#layout)).
 
-  `Table(filteredProjects)` has no `selection:` binding — no row highlighting, no selected state to
-  leave dangling. A single click anywhere in a row (`.onTapGesture` on each data column's cell)
-  calls a private `openProjectDetail(_:)` method that opens (or refocuses) that project's own
-  window via `@Environment(\.openWindow)` — `openWindow(value: project.id)`, targeting the
-  Project Detail `WindowGroup` keyed by `DDEVProject.ID` (see
+  Status, Name, and Type are sortable via native column-header clicks —
+  `Table(..., sortOrder: $sortOrder)` with `TableColumn(_:sortUsing:content:)` and a
+  `KeyPathComparator` per column. Status sorts by a private `DDEVStatus.sortRank` (most-active
+  first: running, starting, paused, stopping, stopped, unknown — `DDEVStatus` has no inherent
+  ordering of its own, it's decoded straight off `ddev describe`'s raw string). Both `DDEVProject`
+  and `DDEVStatus` are declared `nonisolated` in `DDEVProject.swift` for this specifically:
+  `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` implicitly isolates any type without an explicit
+  annotation to the main actor, and an isolated type's `KeyPath`s can't be proven `Sendable` even
+  though the type itself conforms to `Sendable` — isolation and Sendable are separate axes, and
+  `KeyPathComparator` needs the latter. The `DDEVStatus` display-mapping extension in this file
+  needs the same `nonisolated` annotation on itself (a separate declaration from the type), for the
+  same reason.
+
+  `Table(..., selection: $selection)` drives navigation directly off that binding
+  (`.onChange(of: selection)` calls a private `openProjectDetail(_:)`), rather than a per-column
+  `.onTapGesture` — one click anywhere in a row opens (or refocuses) that project's own window via
+  `@Environment(\.openWindow)` — `openWindow(value: project.id)`, targeting the Project Detail
+  `WindowGroup` keyed by `DDEVProject.ID` (see
   [architecture.md](architecture.md#entry-point-and-app-shell)) — followed by
-  `NSApp.activateAfterOpeningWindow()`, since `openWindow` doesn't activate the app or make the
-  new window key by itself. This was a deliberate choice over persistent row selection: per
-  [Apple's HIG](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables),
-  persistent highlighting is for tables that track "where you are" (hierarchy navigation, or a
-  selection a visible detail pane stays in sync with) — neither applies here, since opening a
-  project's details spawns an independent window rather than updating something in place. See
+  `NSApp.activateAfterOpeningWindow()`, since `openWindow` doesn't activate the app or make the new
+  window key by itself. Selection also drives the row highlight itself, `.tint(.gray)`'d on the
+  `Table` so it reads as a neutral selection rather than the system's blue accent — matching
+  Project Detail's own tab-selection style rather than a typical list's accent-colored row. See
   [project-detail.md](project-detail.md).
 
-  Right-click any cell for a context menu: lifecycle actions first (Start, or Stop/Restart,
+  Right-click any row for a context menu: lifecycle actions first (Start, or Stop/Restart,
   depending on `isRunning`), then a divider, then the Open-in group — Launch in Browser (only
   when running and `primaryURL` is set), Open in Terminal/Finder/Editor, backed by
-  `project.approot` — see [open-in.md](open-in.md). It uses the same transient press-state
-  highlight `.contextMenu` provides by default, not a persistent selection.
+  `project.approot` — see [open-in.md](open-in.md).
 
 `ProjectRow` (single-line dot + name/URL + type badge) still exists but is no longer used by
 `ListView` — it's `ProjectsStatusView`'s row style for the menu-bar popup, a different, more
