@@ -38,6 +38,5 @@ struct AboutView: View {
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .containerBackground(Theme.Materials.window, for: .window)
     }
 }

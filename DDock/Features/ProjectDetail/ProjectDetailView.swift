@@ -56,7 +56,6 @@ struct ProjectDetailView: View {
                     }
                 }
         }
-        .containerBackground(Theme.Materials.window, for: .window)
         .task(id: model.projectName) {
             await model.fetchDetail()
         }

@@ -53,7 +53,6 @@ struct SettingsView: View {
             .padding(Theme.Spacing.lg)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .containerBackground(Theme.Materials.window, for: .window)
     }
 
     private func tabButton(for group: SettingsGroup) -> some View {

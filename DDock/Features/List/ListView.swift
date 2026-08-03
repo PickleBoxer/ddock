@@ -28,7 +28,6 @@ struct ListView: View {
             content
                 .searchable(text: $searchText, placement: .toolbar, prompt: "Search Projects")
         }
-        .containerBackground(Theme.Materials.window, for: .window)
         .alert(
             "Couldn't Complete Action",
             isPresented: Binding(

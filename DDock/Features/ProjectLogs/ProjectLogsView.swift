@@ -15,40 +15,32 @@ struct ProjectLogsView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(model.projectName)
-                .font(.title3)
-                .fontWeight(.semibold)
-                .padding()
-
-            content
-        }
-        .navigationTitle("\(model.projectName) — Logs")
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Picker("Service", selection: $model.selectedService) {
-                    ForEach(model.services, id: \.self) { service in
-                        Text(service).tag(service)
+        content
+            .navigationTitle("\(model.projectName) — Logs")
+            .toolbar {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Picker("Service", selection: $model.selectedService) {
+                        ForEach(model.services, id: \.self) { service in
+                            Text(service).tag(service)
+                        }
                     }
-                }
-                .labelsHidden()
-                .frame(minWidth: 120)
+                    .labelsHidden()
+                    .frame(minWidth: 120)
 
-                Button {
-                    Task { await model.fetchLogs() }
-                } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise")
+                    Button {
+                        Task { await model.fetchLogs() }
+                    } label: {
+                        Label("Refresh", systemImage: "arrow.clockwise")
+                    }
+                    .disabled(model.isLoading)
+                    .help("Refresh")
                 }
-                .disabled(model.isLoading)
-                .help("Refresh")
             }
-        }
-        .containerBackground(Theme.Materials.window, for: .window)
-        // Fires on first appearance and again whenever the picker changes service - a fresh
-        // fetch either way, no separate .onAppear needed.
-        .task(id: model.selectedService) {
-            await model.fetchLogs()
-        }
+            // Fires on first appearance and again whenever the picker changes service - a fresh
+            // fetch either way, no separate .onAppear needed.
+            .task(id: model.selectedService) {
+                await model.fetchLogs()
+            }
     }
 
     @ViewBuilder

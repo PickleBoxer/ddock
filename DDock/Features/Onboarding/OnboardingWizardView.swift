@@ -73,7 +73,6 @@ struct OnboardingWizardView: View {
         }
         .padding()
         .frame(width: 460)
-        .containerBackground(Theme.Materials.window, for: .window)
         .task {
             async let ddevStatus = container.toolchain.status(.ddev)
             async let homebrewStatus = container.toolchain.status(.homebrew)

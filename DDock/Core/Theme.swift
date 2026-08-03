@@ -24,14 +24,6 @@ enum Theme {
         static let cardBackground = Color(.controlBackgroundColor)
     }
 
-    enum Materials {
-        /// The real window background material, applied via `.containerBackground(_:for: .window)`
-        /// - not `.glassEffect()`, which only paints a control-sized glass layer over an otherwise
-        /// opaque window. `containerBackground` sets the `NSWindow`'s actual background, the same
-        /// mechanism system chrome (bars, sidebars) uses, so it dims on deactivation like they do.
-        static let window = Material.ultraThin
-    }
-
     /// Built only on system text styles, never `Font.system(size:)`, so Dynamic Type keeps working.
     enum Typography {
         static let title = Font.title2
@@ -43,8 +35,7 @@ enum Theme {
 
 extension View {
     /// For floating controls only (selection pills, badges) - a shape-anchored glass layer over
-    /// content, not a substitute for a window's own background. See `Theme.Materials.window` for
-    /// that.
+    /// content, not a whole-window background.
     func themedGlass(_ style: Glass = .regular, cornerRadius: CGFloat = Theme.Radius.md) -> some View {
         glassEffect(style, in: .rect(cornerRadius: cornerRadius))
     }
