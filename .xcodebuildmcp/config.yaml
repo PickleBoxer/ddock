@@ -3,9 +3,9 @@ enabledWorkflows:
   - macos
 debug: false
 sentryDisabled: true
-setupPreferences:
-  platforms:
-    - macOS
 sessionDefaults:
   projectPath: DDock.xcodeproj
   scheme: DDock
+setupPreferences:
+  platforms:
+    - macOS

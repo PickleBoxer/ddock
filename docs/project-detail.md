@@ -30,17 +30,44 @@ keeping this in step with the "no state retained across close" behavior above.
 
 ## Layout
 
+Redesigned from an original tabbed layout to a single scrolling page — see
+`.scratch/project-detail-redesign/map.md` for the three prototype variants compared and why this
+one won.
+
 Header: `ProjectTypeBadge` (the project type's logo, or the type name as a fallback badge when no
 `logo-<type>` asset exists in `Assets.xcassets` — add one and it's picked up automatically) beside
-the project name. `ProjectTypeBadge` is a top-level view in this file, not private — `ListView`'s
-Type column uses it too (`.compact` size vs. this header's `.header` size); see
-`docs/architecture.md#when-to-add-shared` for why it lives here rather than a `Shared/` folder.
-Below the header, a `TabView`: Runtime (always), Database/Services/URLs (only when that data
-exists). Database values use `.textSelection(.enabled)` for copying into a DB client.
+the project name and a status badge (`detail.status.displayName`/`.symbolName`/`.tint`, the same
+display mapping `ListView` uses). `ProjectTypeBadge` is a top-level view in this file, not
+private — `ListView`'s Type column uses it too (`.compact` size vs. this header's `.header` size);
+see `docs/architecture.md#when-to-add-shared` for why it lives here rather than a `Shared/`
+folder. The window's title bar also carries live status via `.navigationSubtitle`, so it's visible
+even when the window isn't frontmost.
+
+Below the header, one `ScrollView` — no tabs. Sections stack in order: Configuration (Type/PHP/
+Node.js/Performance Mode), Services (only when non-empty), URLs (only when non-empty), Database
+(only when present). Each section is a plain `Text(title).font(.headline)` heading over
+`LabeledContent` rows, not a `Form` — `Form` doesn't nest cleanly inside a `ScrollView`. Database
+values use `.textSelection(.enabled)` for copying into a DB client, plus quick-connect buttons
+from `DatabaseClientLauncher` (see below).
 
 Once `detail` has loaded, two `ToolbarItemGroup`s: lifecycle actions first (Start, or Stop/
 Restart, depending on `detail.isRunning`), then Open in Terminal/Finder/Editor, backed by
-`detail.approot` — see [open-in.md](open-in.md).
+`detail.approot` — see [open-in.md](open-in.md). Unchanged by the redesign above.
+
+## Database quick-connect
+
+`DatabaseClientLauncher` (`Features/ProjectDetail/DatabaseClientLauncher.swift`) — feature-scoped,
+not `Core/`, since only this view's Database section uses it (see
+`docs/architecture.md#core-vs-features-boundary`). One CLI button (`ddev mysql` or `ddev psql`,
+chosen from `databaseInfo.databaseType`, never both — mirrors DDEV's own `DBTypes` gating) plus a
+button per installed GUI client among TablePlus/Sequel Ace/Querious/DBeaver, pre-checked via
+`NSWorkspace.shared.urlForApplication(withBundleIdentifier:)` against confirmed bundle IDs so a
+button only appears for an app actually installed — DDEV itself would otherwise fail at the CLI
+level with a raw stderr message. GUI launches are fire-and-forget (`Process`, not awaited) since
+DDEV's own launcher scripts hand off to `open` and return in under a second. The CLI button opens
+a terminal at `approot` rather than auto-running `ddev mysql`/`ddev psql` inside it — that's a
+genuinely blocking, interactive process, and auto-typing the command would need per-terminal-app
+scripting (Terminal/iTerm2/Ghostty/Warp all differ) that hasn't been researched yet.
 
 ## Model
 

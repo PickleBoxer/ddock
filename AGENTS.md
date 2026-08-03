@@ -112,3 +112,15 @@ project:
 - `RunCodeSnippet` — test a code snippet in the context of a source file.
 - `XcodeRead`/`XcodeWrite`/`XcodeUpdate` — prefer these over generic file tools when working with
   Xcode project files.
+
+## XcodeBuildMCP
+
+Only the `macos` workflow is enabled (`.xcodebuildmcp/config.yaml`) — this app is macOS-only, so
+leave `simulator`/`ui-automation`/`debugging`/`device`/`xcode-ide` off (iOS-scoped, or redundant
+with the Xcode MCP above):
+
+- `build_run_macos` — build and launch the app as a real running process; `BuildProject` (Xcode
+  MCP) only compiles, it never launches.
+- `launch_mac_app`/`stop_mac_app` — control an already-built app without rebuilding.
+- No tool here screenshots or drives the real app's UI — use `RenderPreview` on a `#Preview`, or
+  ask the user to look.

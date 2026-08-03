@@ -9,6 +9,14 @@ import SwiftUI
 /// here, so a list-triggered lifecycle action can refresh this same instance (two-way refresh
 /// with `ListModel`; see `.scratch/ddev-lifecycle-actions/issues/03-start-stop-restart-ux.md`).
 struct ProjectDetailView: View {
+    /// Value-based navigation for the Services/Database/URLs drill-down rows below - see
+    /// `docs/project-detail.md`. Kept private since only this file pushes/handles it.
+    private enum DetailDestination: Hashable {
+        case service(name: String)
+        case database
+        case urls
+    }
+
     let model: ProjectDetailModel
     @Environment(\.openWindow) private var openWindow
     @State private var openInError: OpenInServiceError?
@@ -17,6 +25,10 @@ struct ProjectDetailView: View {
         NavigationStack {
             content
                 .navigationTitle(model.projectName)
+                .navigationSubtitle(model.detail?.status.displayName ?? "")
+                .navigationDestination(for: DetailDestination.self) { destination in
+                    destinationView(for: destination)
+                }
                 .toolbar {
                     if let detail = model.detail {
                         ToolbarItemGroup(placement: .primaryAction) {
@@ -152,119 +164,162 @@ struct ProjectDetailView: View {
                 .padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let detail = model.detail {
-                VStack(alignment: .leading, spacing: 0) {
-                    header(for: detail)
-                        .padding()
+                Form {
+                    Section {
+                        identityCard(for: detail)
+                    }
 
-                    TabView {
-                        Tab("Runtime", systemImage: "gearshape") {
-                            Form {
-                                LabeledContent("Type", value: detail.type.capitalized)
-                                if let php = detail.phpVersion {
-                                    LabeledContent("PHP", value: php)
-                                }
-                                if let node = detail.nodejsVersion {
-                                    LabeledContent("Node.js", value: node)
-                                }
-                                if let mode = detail.performanceMode {
-                                    LabeledContent("Performance Mode", value: mode.capitalized)
-                                }
+                    Section {
+                        ForEach(detail.services.sorted(by: { $0.key < $1.key }), id: \.key) { name, service in
+                            NavigationLink(value: DetailDestination.service(name: name)) {
+                                serviceRow(name: name, service: service)
                             }
                         }
 
                         if let db = detail.databaseInfo {
-                            Tab("Database", systemImage: "cylinder") {
-                                Form {
-                                    LabeledContent("Type", value: "\(db.databaseType) \(db.databaseVersion)")
-                                    LabeledContent("Host", value: "\(db.host):\(db.port)")
-                                    LabeledContent("Username", value: db.username)
-                                    LabeledContent("Password", value: db.password)
-                                    LabeledContent("Database", value: db.databaseName)
-                                }
-                                // Credentials are meant to be copied into a database client.
-                                .textSelection(.enabled)
-                            }
-                        }
-
-                        if !detail.services.isEmpty {
-                            Tab("Services", systemImage: "square.stack.3d.up") {
-                                Form {
-                                    ForEach(detail.services.sorted(by: { $0.key < $1.key }), id: \.key) { name, service in
-                                        let isRunning = service.status.lowercased() == "running"
-                                        LabeledContent {
-                                            HStack(spacing: 8) {
-                                                Label(service.status.capitalized, systemImage: isRunning ? "checkmark.circle.fill" : "circle")
-                                                    .foregroundStyle(isRunning ? Theme.Colors.success : Color.secondary)
-                                                    .font(Theme.Typography.caption)
-                                                Button {
-                                                    openWindow(value: ProjectLogsRequest(
-                                                        projectName: model.projectName,
-                                                        services: Array(detail.services.keys).sorted(),
-                                                        selectedService: name
-                                                    ))
-                                                    NSApp.activateAfterOpeningWindow()
-                                                } label: {
-                                                    Label("View Logs", systemImage: "doc.text.magnifyingglass")
-                                                }
-                                                .buttonStyle(.borderless)
-                                                .labelStyle(.iconOnly)
-                                                .help("View Logs")
-                                            }
-                                        } label: {
-                                            Text(name)
-                                        }
-                                    }
-                                }
+                            NavigationLink(value: DetailDestination.database) {
+                                databaseRow(databaseType: db.databaseType)
                             }
                         }
 
                         if !detail.urls.isEmpty {
-                            Tab("URLs", systemImage: "network") {
-                                Form {
-                                    ForEach(detail.urls, id: \.self) { url in
-                                        if let linkURL = URL(string: url) {
-                                            Link(destination: linkURL) {
-                                                Label(url, systemImage: url.hasPrefix("https") ? "lock.fill" : "globe")
-                                            }
-                                        }
-                                    }
-                                }
+                            NavigationLink(value: DetailDestination.urls) {
+                                urlsRow(count: detail.urls.count)
                             }
                         }
                     }
                 }
+                .formStyle(.grouped)
             }
         }
     }
 
-    /// Type logo on the left, the project name beside it.
     @ViewBuilder
-    private func header(for detail: DDEVProjectDetail) -> some View {
-        HStack(spacing: 12) {
-            ProjectTypeBadge(type: detail.type, size: .header)
+    private func destinationView(for destination: DetailDestination) -> some View {
+        if let detail = model.detail {
+            switch destination {
+            case .service(let name):
+                if let service = detail.services[name] {
+                    ServiceDetailView(
+                        projectName: model.projectName,
+                        name: name,
+                        service: service,
+                        allServiceNames: Array(detail.services.keys)
+                    )
+                }
+            case .database:
+                if let db = detail.databaseInfo {
+                    DatabaseDetailView(db: db, approot: detail.approot)
+                }
+            case .urls:
+                ProjectURLsDetailView(urls: detail.urls)
+            }
+        }
+    }
 
+    /// Centered logo, project name, and a compact Type/PHP/Node.js/Performance Mode summary line -
+    /// status moved to the window's `.navigationSubtitle`, so it's not repeated here.
+    private func identityCard(for detail: DDEVProjectDetail) -> some View {
+        VStack(spacing: 8) {
+            ProjectTypeBadge(type: detail.type, size: .large)
             Text(model.projectName)
-                .font(.title3)
-                .fontWeight(.semibold)
+                .font(.title2)
+                .bold()
+            Text(configurationSummary(for: detail))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Theme.Spacing.sm)
+    }
+
+    private func configurationSummary(for detail: DDEVProjectDetail) -> String {
+        var parts = [detail.type.capitalized]
+        if let php = detail.phpVersion { parts.append("PHP \(php)") }
+        if let node = detail.nodejsVersion { parts.append("Node.js \(node)") }
+        if let mode = detail.performanceMode { parts.append(mode.capitalized) }
+        return parts.joined(separator: " · ")
+    }
+
+    private func serviceRow(name: String, service: DDEVServiceDetail) -> some View {
+        let isRunning = service.status.lowercased() == "running"
+        return HStack {
+            RowIcon(systemImage: "square.stack.3d.up.fill", tint: isRunning ? Theme.Colors.success : .secondary)
+            Text(name)
+            Spacer()
+            Text(service.status.capitalized)
+                .foregroundStyle(.secondary)
+                .font(Theme.Typography.caption)
+        }
+    }
+
+    private func databaseRow(databaseType: String) -> some View {
+        HStack {
+            RowIcon(systemImage: "cylinder.fill", tint: .orange)
+            Text("Database")
+            Spacer()
+            Text(DatabaseClientLauncher.displayName(for: databaseType))
+                .foregroundStyle(.secondary)
+                .font(Theme.Typography.caption)
+        }
+    }
+
+    private func urlsRow(count: Int) -> some View {
+        HStack {
+            RowIcon(systemImage: "network", tint: .blue)
+            Text("URLs")
+            Spacer()
+            Text("\(count)")
+                .foregroundStyle(.secondary)
+                .font(Theme.Typography.caption)
         }
     }
 }
 
 /// Project type logo - falls back to the type name itself when no `logo-<type>` asset exists
 /// (e.g. `logo-laravel`, `logo-php` in `Assets.xcassets`; add more the same way, no code changes
-/// needed). Used by `ProjectDetailView`'s header and `ListView`'s Type column - lives here rather
-/// than a `Shared/` folder since exactly two features use it (see
+/// needed). Used by `ProjectDetailView`'s identity card and `ListView`'s Type column - lives here
+/// rather than a `Shared/` folder since exactly two features use it (see
 /// `docs/architecture.md#when-to-add-shared`). Bundled logos are wordmarks (wide, not square), so
 /// the frame constrains height only and lets width follow the asset's own aspect ratio.
 struct ProjectTypeBadge: View {
     enum Size {
         case compact
         case header
+        case large
 
-        fileprivate var logoHeight: CGFloat { self == .compact ? 18 : 28 }
-        fileprivate var maxLogoWidth: CGFloat { self == .compact ? 60 : 100 }
-        fileprivate var fallbackPadding: (h: CGFloat, v: CGFloat) { self == .compact ? (Theme.Spacing.xs, 2) : (Theme.Spacing.sm, 6) }
-        fileprivate var fallbackCornerRadius: CGFloat { self == .compact ? Theme.Radius.sm : Theme.Radius.md }
+        fileprivate var logoHeight: CGFloat {
+            switch self {
+            case .compact: 18
+            case .header: 28
+            case .large: 64
+            }
+        }
+
+        fileprivate var maxLogoWidth: CGFloat {
+            switch self {
+            case .compact: 60
+            case .header: 100
+            case .large: 160
+            }
+        }
+
+        fileprivate var fallbackPadding: (h: CGFloat, v: CGFloat) {
+            switch self {
+            case .compact: (Theme.Spacing.xs, 2)
+            case .header: (Theme.Spacing.sm, 6)
+            case .large: (Theme.Spacing.md, 10)
+            }
+        }
+
+        fileprivate var fallbackCornerRadius: CGFloat {
+            switch self {
+            case .compact: Theme.Radius.sm
+            case .header: Theme.Radius.md
+            case .large: Theme.Radius.lg
+            }
+        }
     }
 
     let type: String
