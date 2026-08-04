@@ -34,11 +34,10 @@ struct DDockApp: App {
         Window("Project List", id: WindowID.projectList) {
             ListView(model: appDelegate.projectsModel)
                 .frame(minWidth: 520, minHeight: 420)
-                .onAppear {
-                    appDelegate.dockWorthyWindowOpened()
-                    Task { await appDelegate.projectsModel.fetchProjects() }
-                }
+                .onAppear { appDelegate.dockWorthyWindowOpened() }
                 .onDisappear { appDelegate.dockWorthyWindowClosed() }
+                .task { await appDelegate.projectsModel.fetchProjects() }
+                .refreshOnAppActivation { await appDelegate.projectsModel.fetchProjects() }
         }
         .windowResizability(.contentMinSize)
         .defaultSize(width: 520, height: 420)

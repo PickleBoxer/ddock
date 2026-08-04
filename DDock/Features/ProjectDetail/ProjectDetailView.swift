@@ -30,6 +30,14 @@ struct ProjectDetailView: View {
                     destinationView(for: destination)
                 }
                 .toolbar {
+                    ToolbarItem(placement: .navigation) {
+                        Button {
+                            Task { await model.fetchDetail() }
+                        } label: {
+                            Label("Refresh", systemImage: "arrow.clockwise")
+                        }
+                        .help("Refresh")
+                    }
                     if let detail = model.detail {
                         ToolbarItemGroup(placement: .primaryAction) {
                             lifecycleButtons(for: detail)
@@ -71,6 +79,7 @@ struct ProjectDetailView: View {
         .task(id: model.projectName) {
             await model.fetchDetail()
         }
+        .refreshOnAppActivation { await model.fetchDetail() }
         .alert(
             "Couldn't Complete Action",
             isPresented: Binding(get: { openInError != nil }, set: { if !$0 { openInError = nil } }),

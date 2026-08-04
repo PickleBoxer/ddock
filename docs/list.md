@@ -10,8 +10,9 @@ The project list window — DDock's main view today. Owned by `Features/List/Lis
 via `@Environment(\.openWindow)`. `ListView` takes `model: ListModel` as a plain `let`, not
 `@State` — it's the same shared instance `AppDelegate` passes into that `Window`'s content
 closure and into `ProjectsStatusView`, so the window and the menu's status preview never disagree.
-Each surface triggers its own fetch on `onAppear` (stale-while-revalidate), not a bare `.task` in
-either view — see [architecture.md](architecture.md#entry-point-and-app-shell).
+Each surface fetches via `.task` on open, plus refetches whenever the app regains activation from
+elsewhere — see [architecture.md](architecture.md#data-freshness). A toolbar button (before the
+search field) also refreshes on demand.
 
 ## Model
 
@@ -20,14 +21,17 @@ either view — see [architecture.md](architecture.md#entry-point-and-app-shell)
 no JSON handling, no knowledge of `ddev`. The typed error is caught with no cast (see
 [ddev.md](ddev.md#errors)) and stored as-is.
 
-**Lifecycle actions.** `start(_:)`/`stop(_:)`/`restart(_:)` each take a `DDEVProject`, track it in
-`pendingActions: Set<DDEVProject.ID>` for the duration of the call (`ListView`'s Status column
-shows a spinner in place of the status icon while pending), call the matching `DDEVService`
-method, then re-fetch `projects` on success. Failures land in `actionError`
-(`DDEVServiceError?`), surfaced via its own alert distinct from the initial-load `error`. Gated by
-`DDEVProject.isRunning` in the view, not the model — DDEV itself handles a "redundant" call (e.g.
-`start` on an already-running project) gracefully, so gating here is a UX choice, not a
-correctness one. See [ddev.md](ddev.md#running-commands).
+**Lifecycle actions.** `start(_:)`/`stop(_:)`/`restart(_:)` each take a `DDEVProject`, track it via
+the shared `operationTracker: OperationTracker<DDEVProject.ID>` for the duration of the call
+(`ListView`'s Status column shows a spinner in place of the status icon while
+`operationTracker.isPending(id)`), call the matching `DDEVService` method, then re-fetch `projects`
+on success. Failures land in `operationTracker.error(for:)`, surfaced via its own alert distinct
+from the initial-load `error` — `OperationTracker` is shared with `ProjectDetailModel` so a
+start/stop/restart in progress on one project never clobbers another's error (see
+`Core/Services/OperationTracker.swift`). Gated by `DDEVProject.isRunning` in the view, not the
+model — DDEV itself handles a "redundant" call (e.g. `start` on an already-running project)
+gracefully, so gating here is a UX choice, not a correctness one. See
+[ddev.md](ddev.md#running-commands).
 
 **Two-way refresh with Project Detail.** After a successful action, `refreshProjectDetail:
 ((DDEVProject.ID) async -> Void)?` — set by `AppDelegate`, not this file — is called so an

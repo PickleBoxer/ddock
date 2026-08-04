@@ -32,7 +32,8 @@ struct ProjectsStatusView: View {
             footer
         }
         .frame(width: 300)
-        .onAppear { Task { await model.fetchProjects() } }
+        .task { await model.fetchProjects() }
+        .refreshOnAppActivation { await model.fetchProjects() }
         .alert(
             "Couldn't Complete Action",
             isPresented: Binding(

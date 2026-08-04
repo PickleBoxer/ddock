@@ -17,7 +17,9 @@ DDEVProject.ID.self)`. This kind keys windows by `DDEVProject.ID`, unlike the ap
 window kinds — several projects can be open side by side, and unlike those singleton kinds,
 closing one fully tears down its SwiftUI state (confirmed empirically - not just hidden), so
 reopening later fetches fresh data. See
-[architecture.md](architecture.md#entry-point-and-app-shell) for the Scene itself.
+[architecture.md](architecture.md#entry-point-and-app-shell) for the Scene itself — including the
+"close doesn't mean instant dealloc" caveat: the model can measurably outlive the close by one
+further instance until the next window-open event anywhere in the app flushes it.
 
 `AppDelegate.detailModel(for:)` looks up or constructs the `ProjectDetailModel` *before* the
 `WindowGroup`'s content closure uses it, and keeps it in
@@ -50,9 +52,13 @@ Node.js/Performance Mode), Services (only when non-empty), URLs (only when non-e
 values use `.textSelection(.enabled)` for copying into a DB client, plus quick-connect buttons
 from `DatabaseClientLauncher` (see below).
 
-Once `detail` has loaded, two `ToolbarItemGroup`s: lifecycle actions first (Start, or Stop/
-Restart, depending on `detail.isRunning`), then Open in Terminal/Finder/Editor, backed by
-`detail.approot` — see [open-in.md](open-in.md). Unchanged by the redesign above.
+A Refresh button (leading edge) always shows, plus, once `detail` has loaded, two
+`ToolbarItemGroup`s: lifecycle actions first (Start, or Stop/Restart, depending on
+`detail.isRunning`), then Open in Terminal/Finder/Editor, backed by `detail.approot` — see
+[open-in.md](open-in.md). The lifecycle/Open-in groups are unchanged by the redesign above.
+`.task(id: model.projectName)` drives the on-open fetch; `.refreshOnAppActivation` (see
+[architecture.md](architecture.md#data-freshness)) refetches on top of that whenever the app
+regains activation from elsewhere.
 
 ## Database quick-connect
 
@@ -82,9 +88,12 @@ freshly-created instance is always about to fetch. `fetchDetail()` calls
 ## Lifecycle actions
 
 `start()`/`stop()`/`restart()` take no arguments (the model already knows its own `projectName`),
-track `isPerformingAction` for the toolbar's loading state, call the matching `DDEVService`
-method, then re-fetch `detail` on success. Failures land in `actionError`, surfaced via its own
-alert. Gated by `detail.isRunning` in the view, same reasoning as [list.md](list.md)'s row menu.
+track it via the shared `operationTracker: OperationTracker<String>` (keyed by `projectName`) for
+the toolbar's loading state, call the matching `DDEVService` method, then re-fetch `detail` on
+success. Failures land in `operationTracker.error(for:)`, surfaced via its own alert —
+`OperationTracker` is shared with `ListModel` so a start/stop/restart in progress on one project
+never clobbers another's error (see `Core/Services/OperationTracker.swift`). Gated by
+`detail.isRunning` in the view, same reasoning as [list.md](list.md)'s row menu.
 
 **Two-way refresh with the Project List.** After a successful action, `refreshProjectList: (()
 async -> Void)?` — set by `AppDelegate`, not this file — is called so the shared `ListModel`
@@ -116,9 +125,11 @@ window's state, so there's no two-way refresh or eviction to wire here.
 `tail: 200` - one-shot, not live-tailing (`ddev logs -f` is unbounded/streaming and out of scope
 for this window; see [ddev.md](ddev.md#running-commands)). `.task(id: model.selectedService)`
 re-fetches whenever the picker changes service; a toolbar Refresh button re-fetches the current
-one on demand. No auto-polling, matching the rest of the app's explicit-refresh-points
-philosophy. An empty, error-free result (DDEV's own behavior for a stopped project - confirmed in
-[ddev.md](ddev.md#errors)) renders a `ContentUnavailableView`, not an error state.
+one on demand; `.refreshOnAppActivation` (see [architecture.md](architecture.md#data-freshness))
+re-fetches whenever the app regains activation from elsewhere - a discrete, on-signal refetch,
+not live-tailing, so it doesn't cross that boundary. An empty, error-free result (DDEV's own
+behavior for a stopped project - confirmed in [ddev.md](ddev.md#errors)) renders a
+`ContentUnavailableView`, not an error state.
 
 ## The `DDEVProjectDetail` model
 

@@ -41,6 +41,7 @@ struct ProjectLogsView: View {
             .task(id: model.selectedService) {
                 await model.fetchLogs()
             }
+            .refreshOnAppActivation { await model.fetchLogs() }
     }
 
     @ViewBuilder

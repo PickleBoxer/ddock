@@ -27,6 +27,16 @@ struct ListView: View {
         NavigationStack {
             content
                 .searchable(text: $searchText, placement: .toolbar, prompt: "Search Projects")
+                .toolbar {
+                    ToolbarItem(placement: .navigation) {
+                        Button {
+                            Task { await model.fetchProjects() }
+                        } label: {
+                            Label("Refresh", systemImage: "arrow.clockwise")
+                        }
+                        .help("Refresh")
+                    }
+                }
         }
         .alert(
             "Couldn't Complete Action",

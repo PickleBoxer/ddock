@@ -98,6 +98,43 @@ Logs' identity bundles `projectName` + `selectedService` (not just the project i
 `WindowGroup(for:)` only ever hands its content closure one value and this window needs more than
 an identity to construct fresh — see [project-detail.md](project-detail.md).
 
+**Close doesn't mean instant dealloc.** `AppDelegate.evictDetailModel(for:)` fires synchronously
+from `onDisappear` on every close, but the backing model can still measurably outlive that call by
+one further instance — confirmed with `heap`/`ps` against a running build: closing a Project
+Detail window doesn't drop its `ProjectDetailModel` instance count immediately, and process RSS
+holds steady rather than falling. Opening *any* window afterward (same kind or not) flushes it —
+instance count and RSS both settle back down at that point. This is SwiftUI's own `WindowGroup`
+scene bookkeeping lagging behind `onDisappear`, not a DDock-side leak: it's bounded to roughly one
+dangling instance per window kind at a time, never accumulates across repeated open/close cycles,
+and self-heals on the next window-open event. Not worth fighting — forcing earlier deallocation
+would mean working against SwiftUI's own scene lifecycle for a cosmetic, self-bounded effect.
+
+## Data freshness
+
+No surface persists or polls DDEV project state — see `.scratch/window-data-freshness/map.md` for
+the full decision. Every surface layers up to three refresh points, all cheap:
+
+1. **On open** — every surface fetches when it first appears (`.task`/`.task(id:)`, never a bare
+   `Task {}` inside `.onAppear`, so an in-flight fetch cancels if the view disappears first). The
+   menu bar panel (`ProjectsStatusView`) refetches on *every* appearance since `MenuBarExtra(.window)`
+   content reappears fresh per click — already correct, a past deliberate decision (see
+   `.scratch/app-shell-simplification/issues/12-projects-status-view-redesign.md`).
+2. **On app activation** — `View.refreshOnAppActivation(_:)` (`Core/RefreshOnActivation.swift`)
+   refetches whenever the app regains activation from a *different* app
+   (`NSApplication.didBecomeActiveNotification`, consumed via `NotificationCenter`'s modern
+   `notifications(named:)` async sequence, not Combine — this is the app's only
+   `NotificationCenter` usage). Deliberately app-level, not per-window key state: switching
+   between two of DDock's own windows never means external state (e.g. a `ddev stop` run in
+   Terminal) could have changed, so that granularity would just waste `ddev` CLI calls. Wrapped in
+   `.task`, so it costs nothing once the view disappears — no timer, ever.
+3. **Manual refresh** — a toolbar button on the List window (before the search field), the Detail
+   window, and the Logs window (pre-existing) for on-demand certainty without switching apps.
+
+**Known gap, not pursued**: none of this cancels an in-flight `ddev` subprocess if a window closes
+mid-fetch — `Shell.run`/`Process` isn't cancellation-aware today, so cancelling the calling `Task`
+only stops DDock from using the result, not the subprocess itself. A real fix for genuinely
+minimal resource usage, but a deeper change than this destination covered.
+
 ## Core vs. Features boundary
 
 - **`Features/`** — grouped by capability, not file type. A feature owns its view(s) and, if
