@@ -32,33 +32,41 @@ keeping this in step with the "no state retained across close" behavior above.
 
 ## Layout
 
-Redesigned from an original tabbed layout to a single scrolling page — see
-`.scratch/project-detail-redesign/map.md` for the three prototype variants compared and why this
-one won.
+A `Form` with `.formStyle(.grouped)` — the System Settings "General" pane pattern (rounded
+sections, drill-down rows with a trailing chevron) — reached via two rounds of `/prototype`
+comparison; see `.scratch/project-detail-redesign/map.md` (tabs vs. scrolling page vs. hybrid) and
+`.scratch/window-data-freshness/prototype/` (Open-in placement: quick-actions bar vs. inline
+section vs. its own drill-down — quick-actions bar won).
 
-Header: `ProjectTypeBadge` (the project type's logo, or the type name as a fallback badge when no
-`logo-<type>` asset exists in `Assets.xcassets` — add one and it's picked up automatically) beside
-the project name and a status badge (`detail.status.displayName`/`.symbolName`/`.tint`, the same
-display mapping `ListView` uses). `ProjectTypeBadge` is a top-level view in this file, not
-private — `ListView`'s Type column uses it too (`.compact` size vs. this header's `.header` size);
-see `docs/architecture.md#when-to-add-shared` for why it lives here rather than a `Shared/`
-folder. The window's title bar also carries live status via `.navigationSubtitle`, so it's visible
-even when the window isn't frontmost.
+First `Section`: a centered identity card — `ProjectTypeBadge` (`.large`), the project name
+(bold), and a compact one-line Configuration summary (Type/PHP/Node.js/Performance Mode, joined
+with " · "). No status badge here — status lives only in the window's `.navigationSubtitle`,
+next to the title, visible even when the window isn't frontmost. Below the identity card, in the
+same section, a **quick-actions bar**: one-click buttons for Launch in Browser (only when running
+and `primaryURL` is set)/Terminal/Finder/Editor, backed by `detail.approot` — see
+[open-in.md](open-in.md). Plain icon-over-text, no per-action tint/color, so they read as one
+calm row. These used to be toolbar buttons; moved into the body so they're visible without
+checking the toolbar.
 
-Below the header, one `ScrollView` — no tabs. Sections stack in order: Configuration (Type/PHP/
-Node.js/Performance Mode), Services (only when non-empty), URLs (only when non-empty), Database
-(only when present). Each section is a plain `Text(title).font(.headline)` heading over
-`LabeledContent` rows, not a `Form` — `Form` doesn't nest cleanly inside a `ScrollView`. Database
+Second `Section`: one row each for Services (a summary row — "n/n running" — that drills to a
+services list page, itself listing each service as its own drill-down row into `ServiceDetailView`
+— not a flat per-service list on the first page), Database (only when present), and URLs (only
+when non-empty). Each row is a `RowIcon` (colored-square icon, `Features/ProjectDetail/RowIcon.swift`)
++ label + trailing summary text, pushed via `NavigationLink(value:)`/`navigationDestination(for:)`
+— never `NavigationLink(destination:)`, per `swiftui-pro`'s "don't mix the two" guidance. Database
 values use `.textSelection(.enabled)` for copying into a DB client, plus quick-connect buttons
 from `DatabaseClientLauncher` (see below).
 
-A Refresh button (leading edge) always shows, plus, once `detail` has loaded, two
-`ToolbarItemGroup`s: lifecycle actions first (Start, or Stop/Restart, depending on
-`detail.isRunning`), then Open in Terminal/Finder/Editor, backed by `detail.approot` — see
-[open-in.md](open-in.md). The lifecycle/Open-in groups are unchanged by the redesign above.
-`.task(id: model.projectName)` drives the on-open fetch; `.refreshOnAppActivation` (see
-[architecture.md](architecture.md#data-freshness)) refetches on top of that whenever the app
-regains activation from elsewhere.
+Toolbar: a Refresh button (leading edge, spinner replaces its icon in place — not a bare
+`ProgressView()` swapped in for the whole button, which loses the button's own visual chrome —
+while `model.isRefreshing`), then, once `detail` has loaded, lifecycle actions (Start, or Stop/
+Restart depending on `detail.isRunning`), separated by `ToolbarSpacer(.fixed)` per Apple's own
+Liquid Glass toolbar grouping guidance. `.task(id: model.projectName)` drives the on-open fetch;
+`.refreshOnAppActivation` (see [architecture.md](architecture.md#data-freshness)) refetches on top
+of that whenever the app regains activation from elsewhere. Neither ever blanks the page on
+refresh — `fetchDetail()` only sets the page-level `isLoading` on a genuinely first load (the same
+`hasLoadedOnce`-gated stale-while-revalidate pattern as `ListModel.fetchProjects()`), separate
+from `isRefreshing`, which only drives the button's own spinner.
 
 ## Database quick-connect
 

@@ -11,6 +11,10 @@ final class ListModel {
     // `isLoading = true` took effect, showing it before the spinner instead of after.
     var isLoading = true
     var error: DDEVServiceError?
+    /// Set while any `fetchProjects()` is in flight, including a background refresh - unlike
+    /// `isLoading` (only true pre-first-load), this drives the toolbar Refresh button's spinner
+    /// without blanking the list. See `ProjectDetailModel.isRefreshing` for the same pattern.
+    var isRefreshing = false
     /// Tracks in-flight start/stop/restart calls and their per-project errors - `ListView` shows
     /// a spinner in place of the status icon for pending rows. See `OperationTracker`.
     let operationTracker = OperationTracker<DDEVProject.ID>()
@@ -30,6 +34,7 @@ final class ListModel {
         if !hasLoadedOnce {
             isLoading = true
         }
+        isRefreshing = true
         do {
             projects = try await ddevService.fetchProjects()
             error = nil
@@ -42,6 +47,7 @@ final class ListModel {
             }
         }
         isLoading = false
+        isRefreshing = false
     }
 
     func start(_ project: DDEVProject) async {

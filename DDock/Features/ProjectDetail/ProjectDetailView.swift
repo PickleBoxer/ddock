@@ -13,6 +13,7 @@ struct ProjectDetailView: View {
     /// `docs/project-detail.md`. Kept private since only this file pushes/handles it.
     private enum DetailDestination: Hashable {
         case service(name: String)
+        case servicesList
         case database
         case urls
     }
@@ -30,48 +31,24 @@ struct ProjectDetailView: View {
                     destinationView(for: destination)
                 }
                 .toolbar {
-                    ToolbarItem(placement: .navigation) {
+                    ToolbarItem(placement: .primaryAction) {
                         Button {
                             Task { await model.fetchDetail() }
                         } label: {
-                            Label("Refresh", systemImage: "arrow.clockwise")
+                            if model.isRefreshing {
+                                ProgressView()
+                                    .controlSize(.small)
+                            } else {
+                                Label("Refresh", systemImage: "arrow.clockwise")
+                            }
                         }
+                        .disabled(model.isRefreshing)
                         .help("Refresh")
                     }
                     if let detail = model.detail {
+                        ToolbarSpacer(.fixed, placement: .primaryAction)
                         ToolbarItemGroup(placement: .primaryAction) {
                             lifecycleButtons(for: detail)
-                        }
-                        ToolbarItemGroup(placement: .primaryAction) {
-                            if detail.isRunning, let url = detail.primaryURL, !url.isEmpty {
-                                Button {
-                                    OpenInService.openInBrowser(urlString: url)
-                                } label: {
-                                    Label("Launch in Browser", systemImage: "safari")
-                                }
-                                .help("Launch in Browser")
-                            }
-
-                            Button {
-                                openInTerminal(path: detail.approot)
-                            } label: {
-                                Label("Open in Terminal", systemImage: "terminal")
-                            }
-                            .help("Open in Terminal")
-
-                            Button {
-                                OpenInService.openInFinder(path: detail.approot)
-                            } label: {
-                                Label("Open in Finder", systemImage: "folder")
-                            }
-                            .help("Open in Finder")
-
-                            Button {
-                                openInEditor(path: detail.approot)
-                            } label: {
-                                Label("Open in Editor", systemImage: "chevron.left.forwardslash.chevron.right")
-                            }
-                            .help("Open in Editor")
                         }
                     }
                 }
@@ -176,13 +153,13 @@ struct ProjectDetailView: View {
                 Form {
                     Section {
                         identityCard(for: detail)
+                        quickActionsBar(for: detail)
+                            .padding(.top, 4)
                     }
 
                     Section {
-                        ForEach(detail.services.sorted(by: { $0.key < $1.key }), id: \.key) { name, service in
-                            NavigationLink(value: DetailDestination.service(name: name)) {
-                                serviceRow(name: name, service: service)
-                            }
+                        NavigationLink(value: DetailDestination.servicesList) {
+                            servicesRow(services: detail.services)
                         }
 
                         if let db = detail.databaseInfo {
@@ -216,6 +193,8 @@ struct ProjectDetailView: View {
                         allServiceNames: Array(detail.services.keys)
                     )
                 }
+            case .servicesList:
+                servicesList(services: detail.services)
             case .database:
                 if let db = detail.databaseInfo {
                     DatabaseDetailView(db: db, approot: detail.approot)
@@ -243,12 +222,75 @@ struct ProjectDetailView: View {
         .padding(.vertical, Theme.Spacing.sm)
     }
 
+    /// Launch in Browser/Open in Terminal/Finder/Editor as one-click buttons in the body - moved
+    /// out of the toolbar so they're always visible without checking there. Plain icon + text, no
+    /// per-action tint, so they read as one calm row rather than competing for attention.
+    @ViewBuilder
+    private func quickActionsBar(for detail: DDEVProjectDetail) -> some View {
+        HStack(spacing: 12) {
+            if detail.isRunning, let url = detail.primaryURL, !url.isEmpty {
+                quickActionButton(title: "Launch in Browser", systemImage: "safari") {
+                    OpenInService.openInBrowser(urlString: url)
+                }
+            }
+            quickActionButton(title: "Terminal", systemImage: "terminal") {
+                openInTerminal(path: detail.approot)
+            }
+            quickActionButton(title: "Finder", systemImage: "folder") {
+                OpenInService.openInFinder(path: detail.approot)
+            }
+            quickActionButton(title: "Editor", systemImage: "chevron.left.forwardslash.chevron.right") {
+                openInEditor(path: detail.approot)
+            }
+        }
+    }
+
+    private func quickActionButton(title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: systemImage)
+                    .font(.title3)
+                Text(title)
+                    .font(.caption2)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+    }
+
     private func configurationSummary(for detail: DDEVProjectDetail) -> String {
         var parts = [detail.type.capitalized]
         if let php = detail.phpVersion { parts.append("PHP \(php)") }
         if let node = detail.nodejsVersion { parts.append("Node.js \(node)") }
         if let mode = detail.performanceMode { parts.append(mode.capitalized) }
         return parts.joined(separator: " · ")
+    }
+
+    private func servicesList(services: [String: DDEVServiceDetail]) -> some View {
+        Form {
+            Section {
+                ForEach(services.sorted(by: { $0.key < $1.key }), id: \.key) { name, service in
+                    NavigationLink(value: DetailDestination.service(name: name)) {
+                        serviceRow(name: name, service: service)
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Services")
+    }
+
+    private func servicesRow(services: [String: DDEVServiceDetail]) -> some View {
+        let runningCount = services.values.filter { $0.status.lowercased() == "running" }.count
+        return HStack {
+            RowIcon(systemImage: "square.stack.3d.up.fill", tint: runningCount == services.count ? Theme.Colors.success : .secondary)
+            Text("Services")
+            Spacer()
+            Text("\(runningCount)/\(services.count) running")
+                .foregroundStyle(.secondary)
+                .font(Theme.Typography.caption)
+        }
     }
 
     private func serviceRow(name: String, service: DDEVServiceDetail) -> some View {

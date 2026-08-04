@@ -28,12 +28,18 @@ struct ListView: View {
             content
                 .searchable(text: $searchText, placement: .toolbar, prompt: "Search Projects")
                 .toolbar {
-                    ToolbarItem(placement: .navigation) {
+                    ToolbarItem(placement: .primaryAction) {
                         Button {
                             Task { await model.fetchProjects() }
                         } label: {
-                            Label("Refresh", systemImage: "arrow.clockwise")
+                            if model.isRefreshing {
+                                ProgressView()
+                                    .controlSize(.small)
+                            } else {
+                                Label("Refresh", systemImage: "arrow.clockwise")
+                            }
                         }
+                        .disabled(model.isRefreshing)
                         .help("Refresh")
                     }
                 }
