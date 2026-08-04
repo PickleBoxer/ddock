@@ -35,12 +35,8 @@ struct ProjectDetailView: View {
                         Button {
                             Task { await model.fetchDetail() }
                         } label: {
-                            if model.isRefreshing {
-                                ProgressView()
-                                    .controlSize(.small)
-                            } else {
-                                Label("Refresh", systemImage: "arrow.clockwise")
-                            }
+                            Label("Refresh", systemImage: "arrow.clockwise")
+                                .symbolEffect(.rotate, options: .repeating, isActive: model.isRefreshing)
                         }
                         .disabled(model.isRefreshing)
                         .help("Refresh")
@@ -205,20 +201,21 @@ struct ProjectDetailView: View {
         }
     }
 
-    /// Centered logo, project name, and a compact Type/PHP/Node.js/Performance Mode summary line -
+    /// Logo beside the project name and a compact Type/PHP/Node.js/Performance Mode summary line -
     /// status moved to the window's `.navigationSubtitle`, so it's not repeated here.
     private func identityCard(for detail: DDEVProjectDetail) -> some View {
-        VStack(spacing: 8) {
+        HStack(spacing: 12) {
             ProjectTypeBadge(type: detail.type, size: .large)
-            Text(model.projectName)
-                .font(.title2)
-                .bold()
-            Text(configurationSummary(for: detail))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(model.projectName)
+                    .font(.title2)
+                    .bold()
+                Text(configurationSummary(for: detail))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
         }
-        .frame(maxWidth: .infinity)
         .padding(.vertical, Theme.Spacing.sm)
     }
 

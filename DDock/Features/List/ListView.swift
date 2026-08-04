@@ -32,12 +32,8 @@ struct ListView: View {
                         Button {
                             Task { await model.fetchProjects() }
                         } label: {
-                            if model.isRefreshing {
-                                ProgressView()
-                                    .controlSize(.small)
-                            } else {
-                                Label("Refresh", systemImage: "arrow.clockwise")
-                            }
+                            Label("Refresh", systemImage: "arrow.clockwise")
+                                .symbolEffect(.rotate, options: .repeating, isActive: model.isRefreshing)
                         }
                         .disabled(model.isRefreshing)
                         .help("Refresh")
