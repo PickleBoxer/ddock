@@ -373,8 +373,21 @@ struct ProjectTypeBadge: View {
     let type: String
     var size: Size = .header
 
+    /// Falls back to the brand's base logo for a version-suffixed type (`drupal10`, `drupal11`,
+    /// ...) that has no logo of its own - DDEV appends the version directly with no separator, so
+    /// stripping trailing digits recovers the shared brand name (`drupal`).
+    private var logo: NSImage? {
+        let key = type.lowercased()
+        if let logo = NSImage(named: "logo-\(key)") {
+            return logo
+        }
+        let baseKey = String(key.reversed().drop(while: \.isNumber).reversed())
+        guard baseKey != key else { return nil }
+        return NSImage(named: "logo-\(baseKey)")
+    }
+
     var body: some View {
-        if let logo = NSImage(named: "logo-\(type.lowercased())") {
+        if let logo {
             Image(nsImage: logo)
                 .resizable()
                 .scaledToFit()
