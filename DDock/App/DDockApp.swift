@@ -75,7 +75,7 @@ struct DDockApp: App {
         // Keyed, several open side by side - unlike the singleton Windows above, closing one
         // fully tears down its SwiftUI state (see
         // .scratch/app-shell-simplification/research/10-windowgroup-for-keyed-semantics.md).
-        WindowGroup(id: "projectDetail", for: DDEVProject.ID.self) { $projectID in
+        WindowGroup(id: WindowID.projectDetail, for: DDEVProject.ID.self) { $projectID in
             if let projectID {
                 ProjectDetailView(model: appDelegate.detailModel(for: projectID))
                     .frame(minWidth: 480, minHeight: 380)

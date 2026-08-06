@@ -100,17 +100,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
               let path = queryItems.first(where: { $0.name == "path" })?.value
         else { return }
 
-        do {
-            switch type {
-            case "config":
+        switch type {
+        case "config":
+            do {
                 try OpenInService.openInTerminal(runningCommand: "ddev config", at: path)
-            default:
-                break
+            } catch {
+                presentError(error)
+            }
+        case "info":
+            Task { await handleInfoAction(path: path) }
+        default:
+            break
+        }
+    }
+
+    /// Matches the extension's forwarded path against `fetchProjects()`'s `approot` - the only
+    /// signal available once an action actually needs a resolved `DDEVProject`, unlike the
+    /// extension's own synchronous filesystem check used purely for menu enablement. Falls back
+    /// to the same terminal-opening mechanism the Config action uses, running `ddev describe`
+    /// instead, when the folder is DDEV-configured but not yet known to `ddev list` (e.g. right
+    /// after `ddev config` succeeds but `ddev start` hasn't run yet) - see
+    /// `.scratch/finder-context-menu/issues/06-detection-and-fallback.md`.
+    private func handleInfoAction(path: String) async {
+        do {
+            let projects = try await container.ddevService.fetchProjects()
+            if let project = projects.first(where: { $0.approot == path }) {
+                openWindow?(id: WindowID.projectDetail, value: project.id)
+                NSApp.activateAfterOpeningWindow()
+            } else {
+                try OpenInService.openInTerminal(runningCommand: "ddev describe", at: path)
             }
         } catch {
-            let alert = NSAlert(error: error)
-            alert.runModal()
+            presentError(error)
         }
+    }
+
+    private func presentError(_ error: Error) {
+        NSAlert(error: error).runModal()
     }
 
     func dockWorthyWindowOpened() {
@@ -133,4 +159,5 @@ enum WindowID {
     static let about = "about"
     static let settings = "settings"
     static let onboarding = "onboarding"
+    static let projectDetail = "projectDetail"
 }
