@@ -8,6 +8,11 @@ import AppKit
 /// Deliberately not folded into `OpenInService`, whose own scope is launching external apps, not
 /// this.
 enum ProjectsPreferences {
+    /// Shared between this target and the Finder Sync Extension target once it exists (chunk 3) -
+    /// the extension needs to read `projectFolders` too, which a sandboxed extension can't do via
+    /// plain `UserDefaults.standard`. No shared framework exists between the two targets, so this
+    /// literal will need duplicating there; keep both in sync if it ever changes.
+    private static let appGroupID = "group.com.DDock"
     private static let projectFoldersDefaultsKey = "ProjectsPreferences.projectFolders"
 
     /// Common locations offered as one-click adds in the UI - only ever added on explicit user
@@ -16,10 +21,18 @@ enum ProjectsPreferences {
         FileManager.default.homeDirectoryForCurrentUser.appending(path: $0).path
     }
 
-    /// One source of truth for the persisted preference.
+    /// One source of truth for the persisted preference. The App Group suite, not `.standard` -
+    /// this needs to be readable by the sandboxed Finder Sync Extension too, not just this target.
     static var projectFolders: [String] {
-        get { UserDefaults.standard.stringArray(forKey: projectFoldersDefaultsKey) ?? [] }
-        set { UserDefaults.standard.set(newValue, forKey: projectFoldersDefaultsKey) }
+        get { defaults.stringArray(forKey: projectFoldersDefaultsKey) ?? [] }
+        set { defaults.set(newValue, forKey: projectFoldersDefaultsKey) }
+    }
+
+    /// Force-unwrapped deliberately: a missing App Group suite means the entitlement itself is
+    /// missing or misconfigured, a build-time mistake to fail loudly on, not a runtime condition
+    /// to recover from.
+    private static var defaults: UserDefaults {
+        UserDefaults(suiteName: appGroupID)!
     }
 
     static var availableSuggestions: [String] {
