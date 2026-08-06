@@ -199,17 +199,40 @@ private struct IntegrationsSection: View {
 }
 
 private struct ProjectsSection: View {
-    // Inert today - no consumer until a future "create a new DDEV project" feature reads it.
-    @State private var defaultFolderPath = ProjectsPreferences.defaultFolderPath
+    @State private var folders = ProjectsPreferences.projectFolders
 
     var body: some View {
-        LabeledContent("Default Folder") {
-            HStack {
-                Text(defaultFolderPath ?? "Not Set")
-                    .foregroundStyle(defaultFolderPath == nil ? .secondary : .primary)
-                Button("Choose…") {
-                    ProjectsPreferences.chooseDefaultFolder()
-                    defaultFolderPath = ProjectsPreferences.defaultFolderPath
+        Group {
+            if folders.isEmpty {
+                Text("No project folders added yet")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(folders, id: \.self) { folder in
+                    LabeledContent {
+                        Button {
+                            ProjectsPreferences.removeFolder(path: folder)
+                            folders = ProjectsPreferences.projectFolders
+                        } label: {
+                            Image(systemName: "minus.circle.fill")
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                    } label: {
+                        Text(folder)
+                    }
+                }
+            }
+
+            Button("Add Folder…") {
+                ProjectsPreferences.addFolder()
+                folders = ProjectsPreferences.projectFolders
+            }
+
+            ForEach(ProjectsPreferences.availableSuggestions, id: \.self) { suggestion in
+                Button("Add \(URL(filePath: suggestion).lastPathComponent)") {
+                    ProjectsPreferences.addFolder(path: suggestion)
+                    folders = ProjectsPreferences.projectFolders
                 }
             }
         }

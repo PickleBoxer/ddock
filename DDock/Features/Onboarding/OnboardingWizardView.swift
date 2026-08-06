@@ -14,7 +14,7 @@ struct OnboardingWizardView: View {
     @State private var tools: [Tool]?
     @State private var selectedEditorBundleID = OpenInService.selectedEditorBundleID
     @State private var selectedTerminalBundleID = OpenInService.selectedTerminalBundleID
-    @State private var defaultFolderPath = ProjectsPreferences.defaultFolderPath
+    @State private var projectFolderCount = ProjectsPreferences.projectFolders.count
 
     private let contentWidth: CGFloat = 360
 
@@ -144,12 +144,13 @@ struct OnboardingWizardView: View {
                 }
                 .disabled(OpenInService.installedEditors.isEmpty)
 
-                LabeledContent("Projects Folder") {
+                LabeledContent("Project Folders") {
                     HStack {
-                        Text(defaultFolderPath ?? "Not Set").foregroundStyle(.secondary)
-                        Button("Choose…") {
-                            ProjectsPreferences.chooseDefaultFolder()
-                            defaultFolderPath = ProjectsPreferences.defaultFolderPath
+                        Text(projectFolderCount == 0 ? "None added" : "\(projectFolderCount) added")
+                            .foregroundStyle(.secondary)
+                        Button("Add…") {
+                            ProjectsPreferences.addFolder()
+                            projectFolderCount = ProjectsPreferences.projectFolders.count
                         }
                     }
                 }
