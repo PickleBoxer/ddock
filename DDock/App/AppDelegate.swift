@@ -81,6 +81,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         openProjectDetailModels.removeValue(forKey: id)
     }
 
+    /// Entry point for the Finder Sync Extension's forwarded actions
+    /// (`ddock://finder-action?type=config&path=...` or `type=info`) - opened via `NSWorkspace`
+    /// from the extension's own sandboxed process, since it stays paper-thin (detection + menu
+    /// only) and never executes anything itself. See
+    /// `.scratch/finder-context-menu/issues/08-service-handler-app-state-bridge.md`.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            handleFinderAction(url)
+        }
+    }
+
+    private func handleFinderAction(_ url: URL) {
+        guard url.scheme == "ddock", url.host == "finder-action",
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let queryItems = components.queryItems,
+              let type = queryItems.first(where: { $0.name == "type" })?.value,
+              let path = queryItems.first(where: { $0.name == "path" })?.value
+        else { return }
+
+        do {
+            switch type {
+            case "config":
+                try OpenInService.openInTerminal(runningCommand: "ddev config", at: path)
+            default:
+                break
+            }
+        } catch {
+            let alert = NSAlert(error: error)
+            alert.runModal()
+        }
+    }
+
     func dockWorthyWindowOpened() {
         dockWorthyWindowCount += 1
         NSApp.setActivationPolicy(.regular)

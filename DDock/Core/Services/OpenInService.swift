@@ -6,6 +6,7 @@ enum OpenInServiceError: Error {
     case editorNotFound(name: String)
     case selectedTerminalNotFound(name: String)
     case terminalNotFound
+    case scriptWriteFailed(underlying: Error)
 }
 
 extension OpenInServiceError: LocalizedError {
@@ -19,6 +20,8 @@ extension OpenInServiceError: LocalizedError {
             "\(name) could not be found. It may have been moved or uninstalled."
         case .terminalNotFound:
             "No terminal application could be found."
+        case .scriptWriteFailed(let underlying):
+            "Couldn't prepare the terminal command: \(underlying.localizedDescription)"
         }
     }
 }
@@ -132,6 +135,95 @@ enum OpenInService {
             withApplicationAt: terminalURL,
             configuration: NSWorkspace.OpenConfiguration()
         )
+    }
+
+    /// Opens a terminal already running `command` inside `path` - unlike `openInTerminal(path:)`,
+    /// which only `cd`s. No `Process`, no AppleScript, no Automation permission - each known
+    /// terminal gets its own permission-free "run on open" mechanism, deliberately not reverting
+    /// commit `9d16cba`'s removal of Automation permission from this codebase. See
+    /// `.scratch/finder-context-menu/issues/01-init-execution-mechanism.md`.
+    static func openInTerminal(runningCommand command: String, at path: String) throws(OpenInServiceError) {
+        let terminalURL = try resolveTerminalURL()
+
+        // Warp has no document type for executable scripts - it needs a Launch Configuration
+        // YAML opened via its own URL scheme instead.
+        if Bundle(url: terminalURL)?.bundleIdentifier == "dev.warp.Warp-Stable" {
+            try openInWarp(runningCommand: command, at: path)
+            return
+        }
+
+        // Terminal.app, iTerm2, and Ghostty all declare a Shell/public.unix-executable document
+        // type - opening an executable script runs it in a new window/session, the same
+        // NSWorkspace document-open mechanism `openInTerminal(path:)` already uses for folders.
+        let script = "#!/bin/zsh\ncd \(shellQuoted(path))\n\(command)\nexec $SHELL\n"
+        let scriptURL = URL(fileURLWithPath: path, isDirectory: true)
+            .appending(path: ".ddock-\(UUID().uuidString).command")
+        try writeExecutable(script, to: scriptURL)
+
+        NSWorkspace.shared.open(
+            [scriptURL],
+            withApplicationAt: terminalURL,
+            configuration: NSWorkspace.OpenConfiguration()
+        )
+    }
+
+    /// Warp Launch Configurations live in `~/.warp/launch_configurations/`, keyed by their own
+    /// `name` field, and are opened externally via `warp://launch/<name>` - confirmed against
+    /// Warp's own docs (docs.warp.dev), not guessed. `cwd` must be an absolute path (Warp
+    /// rejects `~`/empty), which `path` already is.
+    private static func openInWarp(runningCommand command: String, at path: String) throws(OpenInServiceError) {
+        let name = "ddock-\(UUID().uuidString)"
+        let yaml = """
+        name: \(name)
+        windows:
+          - tabs:
+              - layout:
+                  cwd: \(yamlQuoted(path))
+                  commands:
+                    - exec: \(command)
+
+        """
+        let configsDirectory = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".warp/launch_configurations")
+        let configURL = configsDirectory.appending(path: "\(name).yaml")
+        do {
+            try FileManager.default.createDirectory(at: configsDirectory, withIntermediateDirectories: true)
+            try yaml.write(to: configURL, atomically: true, encoding: .utf8)
+        } catch {
+            throw .scriptWriteFailed(underlying: error)
+        }
+
+        guard let launchURL = URL(string: "warp://launch/\(name)") else { return }
+        NSWorkspace.shared.open(launchURL)
+    }
+
+    private static func writeExecutable(_ script: String, to url: URL) throws(OpenInServiceError) {
+        do {
+            try script.write(to: url, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        } catch {
+            throw .scriptWriteFailed(underlying: error)
+        }
+    }
+
+    /// POSIX single-quotes a path for embedding in a shell script - not AppleScript quoting, this
+    /// text is written directly into a `.command` file's source. Single quotes suppress *all*
+    /// shell expansion (`$`, backticks, `\`), unlike double quotes, which still expand `$(...)` -
+    /// a real command-injection risk given `path` can contain arbitrary filesystem characters. A
+    /// literal single quote can't appear inside a single-quoted string, so it's escaped by
+    /// closing the quote, emitting an escaped literal quote, then reopening.
+    private static func shellQuoted(_ path: String) -> String {
+        "'\(path.replacing("'", with: "'\\''"))'"
+    }
+
+    /// Double-quotes a path as a YAML scalar, escaping backslash, double-quote, and newline -
+    /// unescaped, a crafted path could break out of the `cwd:` value and inject additional YAML
+    /// keys (e.g. a fabricated `commands:` list) into the Launch Configuration.
+    private static func yamlQuoted(_ path: String) -> String {
+        let escaped = path
+            .replacing("\\", with: "\\\\")
+            .replacing("\"", with: "\\\"")
+            .replacing("\n", with: "\\n")
+        return "\"\(escaped)\""
     }
 
     private static func resolveTerminalURL() throws(OpenInServiceError) -> URL {
