@@ -7,6 +7,7 @@ enum OpenInServiceError: Error {
     case selectedTerminalNotFound(name: String)
     case terminalNotFound
     case scriptWriteFailed(underlying: Error)
+    case terminalLaunchFailed(underlying: Error)
 }
 
 extension OpenInServiceError: LocalizedError {
@@ -22,6 +23,8 @@ extension OpenInServiceError: LocalizedError {
             "No terminal application could be found."
         case .scriptWriteFailed(let underlying):
             "Couldn't prepare the terminal command: \(underlying.localizedDescription)"
+        case .terminalLaunchFailed(let underlying):
+            "Couldn't launch the terminal: \(underlying.localizedDescription)"
         }
     }
 }
@@ -138,20 +141,32 @@ enum OpenInService {
     }
 
     /// Opens a terminal already running `command` inside `path` - unlike `openInTerminal(path:)`,
-    /// which only `cd`s. No `Process`, no AppleScript, no Automation permission.
+    /// which only `cd`s. No AppleScript, no Automation permission anywhere; each terminal gets
+    /// whatever permission-free mechanism it actually supports, since none share one.
     static func openInTerminal(runningCommand command: String, at path: String) throws(OpenInServiceError) {
         let terminalURL = try resolveTerminalURL()
-
-        // Warp has no document type for executable scripts - needs a Launch Configuration
-        // instead.
-        if Bundle(url: terminalURL)?.bundleIdentifier == "dev.warp.Warp-Stable" {
+        switch Bundle(url: terminalURL)?.bundleIdentifier {
+        case "dev.warp.Warp-Stable":
             try openInWarp(runningCommand: command, at: path)
-            return
+        case "com.googlecode.iterm2":
+            openInITerm(runningCommand: command, at: path)
+        case "com.mitchellh.ghostty":
+            try openInGhostty(runningCommand: command, at: path, ghosttyURL: terminalURL)
+        default:
+            // Terminal.app: no CLI flag or URL scheme exists for this (confirmed - Cocoa apps
+            // ignore launch arguments, and `do script` requires AppleScript) - the temp script
+            // stays the only permission-free option here.
+            try openInTerminalAppWithScript(runningCommand: command, at: path, terminalURL: terminalURL)
         }
+    }
 
-        // Terminal.app, iTerm2, and Ghostty all run an opened executable script in a new
-        // window/session - same NSWorkspace mechanism `openInTerminal(path:)` uses for folders.
-        let script = "#!/bin/zsh\ncd \(shellQuoted(path))\n\(command)\nexec $SHELL\n"
+    private static func openInTerminalAppWithScript(
+        runningCommand command: String, at path: String, terminalURL: URL
+    ) throws(OpenInServiceError) {
+        // Self-deleting: rm on an open/executing file only removes the directory entry, not the
+        // underlying data until the shell (which already opened it) closes it - leaves nothing
+        // behind in the project folder.
+        let script = "#!/bin/zsh\nrm -- \"$0\"\ncd \(shellQuoted(path))\n\(command)\nexec $SHELL\n"
         let scriptURL = URL(fileURLWithPath: path, isDirectory: true)
             .appending(path: ".ddock-\(UUID().uuidString).command")
         try writeExecutable(script, to: scriptURL)
@@ -161,6 +176,39 @@ enum OpenInService {
             withApplicationAt: terminalURL,
             configuration: NSWorkspace.OpenConfiguration()
         )
+    }
+
+    /// iTerm2's own URL scheme opens a "Run Command from URL" dialog with a Run button - no temp
+    /// file, no AppleScript, and the click is an explicit confirmation rather than an auto-run.
+    private static func openInITerm(runningCommand command: String, at path: String) {
+        var components = URLComponents(string: "iterm2://command")!
+        components.queryItems = [
+            URLQueryItem(name: "c", value: command),
+            URLQueryItem(name: "d", value: path)
+        ]
+        guard let url = components.url else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    /// Ghostty's `-e <command>` flag runs a command directly, but only via `open -na` (a new
+    /// instance) - confirmed against Ghostty's own docs. `Process` is safe here: this runs in
+    /// DDock's unsandboxed main process, not the extension.
+    private static func openInGhostty(
+        runningCommand command: String, at path: String, ghosttyURL: URL
+    ) throws(OpenInServiceError) {
+        // -l (login shell): `-e` skips the normal login-shell startup, so without it `.zprofile`
+        // never runs and PATH additions (e.g. Homebrew's) are missing - `ddev` wouldn't resolve.
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        process.arguments = [
+            "-na", ghosttyURL.path, "--args", "-e", "/bin/zsh", "-l", "-c",
+            "cd \(shellQuoted(path)) && \(command); exec /bin/zsh -l"
+        ]
+        do {
+            try process.run()
+        } catch {
+            throw .terminalLaunchFailed(underlying: error)
+        }
     }
 
     /// Warp Launch Configurations live in `~/.warp/launch_configurations/` and are opened via
