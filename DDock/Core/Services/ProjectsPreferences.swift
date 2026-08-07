@@ -1,36 +1,36 @@
 import AppKit
 
-/// Folders DDock treats as project locations: seeds where a future "create a new DDEV project"
-/// feature would create one, and (once the Finder integration lands) the roots its Finder Sync
-/// Extension watches for right-click Configure/Info actions. Plain path strings, not bookmark
-/// data - App Sandbox is off for this target and staying off (`docs/ddev.md`), so bookmark data's
-/// usual benefit (surviving a sandboxed relaunch without re-prompting) doesn't apply here.
-/// Deliberately not folded into `OpenInService`, whose own scope is launching external apps, not
-/// this.
+/// Folders DDock treats as project locations - a future "create project" feature's seeds, and
+/// the roots the Finder Sync Extension watches. Plain paths, not bookmark data (App Sandbox is
+/// off for this target).
 enum ProjectsPreferences {
-    /// Shared between this target and the Finder Sync Extension target once it exists (chunk 3) -
-    /// the extension needs to read `projectFolders` too, which a sandboxed extension can't do via
-    /// plain `UserDefaults.standard`. No shared framework exists between the two targets, so this
-    /// literal will need duplicating there; keep both in sync if it ever changes.
+    /// Shared with the `DDockFinderSync` extension - duplicated there too, since no shared
+    /// framework exists between the two targets.
     private static let appGroupID = "group.com.DDock"
     private static let projectFoldersDefaultsKey = "ProjectsPreferences.projectFolders"
+    private static let projectFoldersChangedNotification = "com.DDock.projectFoldersChanged"
 
-    /// Common locations offered as one-click adds in the UI - only ever added on explicit user
-    /// action, never silently. Filtered to those that exist on disk and aren't already added.
+    /// Common locations offered as one-click adds - only added on explicit user action.
     static let suggestedFolderPaths: [String] = ["Sites", "Projects", "dev"].map {
         FileManager.default.homeDirectoryForCurrentUser.appending(path: $0).path
     }
 
-    /// One source of truth for the persisted preference. The App Group suite, not `.standard` -
-    /// this needs to be readable by the sandboxed Finder Sync Extension too, not just this target.
+    /// The App Group suite, not `.standard` - readable by the sandboxed extension too. Posts a
+    /// Darwin notification on change so `FinderSync.swift` can live-update its watched folders.
     static var projectFolders: [String] {
         get { defaults.stringArray(forKey: projectFoldersDefaultsKey) ?? [] }
-        set { defaults.set(newValue, forKey: projectFoldersDefaultsKey) }
+        set {
+            defaults.set(newValue, forKey: projectFoldersDefaultsKey)
+            CFNotificationCenterPostNotification(
+                CFNotificationCenterGetDarwinNotifyCenter(),
+                CFNotificationName(projectFoldersChangedNotification as CFString),
+                nil, nil, true
+            )
+        }
     }
 
-    /// Force-unwrapped deliberately: a missing App Group suite means the entitlement itself is
-    /// missing or misconfigured, a build-time mistake to fail loudly on, not a runtime condition
-    /// to recover from.
+    /// Force-unwrapped: a missing App Group suite means the entitlement is misconfigured, a
+    /// build-time mistake to fail loudly on.
     private static var defaults: UserDefaults {
         UserDefaults(suiteName: appGroupID)!
     }
@@ -40,8 +40,7 @@ enum ProjectsPreferences {
         return suggestedFolderPaths.filter { !existing.contains($0) && FileManager.default.fileExists(atPath: $0) }
     }
 
-    /// Presents a folder-only `NSOpenPanel` - the native macOS way, not `.fileImporter` - and
-    /// appends any newly chosen paths not already in the list.
+    /// Presents a folder-only `NSOpenPanel` and appends any newly chosen paths.
     @MainActor
     static func addFolder() {
         let panel = NSOpenPanel()

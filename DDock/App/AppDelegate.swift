@@ -36,6 +36,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// `DDockApp`, not inside the feature views themselves.
     private var dockWorthyWindowCount = 0
 
+    /// Reactivating DDock (e.g. Dock-icon reopen, though it has none) shouldn't open a window
+    /// either - a separate mechanism from `DDockApp`'s `handlesExternalEvents(matching: [])`.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        false
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Dock-worthy windows flip NSApp to .regular, which exposes DDock to macOS's automatic
         // termination (regular apps with zero open windows can be silently killed) - closing the
@@ -81,11 +87,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         openProjectDetailModels.removeValue(forKey: id)
     }
 
-    /// Entry point for the Finder Sync Extension's forwarded actions
-    /// (`ddock://finder-action?type=config&path=...` or `type=info`) - opened via `NSWorkspace`
-    /// from the extension's own sandboxed process, since it stays paper-thin (detection + menu
-    /// only) and never executes anything itself. See
-    /// `.scratch/finder-context-menu/issues/08-service-handler-app-state-bridge.md`.
+    /// Receives the Finder Sync extension's forwarded `ddock://finder-action` URLs - it stays
+    /// paper-thin and never executes anything itself.
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
             handleFinderAction(url)
@@ -114,13 +117,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Matches the extension's forwarded path against `fetchProjects()`'s `approot` - the only
-    /// signal available once an action actually needs a resolved `DDEVProject`, unlike the
-    /// extension's own synchronous filesystem check used purely for menu enablement. Falls back
-    /// to the same terminal-opening mechanism the Config action uses, running `ddev describe`
-    /// instead, when the folder is DDEV-configured but not yet known to `ddev list` (e.g. right
-    /// after `ddev config` succeeds but `ddev start` hasn't run yet) - see
-    /// `.scratch/finder-context-menu/issues/06-detection-and-fallback.md`.
+    /// Matches the forwarded path against `fetchProjects()`'s `approot`; falls back to `ddev
+    /// describe` if the folder is configured but not yet known to `ddev list`.
     private func handleInfoAction(path: String) async {
         do {
             let projects = try await container.ddevService.fetchProjects()

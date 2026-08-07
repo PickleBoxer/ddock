@@ -138,23 +138,19 @@ enum OpenInService {
     }
 
     /// Opens a terminal already running `command` inside `path` - unlike `openInTerminal(path:)`,
-    /// which only `cd`s. No `Process`, no AppleScript, no Automation permission - each known
-    /// terminal gets its own permission-free "run on open" mechanism, deliberately not reverting
-    /// commit `9d16cba`'s removal of Automation permission from this codebase. See
-    /// `.scratch/finder-context-menu/issues/01-init-execution-mechanism.md`.
+    /// which only `cd`s. No `Process`, no AppleScript, no Automation permission.
     static func openInTerminal(runningCommand command: String, at path: String) throws(OpenInServiceError) {
         let terminalURL = try resolveTerminalURL()
 
-        // Warp has no document type for executable scripts - it needs a Launch Configuration
-        // YAML opened via its own URL scheme instead.
+        // Warp has no document type for executable scripts - needs a Launch Configuration
+        // instead.
         if Bundle(url: terminalURL)?.bundleIdentifier == "dev.warp.Warp-Stable" {
             try openInWarp(runningCommand: command, at: path)
             return
         }
 
-        // Terminal.app, iTerm2, and Ghostty all declare a Shell/public.unix-executable document
-        // type - opening an executable script runs it in a new window/session, the same
-        // NSWorkspace document-open mechanism `openInTerminal(path:)` already uses for folders.
+        // Terminal.app, iTerm2, and Ghostty all run an opened executable script in a new
+        // window/session - same NSWorkspace mechanism `openInTerminal(path:)` uses for folders.
         let script = "#!/bin/zsh\ncd \(shellQuoted(path))\n\(command)\nexec $SHELL\n"
         let scriptURL = URL(fileURLWithPath: path, isDirectory: true)
             .appending(path: ".ddock-\(UUID().uuidString).command")
@@ -167,10 +163,8 @@ enum OpenInService {
         )
     }
 
-    /// Warp Launch Configurations live in `~/.warp/launch_configurations/`, keyed by their own
-    /// `name` field, and are opened externally via `warp://launch/<name>` - confirmed against
-    /// Warp's own docs (docs.warp.dev), not guessed. `cwd` must be an absolute path (Warp
-    /// rejects `~`/empty), which `path` already is.
+    /// Warp Launch Configurations live in `~/.warp/launch_configurations/` and are opened via
+    /// `warp://launch/<name>` - `cwd` must be an absolute path, which `path` already is.
     private static func openInWarp(runningCommand command: String, at path: String) throws(OpenInServiceError) {
         let name = "ddock-\(UUID().uuidString)"
         let yaml = """
@@ -205,19 +199,14 @@ enum OpenInService {
         }
     }
 
-    /// POSIX single-quotes a path for embedding in a shell script - not AppleScript quoting, this
-    /// text is written directly into a `.command` file's source. Single quotes suppress *all*
-    /// shell expansion (`$`, backticks, `\`), unlike double quotes, which still expand `$(...)` -
-    /// a real command-injection risk given `path` can contain arbitrary filesystem characters. A
-    /// literal single quote can't appear inside a single-quoted string, so it's escaped by
-    /// closing the quote, emitting an escaped literal quote, then reopening.
+    /// POSIX single-quotes a path for a shell script - unlike double quotes, this suppresses
+    /// `$(...)` expansion, a command-injection risk since `path` is arbitrary.
     private static func shellQuoted(_ path: String) -> String {
         "'\(path.replacing("'", with: "'\\''"))'"
     }
 
-    /// Double-quotes a path as a YAML scalar, escaping backslash, double-quote, and newline -
-    /// unescaped, a crafted path could break out of the `cwd:` value and inject additional YAML
-    /// keys (e.g. a fabricated `commands:` list) into the Launch Configuration.
+    /// Double-quotes a path as a YAML scalar - unescaped, a crafted path could inject extra YAML
+    /// keys into the Launch Configuration.
     private static func yamlQuoted(_ path: String) -> String {
         let escaped = path
             .replacing("\\", with: "\\\\")

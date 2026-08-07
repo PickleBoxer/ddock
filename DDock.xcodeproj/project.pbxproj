@@ -6,19 +6,83 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		CE7E683C3024C41900FED333 /* DDockFinderSync.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CE7E68353024C41900FED333 /* DDockFinderSync.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		CE7E683A3024C41900FED333 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CE9B756330191E9900B298D3 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CE7E68343024C41900FED333;
+			remoteInfo = DDockFinderSync;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		CE7E683D3024C41900FED333 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				CE7E683C3024C41900FED333 /* DDockFinderSync.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		CE7E68353024C41900FED333 /* DDockFinderSync.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DDockFinderSync.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		CE9B756B30191E9900B298D3 /* DDock.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DDock.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		31213E84C8724459AECE4471 /* Exceptions for "DDock" folder in "DDock" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = CE9B756A30191E9900B298D3 /* DDock */;
+		};
+		CE7E68403024C41900FED333 /* Exceptions for "DDockFinderSync" folder in "DDockFinderSync" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = CE7E68343024C41900FED333 /* DDockFinderSync */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		CE7E68363024C41900FED333 /* DDockFinderSync */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				CE7E68403024C41900FED333 /* Exceptions for "DDockFinderSync" folder in "DDockFinderSync" target */,
+			);
+			path = DDockFinderSync;
+			sourceTree = "<group>";
+		};
 		CE9B756D30191E9900B298D3 /* DDock */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				31213E84C8724459AECE4471 /* Exceptions for "DDock" folder in "DDock" target */,
+			);
 			path = DDock;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		CE7E68323024C41900FED333 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CE9B756830191E9900B298D3 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -33,6 +97,7 @@
 			isa = PBXGroup;
 			children = (
 				CE9B756D30191E9900B298D3 /* DDock */,
+				CE7E68363024C41900FED333 /* DDockFinderSync */,
 				CE9B756C30191E9900B298D3 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -41,6 +106,7 @@
 			isa = PBXGroup;
 			children = (
 				CE9B756B30191E9900B298D3 /* DDock.app */,
+				CE7E68353024C41900FED333 /* DDockFinderSync.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -48,6 +114,28 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		CE7E68343024C41900FED333 /* DDockFinderSync */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CE7E68413024C41900FED333 /* Build configuration list for PBXNativeTarget "DDockFinderSync" */;
+			buildPhases = (
+				CE7E68313024C41900FED333 /* Sources */,
+				CE7E68323024C41900FED333 /* Frameworks */,
+				CE7E68333024C41900FED333 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				CE7E68363024C41900FED333 /* DDockFinderSync */,
+			);
+			name = DDockFinderSync;
+			packageProductDependencies = (
+			);
+			productName = DDockFinderSync;
+			productReference = CE7E68353024C41900FED333 /* DDockFinderSync.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		CE9B756A30191E9900B298D3 /* DDock */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = CE9B757630191E9A00B298D3 /* Build configuration list for PBXNativeTarget "DDock" */;
@@ -55,10 +143,12 @@
 				CE9B756730191E9900B298D3 /* Sources */,
 				CE9B756830191E9900B298D3 /* Frameworks */,
 				CE9B756930191E9900B298D3 /* Resources */,
+				CE7E683D3024C41900FED333 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				CE7E683B3024C41900FED333 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				CE9B756D30191E9900B298D3 /* DDock */,
@@ -80,6 +170,9 @@
 				LastSwiftUpdateCheck = 2660;
 				LastUpgradeCheck = 2660;
 				TargetAttributes = {
+					CE7E68343024C41900FED333 = {
+						CreatedOnToolsVersion = 26.6;
+					};
 					CE9B756A30191E9900B298D3 = {
 						CreatedOnToolsVersion = 26.6;
 					};
@@ -100,11 +193,19 @@
 			projectRoot = "";
 			targets = (
 				CE9B756A30191E9900B298D3 /* DDock */,
+				CE7E68343024C41900FED333 /* DDockFinderSync */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		CE7E68333024C41900FED333 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CE9B756930191E9900B298D3 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -115,6 +216,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		CE7E68313024C41900FED333 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CE9B756730191E9900B298D3 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -124,7 +232,77 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		CE7E683B3024C41900FED333 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CE7E68343024C41900FED333 /* DDockFinderSync */;
+			targetProxy = CE7E683A3024C41900FED333 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		CE7E683E3024C41900FED333 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = DDockFinderSync/DDockFinderSync.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = SC465P784D;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = DDockFinderSync/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = DDockFinderSync;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.DDock.DDockFinderSync;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		CE7E683F3024C41900FED333 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = DDockFinderSync/DDockFinderSync.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = SC465P784D;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = DDockFinderSync/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = DDockFinderSync;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.DDock.DDockFinderSync;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
 		CE9B757430191E9A00B298D3 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -306,6 +484,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		CE7E68413024C41900FED333 /* Build configuration list for PBXNativeTarget "DDockFinderSync" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CE7E683E3024C41900FED333 /* Debug */,
+				CE7E683F3024C41900FED333 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		CE9B756630191E9900B298D3 /* Build configuration list for PBXProject "DDock" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

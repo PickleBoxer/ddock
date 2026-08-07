@@ -26,11 +26,15 @@ struct DDockApp: App {
             )
         }
         .menuBarExtraStyle(.window)
+        .handlesExternalEvents(matching: [])
 
         // Dock-worthy - onAppear/onDisappear here, not inside ListView itself (an app-shell
         // concern, not a feature concern). .suppressed: none of these six Scenes should
         // auto-open at launch just for being declared first - only the menu bar item should
         // appear until the user (or the onboarding auto-check) explicitly opens one.
+        // handlesExternalEvents(matching: []): without it, SwiftUI auto-opens the first scene
+        // lacking this modifier for any external event (e.g. our ddock:// URLs) - this was why
+        // Project List kept reopening on every Finder action.
         Window("Project List", id: WindowID.projectList) {
             ListView(model: appDelegate.projectsModel)
                 .frame(minWidth: 520, minHeight: 420)
@@ -42,6 +46,7 @@ struct DDockApp: App {
         .windowResizability(.contentMinSize)
         .defaultSize(width: 520, height: 420)
         .defaultLaunchBehavior(.suppressed)
+        .handlesExternalEvents(matching: [])
 
         Window("About DDock", id: WindowID.about) {
             AboutView()
@@ -50,6 +55,7 @@ struct DDockApp: App {
         }
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(.suppressed)
+        .handlesExternalEvents(matching: [])
 
         Window("DDock Settings", id: WindowID.settings) {
             SettingsView(
@@ -61,6 +67,7 @@ struct DDockApp: App {
         }
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(.suppressed)
+        .handlesExternalEvents(matching: [])
 
         Window("Welcome to DDock", id: WindowID.onboarding) {
             OnboardingWizardView(
@@ -71,6 +78,7 @@ struct DDockApp: App {
         }
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(.suppressed)
+        .handlesExternalEvents(matching: [])
 
         // Keyed, several open side by side - unlike the singleton Windows above, closing one
         // fully tears down its SwiftUI state (see
@@ -89,6 +97,7 @@ struct DDockApp: App {
         .windowResizability(.contentMinSize)
         .defaultSize(width: 480, height: 380)
         .defaultLaunchBehavior(.suppressed)
+        .handlesExternalEvents(matching: [])
 
         WindowGroup(id: "projectLogs", for: ProjectLogsRequest.self) { $request in
             if let request {
@@ -104,5 +113,6 @@ struct DDockApp: App {
         .windowResizability(.contentMinSize)
         .defaultSize(width: 560, height: 420)
         .defaultLaunchBehavior(.suppressed)
+        .handlesExternalEvents(matching: [])
     }
 }
