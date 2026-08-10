@@ -16,7 +16,7 @@ struct DDockApp: App {
 
         // `.window` style, not `.menu`: the panel hosts a scrollable project list with context
         // menus, which a real NSMenu can't reliably do - see docs/architecture.md.
-        MenuBarExtra("DDock", systemImage: "shippingbox.fill") {
+        MenuBarExtra("DDock", image: "logo-ddev") {
             ProjectsStatusView(
                 model: appDelegate.projectsModel,
                 openProjectList: { openWindow(id: WindowID.projectList); NSApp.activateAfterOpeningWindow() },

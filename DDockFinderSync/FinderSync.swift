@@ -50,6 +50,7 @@ final class FinderSync: FIFinderSync {
             keyEquivalent: ""
         )
         item.target = self
+        item.image = NSImage(named: "logo-ddev")
 
         return menu
     }
