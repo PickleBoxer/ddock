@@ -271,7 +271,7 @@ struct ProjectDetailView: View {
     }
 
     private func servicesRow(services: [String: DDEVServiceDetail]) -> some View {
-        let runningCount = services.values.filter { $0.status.lowercased() == "running" }.count
+        let runningCount = services.values.filter(\.isRunning).count
         return HStack {
             RowIcon(systemImage: "square.stack.3d.up.fill", tint: runningCount == services.count ? Theme.Colors.success : .secondary)
             Text("Services")
@@ -283,7 +283,7 @@ struct ProjectDetailView: View {
     }
 
     private func serviceRow(name: String, service: DDEVServiceDetail) -> some View {
-        let isRunning = service.status.lowercased() == "running"
+        let isRunning = service.isRunning
         return HStack {
             RowIcon(systemImage: "square.stack.3d.up.fill", tint: isRunning ? Theme.Colors.success : .secondary)
             Text(name)

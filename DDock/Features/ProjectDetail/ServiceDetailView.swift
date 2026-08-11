@@ -9,7 +9,7 @@ struct ServiceDetailView: View {
     let allServiceNames: [String]
     @Environment(\.openWindow) private var openWindow
 
-    private var isRunning: Bool { service.status.lowercased() == "running" }
+    private var isRunning: Bool { service.isRunning }
 
     var body: some View {
         Form {

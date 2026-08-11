@@ -138,6 +138,8 @@ struct DDEVServiceDetail: Sendable, Decodable {
         case describeInfo = "describe-info"
         case describeURLPort = "describe-url-port"
     }
+
+    var isRunning: Bool { status.lowercased() == "running" }
 }
 
 /// `ddev describe -j` wraps the same envelope `ddev list -j` does; only `raw` is used.
