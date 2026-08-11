@@ -85,13 +85,6 @@ Invoke these proactively when working on this project, not just when asked:
 
 ## Additional documentation
 
-- [`docs/architecture.md`](docs/architecture.md) — app wiring, Core/Features boundary,
-  concurrency, current patterns.
-- [`docs/ddev.md`](docs/ddev.md) — `DDEVService`, the DDEV domain model, App Sandbox constraint.
-- [`docs/list.md`](docs/list.md) — the project list feature.
-- [`docs/project-detail.md`](docs/project-detail.md) — the per-project detail pane.
-- [`docs/open-in.md`](docs/open-in.md) — Open in Terminal/Finder/Editor/Browser.
-- [`docs/startup.md`](docs/startup.md) — proactive tool detection and first-run onboarding.
 - [`docs/ui.md`](docs/ui.md) — the shared theme (`Core/Theme.swift`) and Liquid Glass usage.
 
 ## PR instructions
