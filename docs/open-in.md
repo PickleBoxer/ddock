@@ -25,6 +25,14 @@ identifier + display name — is the shared shape for both):
 - `openInEditor(path:) throws(OpenInServiceError)` — resolves `selectedEditorBundleID` to a
   launchable URL and opens `path` with it.
 - `openInTerminal(path:) throws(OpenInServiceError)` — see below.
+- `openInTerminal(runningCommand:at:) throws(OpenInServiceError)` — same terminal resolution as
+  `openInTerminal(path:)`, but the new window/session also runs `command`, not just `cd`s. Used by
+  `ListView`'s Add Project button to run `ddev config` in a freshly chosen folder (see
+  [list.md](list.md#wiring)). No AppleScript, no Automation permission - each terminal gets its own
+  permission-free mechanism, since none share one: a self-deleting temp `.command` script for
+  Terminal.app (no CLI flag or URL scheme exists for it), iTerm2's `iterm2://command` URL scheme,
+  Ghostty's `-e` flag via `open -na`, and a generated Warp Launch Configuration
+  (`~/.warp/launch_configurations/`) opened via `warp://launch/<name>`.
 - `openInBrowser(urlString:)` — `NSWorkspace.shared.open(_:)` on the project's `primaryURL`.
   Never throws: an unparseable URL is a silent no-op, since callers only offer this action when
   `primaryURL` is present (see Launch in browser below). Never shells out to `ddev launch` itself

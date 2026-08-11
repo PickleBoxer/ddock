@@ -30,6 +30,14 @@ struct ListView: View {
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
                         Button {
+                            addProject()
+                        } label: {
+                            Label("Add Project", systemImage: "plus")
+                        }
+                        .help("Add Project")
+                    }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
                             Task { await model.fetchProjects() }
                         } label: {
                             Label("Refresh", systemImage: "arrow.clockwise")
@@ -222,6 +230,31 @@ struct ListView: View {
     private func openInEditor(path: String) {
         do {
             try OpenInService.openInEditor(path: path)
+        } catch {
+            openInError = error
+        }
+    }
+
+    /// Starts the panel at the first configured project folder (`ProjectsPreferences`, the same
+    /// list Settings and Finder Sync use) rather than adding the chosen folder to that list itself
+    /// - `ddev list` (which `fetchProjects()` reads) already picks up any `ddev config`'d project
+    /// regardless of `projectFolders`, so the two stay unrelated, same as everywhere else in the
+    /// app. A manual Refresh is what surfaces the new project once `ddev config` finishes - there's
+    /// no signal back from the external terminal to do that automatically.
+    @MainActor
+    private func addProject() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Configure"
+        panel.directoryURL = ProjectsPreferences.projectFolders.first.map {
+            URL(fileURLWithPath: $0, isDirectory: true)
+        }
+
+        guard panel.runModal() == .OK, let url = panel.urls.first else { return }
+        do {
+            try OpenInService.openInTerminal(runningCommand: "ddev config", at: url.path)
         } catch {
             openInError = error
         }

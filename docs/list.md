@@ -14,6 +14,15 @@ Each surface fetches via `.task` on open, plus refetches whenever the app regain
 elsewhere — see [architecture.md](architecture.md#data-freshness). A toolbar button (before the
 search field) also refreshes on demand.
 
+**Add Project.** A second toolbar button (`addProject()`, next to Refresh) presents a
+directory-only `NSOpenPanel`, starting at the first folder in `ProjectsPreferences.projectFolders`
+if any are configured. The chosen folder isn't added to that list - it's unrelated, same as
+everywhere else in the app (see [ddev.md](ddev.md)): `fetchProjects()` reads `ddev list` directly,
+which picks up any `ddev config`'d project regardless of `projectFolders`. Instead, the folder is
+handed straight to `OpenInService.openInTerminal(runningCommand:at:)` running `ddev config` -
+there's no signal back from the external terminal once it finishes, so a manual Refresh is what
+surfaces the newly configured project.
+
 ## Model
 
 `ListModel` (`@Observable`, `@MainActor`) holds `projects`, `isLoading`, `error`
