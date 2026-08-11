@@ -21,6 +21,12 @@ struct ProjectDetailView: View {
     let model: ProjectDetailModel
     @Environment(\.openWindow) private var openWindow
     @State private var openInError: OpenInServiceError?
+    /// Drives only the Refresh button's spin - `model.isRefreshing` is true for *any* in-flight
+    /// fetch, including background ones (window open, app activation, a Start/Stop/Restart's
+    /// follow-up refresh), so using it directly would spin the icon for those too. This is set
+    /// solely by the button's own tap, so the animation reflects "I clicked this," not "a fetch
+    /// happens to be running." See `ListView.isManualRefreshing` for the same pattern.
+    @State private var isManualRefreshing = false
 
     var body: some View {
         NavigationStack {
@@ -33,10 +39,14 @@ struct ProjectDetailView: View {
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
                         Button {
-                            Task { await model.fetchDetail() }
+                            Task {
+                                isManualRefreshing = true
+                                await model.fetchDetail()
+                                isManualRefreshing = false
+                            }
                         } label: {
                             Label("Refresh", systemImage: "arrow.clockwise")
-                                .symbolEffect(.rotate, options: .repeating, isActive: model.isRefreshing)
+                                .symbolEffect(.rotate, options: .repeating, isActive: isManualRefreshing)
                         }
                         .disabled(model.isRefreshing)
                         .help("Refresh")

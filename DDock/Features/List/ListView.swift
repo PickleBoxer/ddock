@@ -10,6 +10,12 @@ struct ListView: View {
     @State private var openInError: OpenInServiceError?
     @State private var selection: DDEVProject.ID? = nil
     @State private var sortOrder = [KeyPathComparator(\DDEVProject.name)]
+    /// Drives only the Refresh button's spin - `model.isRefreshing` is true for *any* in-flight
+    /// fetch, including background ones (window open, app activation, a Start/Stop/Restart's
+    /// follow-up refresh), so using it directly would spin the icon for those too. This is set
+    /// solely by the button's own tap, so the animation reflects "I clicked this," not "a fetch
+    /// happens to be running."
+    @State private var isManualRefreshing = false
 
     private var filteredProjects: [DDEVProject] {
         guard !searchText.isEmpty else { return model.projects }
@@ -38,10 +44,14 @@ struct ListView: View {
                     }
                     ToolbarItem(placement: .primaryAction) {
                         Button {
-                            Task { await model.fetchProjects() }
+                            Task {
+                                isManualRefreshing = true
+                                await model.fetchProjects()
+                                isManualRefreshing = false
+                            }
                         } label: {
                             Label("Refresh", systemImage: "arrow.clockwise")
-                                .symbolEffect(.rotate, options: .repeating, isActive: model.isRefreshing)
+                                .symbolEffect(.rotate, options: .repeating, isActive: isManualRefreshing)
                         }
                         .disabled(model.isRefreshing)
                         .help("Refresh")
