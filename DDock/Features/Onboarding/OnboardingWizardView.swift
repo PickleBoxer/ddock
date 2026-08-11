@@ -73,18 +73,15 @@ struct OnboardingWizardView: View {
         .padding()
         .frame(width: 460)
         .task {
-            async let ddevStatus = container.toolchain.status(.ddev)
-            async let homebrewStatus = container.toolchain.status(.homebrew)
-            async let dockerStatus = container.toolchain.status(.docker)
-
-            tools = await [
-                Tool(name: "Homebrew", status: homebrewStatus, installURL: URL(string: "https://brew.sh")!),
+            let statuses = await container.toolchain.checkAll()
+            tools = [
+                Tool(name: "Homebrew", status: statuses.homebrew, installURL: URL(string: "https://brew.sh")!),
                 Tool(
                     name: "Docker",
-                    status: dockerStatus,
+                    status: statuses.docker,
                     installURL: URL(string: "https://www.docker.com/products/docker-desktop")!
                 ),
-                Tool(name: "DDEV", status: ddevStatus, installURL: URL(string: "https://ddev.com/get-started")!)
+                Tool(name: "DDEV", status: statuses.ddev, installURL: URL(string: "https://ddev.com/get-started")!)
             ]
         }
     }

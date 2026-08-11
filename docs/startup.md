@@ -85,8 +85,8 @@ DDock-scaled equivalent of phpmon's `Toolchain.onboardingDisposition()`. `AppDel
 if needed — detection never gates the menu bar item, which always appears regardless of outcome.
 
 - Auto-shows iff **first launch AND at least one tool reports `.notInstalled`/`.unreachable`** —
-  checked concurrently (`async let` across all three `Toolchain.status(_:)` calls), not
-  sequentially.
+  via `Toolchain.checkAll()`, which checks all three concurrently (`async let`), not sequentially.
+  `OnboardingWizardView`'s own tool checklist calls the same method.
 - `hasCompletedOnboarding: Bool` persists via `UserDefaults` (one source of truth, matching
   `OpenInService`'s pattern) and is set to `true` after every check, whether or not the wizard
   actually showed — a clean first launch is still a completed first launch. Never auto-resets.

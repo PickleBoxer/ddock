@@ -69,4 +69,20 @@ final class Toolchain {
             return result?.exitCode == 0 ? .ready : .unreachable
         }
     }
+
+    /// All three tools' status, checked concurrently - `OnboardingDisposition` and
+    /// `OnboardingWizardView` each independently typed out this same `async let` trio before this
+    /// existed.
+    func checkAll() async -> AllToolStatuses {
+        async let ddevStatus = status(.ddev)
+        async let homebrewStatus = status(.homebrew)
+        async let dockerStatus = status(.docker)
+        return await AllToolStatuses(ddev: ddevStatus, homebrew: homebrewStatus, docker: dockerStatus)
+    }
+}
+
+struct AllToolStatuses: Sendable {
+    let ddev: ToolStatus
+    let homebrew: ToolStatus
+    let docker: ToolStatus
 }

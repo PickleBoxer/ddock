@@ -23,11 +23,7 @@ enum OnboardingDisposition {
 
         guard !hasCompletedOnboarding else { return false }
 
-        async let ddevStatus = container.toolchain.status(.ddev)
-        async let homebrewStatus = container.toolchain.status(.homebrew)
-        async let dockerStatus = container.toolchain.status(.docker)
-
-        let statuses = await [ddevStatus, homebrewStatus, dockerStatus]
-        return statuses.contains { $0 != .ready }
+        let statuses = await container.toolchain.checkAll()
+        return [statuses.ddev, statuses.homebrew, statuses.docker].contains { $0 != .ready }
     }
 }
