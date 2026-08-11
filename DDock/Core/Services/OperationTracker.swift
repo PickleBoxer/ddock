@@ -37,4 +37,21 @@ final class OperationTracker<ID: Hashable> {
             errors[id] = error
         }
     }
+
+    /// Runs `action` under `id`, then - only on success - re-fetches and notifies the paired
+    /// model, so a lifecycle action's list/detail views both end up showing fresh state. Shared
+    /// by `ListModel` and `ProjectDetailModel`'s `start`/`stop`/`restart`, which each
+    /// hand-duplicated this orchestration before this existed.
+    func performAction(
+        _ id: ID,
+        action: () async throws(DDEVServiceError) -> Void,
+        refetch: () async -> Void,
+        notifyPeer: (() async -> Void)?
+    ) async {
+        await run(id, action)
+        if error(for: id) == nil {
+            await refetch()
+            await notifyPeer?()
+        }
+    }
 }
