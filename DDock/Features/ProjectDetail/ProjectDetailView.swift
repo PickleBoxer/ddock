@@ -63,27 +63,9 @@ struct ProjectDetailView: View {
             await model.fetchDetail()
         }
         .refreshOnAppActivation { await model.fetchDetail() }
-        .alert(
-            "Couldn't Complete Action",
-            isPresented: Binding(get: { openInError != nil }, set: { if !$0 { openInError = nil } }),
-            presenting: openInError
-        ) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { error in
-            Text(error.localizedDescription)
-        }
-        .alert(
-            "Couldn't Complete Action",
-            isPresented: Binding(
-                get: { model.operationTracker.error(for: model.projectName) != nil },
-                set: { isPresented in
-                    if !isPresented { model.operationTracker.clearError(for: model.projectName) }
-                }),
-            presenting: model.operationTracker.error(for: model.projectName)
-        ) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { error in
-            Text(error.localizedDescription)
+        .openInErrorAlert($openInError)
+        .ddevServiceErrorAlert(model.operationTracker.error(for: model.projectName)) {
+            model.operationTracker.clearError(for: model.projectName)
         }
     }
 

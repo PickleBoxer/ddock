@@ -58,30 +58,11 @@ struct ListView: View {
                     }
                 }
         }
-        .alert(
-            "Couldn't Complete Action",
-            isPresented: Binding(
-                get: { openInError != nil }, set: { if !$0 { openInError = nil } }),
-            presenting: openInError
-        ) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { error in
-            Text(error.localizedDescription)
-        }
-        .alert(
-            "Couldn't Complete Action",
-            isPresented: Binding(
-                get: { model.operationTracker.anyError != nil },
-                set: { isPresented in
-                    if !isPresented, let id = model.operationTracker.anyError?.id {
-                        model.operationTracker.clearError(for: id)
-                    }
-                }),
-            presenting: model.operationTracker.anyError?.error
-        ) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { error in
-            Text(error.localizedDescription)
+        .openInErrorAlert($openInError)
+        .ddevServiceErrorAlert(model.operationTracker.anyError?.error) {
+            if let id = model.operationTracker.anyError?.id {
+                model.operationTracker.clearError(for: id)
+            }
         }
         // The Table's own selection is the one click target that spans an entire row - driving
         // navigation off it (rather than a per-column tap gesture) means clicking anywhere in a
@@ -98,68 +79,11 @@ struct ListView: View {
     /// on an already-running project is a pointless action to surface.
     @ViewBuilder
     private func rowMenu(for project: DDEVProject) -> some View {
-        lifecycleMenu(for: project)
+        ProjectActionMenu.lifecycle(for: project, model: model)
         Divider()
-        openInMenu(for: project)
+        ProjectActionMenu.openIn(for: project, openInError: $openInError)
         Divider()
         copyMenu(for: project)
-    }
-
-    @ViewBuilder
-    private func lifecycleMenu(for project: DDEVProject) -> some View {
-        let isPending = model.operationTracker.isPending(project.id)
-        if project.isRunning {
-            Button {
-                Task { await model.stop(project) }
-            } label: {
-                Label("Stop", systemImage: "stop.fill")
-            }
-            .disabled(isPending)
-            Button {
-                Task { await model.restart(project) }
-            } label: {
-                Label("Restart", systemImage: "arrow.clockwise")
-            }
-            .disabled(isPending)
-        } else {
-            Button {
-                Task { await model.start(project) }
-            } label: {
-                Label("Start", systemImage: "play.fill")
-            }
-            .disabled(isPending)
-        }
-    }
-
-    /// Same order/copy as `ProjectDetailView`'s toolbar. Attached once per row via `TableRow`
-    /// (the explicit-rows `Table(of:columns:rows:)` initializer), not duplicated per column - no
-    /// persistent row highlight either, since plain `.contextMenu` dismisses its transient
-    /// press-state the moment the menu closes, consistent with this table having no
-    /// `selection:` binding (see `ListModel`/`ListView` docs).
-    @ViewBuilder
-    private func openInMenu(for project: DDEVProject) -> some View {
-        if project.isRunning, let url = project.primaryURL, !url.isEmpty {
-            Button {
-                OpenInService.openInBrowser(urlString: url)
-            } label: {
-                Label("Launch in Browser", systemImage: "safari")
-            }
-        }
-        Button {
-            openInTerminal(path: project.approot)
-        } label: {
-            Label("Open in Terminal", systemImage: "terminal")
-        }
-        Button {
-            OpenInService.openInFinder(path: project.approot)
-        } label: {
-            Label("Open in Finder", systemImage: "folder")
-        }
-        Button {
-            openInEditor(path: project.approot)
-        } label: {
-            Label("Open in Editor", systemImage: "chevron.left.forwardslash.chevron.right")
-        }
     }
 
     /// `location` (not `approot`) - the same shortened path already shown under the project name,

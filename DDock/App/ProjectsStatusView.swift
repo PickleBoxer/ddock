@@ -49,31 +49,12 @@ struct ProjectsStatusView: View {
         .frame(width: 300)
         .task { await model.fetchProjects() }
         .refreshOnAppActivation { await model.fetchProjects() }
-        .alert(
-            "Couldn't Complete Action",
-            isPresented: Binding(
-                get: { model.operationTracker.anyError != nil },
-                set: { isPresented in
-                    if !isPresented, let id = model.operationTracker.anyError?.id {
-                        model.operationTracker.clearError(for: id)
-                    }
-                }),
-            presenting: model.operationTracker.anyError?.error
-        ) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { error in
-            Text(error.localizedDescription)
+        .ddevServiceErrorAlert(model.operationTracker.anyError?.error) {
+            if let id = model.operationTracker.anyError?.id {
+                model.operationTracker.clearError(for: id)
+            }
         }
-        .alert(
-            "Couldn't Complete Action",
-            isPresented: Binding(
-                get: { openInError != nil }, set: { if !$0 { openInError = nil } }),
-            presenting: openInError
-        ) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { error in
-            Text(error.localizedDescription)
-        }
+        .openInErrorAlert($openInError)
     }
 
     @ViewBuilder
@@ -167,66 +148,16 @@ struct ProjectsStatusView: View {
     /// Shared by the row's trailing "more options" menu and its right-click context menu.
     @ViewBuilder
     private func rowMenu(for project: DDEVProject) -> some View {
-        lifecycleMenu(for: project)
+        ProjectActionMenu.lifecycle(for: project, model: model)
         Divider()
         Button("View Project Details", systemImage: "info.circle") { openProjectDetail(project) }
         Divider()
-        openInMenu(for: project)
-    }
-
-    @ViewBuilder
-    private func lifecycleMenu(for project: DDEVProject) -> some View {
-        let isPending = model.operationTracker.isPending(project.id)
-        if project.isRunning {
-            Button("Stop", systemImage: "stop.fill") { Task { await model.stop(project) } }
-                .disabled(isPending)
-            Button("Restart", systemImage: "arrow.clockwise") {
-                Task { await model.restart(project) }
-            }
-            .disabled(isPending)
-        } else {
-            Button("Start", systemImage: "play.fill") { Task { await model.start(project) } }
-                .disabled(isPending)
-        }
+        ProjectActionMenu.openIn(for: project, openInError: $openInError)
     }
 
     private func openProjectDetail(_ project: DDEVProject) {
         openWindow(value: project.id)
         NSApp.activateAfterOpeningWindow()
-    }
-
-    @ViewBuilder
-    private func openInMenu(for project: DDEVProject) -> some View {
-        if project.isRunning, let url = project.primaryURL, !url.isEmpty {
-            Button("Launch in Browser", systemImage: "safari") {
-                OpenInService.openInBrowser(urlString: url)
-            }
-        }
-        Button("Open in Terminal", systemImage: "terminal") {
-            openInTerminal(path: project.approot)
-        }
-        Button("Open in Finder", systemImage: "folder") {
-            OpenInService.openInFinder(path: project.approot)
-        }
-        Button("Open in Editor", systemImage: "chevron.left.forwardslash.chevron.right") {
-            openInEditor(path: project.approot)
-        }
-    }
-
-    private func openInTerminal(path: String) {
-        do {
-            try OpenInService.openInTerminal(path: path)
-        } catch {
-            openInError = error
-        }
-    }
-
-    private func openInEditor(path: String) {
-        do {
-            try OpenInService.openInEditor(path: path)
-        } catch {
-            openInError = error
-        }
     }
 
     /// One action per line, plain text (no icon) for everything but Quit - `Settings`/`About`/

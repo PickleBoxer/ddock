@@ -129,15 +129,7 @@ struct DatabaseLauncherButtons: View {
                 .controlSize(.small)
             }
         }
-        .alert(
-            "Couldn't Complete Action",
-            isPresented: Binding(get: { openInError != nil }, set: { if !$0 { openInError = nil } }),
-            presenting: openInError
-        ) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { error in
-            Text(error.localizedDescription)
-        }
+        .openInErrorAlert($openInError)
     }
 
     private func openCLITerminal() {
