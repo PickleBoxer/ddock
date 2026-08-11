@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// URLs drill-down, pushed from `ProjectDetailView`'s URLs row.
+/// A pushed `NavigationStack` destination, not a standalone window.
 struct ProjectURLsDetailView: View {
     let urls: [String]
 
@@ -8,7 +8,7 @@ struct ProjectURLsDetailView: View {
         Form {
             Section {
                 VStack(spacing: 8) {
-                    RowIcon(systemImage: "network", tint: .blue, size: 60)
+                    TintedIcon(systemImage: "network", tint: .blue, size: 60)
                     Text("URLs")
                         .font(.title2)
                         .bold()

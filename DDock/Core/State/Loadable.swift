@@ -1,21 +1,14 @@
 import Observation
 
-/// Stale-while-revalidate fetch state: shows last-known data while refetching, and only surfaces
-/// an error on a genuinely first load - a background refresh fails silently, keeping whatever's
-/// already showing. Shared by `ListModel` and `ProjectDetailModel`, which each hand-duplicated
-/// this policy before this existed.
+/// Stale-while-revalidate fetch state: shows last-known data while refetching, only surfaces an
+/// error on first load.
 @Observable
 @MainActor
 final class Loadable<Value> {
     private(set) var value: Value
-    // Starts true, not false: a freshly-created instance is always about to fetch - starting
-    // false leaves a gap (not loading, no error, no value) matching none of a view's render
-    // branches until the first fetch's `isLoading = true` takes effect.
     private(set) var isLoading = true
     private(set) var error: DDEVServiceError?
-    /// Set while any `fetch` is in flight, including a background refresh - unlike `isLoading`
-    /// (only true pre-first-load), this drives a manual-refresh button's spinner without
-    /// blanking the view.
+    /// True for any in-flight fetch, including background refreshes - unlike `isLoading`.
     private(set) var isRefreshing = false
     private var hasLoadedOnce = false
     private let emptyValue: Value

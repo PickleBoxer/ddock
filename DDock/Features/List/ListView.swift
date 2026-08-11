@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// `model` is shared, injected state - see `AppDelegate.projectsModel` - not owned here, so this
-/// view and the menu bar's status preview both read/refresh the same data.
+/// `model` is shared, injected state, so this view and the menu-bar panel both read and refresh
+/// the same data.
 struct ListView: View {
     let model: ListModel
     @Environment(\.openWindow) private var openWindow
@@ -10,11 +10,8 @@ struct ListView: View {
     @State private var openInError: OpenInServiceError?
     @State private var selection: DDEVProject.ID? = nil
     @State private var sortOrder = [KeyPathComparator(\DDEVProject.name)]
-    /// Drives only the Refresh button's spin - `model.isRefreshing` is true for *any* in-flight
-    /// fetch, including background ones (window open, app activation, a Start/Stop/Restart's
-    /// follow-up refresh), so using it directly would spin the icon for those too. This is set
-    /// solely by the button's own tap, so the animation reflects "I clicked this," not "a fetch
-    /// happens to be running."
+    /// Separate from `model.isRefreshing`, which is also true for background fetches - this spins
+    /// only for the button's own tap.
     @State private var isManualRefreshing = false
 
     private var filteredProjects: [DDEVProject] {
@@ -64,19 +61,13 @@ struct ListView: View {
                 model.operationTracker.clearError(for: id)
             }
         }
-        // The Table's own selection is the one click target that spans an entire row - driving
-        // navigation off it (rather than a per-column tap gesture) means clicking anywhere in a
-        // row opens it, not just whichever column happens to have a gesture attached.
+        // Table selection is the only click target spanning a whole row, so navigation hangs off it.
         .onChange(of: selection) { _, newValue in
             guard let newValue, let project = sortedProjects.first(where: { $0.id == newValue }) else { return }
             openProjectDetail(project)
         }
     }
 
-    /// Lifecycle actions first, then the open-in group - same two places (this row menu and
-    /// `ProjectDetailView`'s toolbar) as both feature sets independently establish. Gated by
-    /// `isRunning`: DDEV itself handles a "redundant" call gracefully, but offering e.g. "Start"
-    /// on an already-running project is a pointless action to surface.
     @ViewBuilder
     private func rowMenu(for project: DDEVProject) -> some View {
         ProjectActionMenu.lifecycle(for: project, model: model)
@@ -86,8 +77,7 @@ struct ListView: View {
         copyMenu(for: project)
     }
 
-    /// `location` (not `approot`) - the same shortened path already shown under the project name,
-    /// so what's copied matches what's visible.
+    /// Copies `location`, not `approot` - the shortened path is what the row actually shows.
     @ViewBuilder
     private func copyMenu(for project: DDEVProject) -> some View {
         Button {
@@ -104,12 +94,8 @@ struct ListView: View {
         }
     }
 
-    /// Same three Open-in actions as the row's context menu, plus Project Info (which the context
-    /// menu omits since clicking the row already opens it) - visible without a right-click, for
-    /// faster access to the most common actions. Icon-only: `.help()` supplies the tooltip since
-    /// the label text is hidden. The padding lives *inside* each label, not chained on afterward -
-    /// `.accessoryBar`'s hover/pressed background wraps whatever the label's own bounds are, so
-    /// padding applied outside the button never grows the hit zone, only the layout space around it.
+    /// Padding lives inside each label - `.accessoryBar`'s hover background wraps the label's own
+    /// bounds, so padding outside the button would never grow the hit zone.
     @ViewBuilder
     private func rowActions(for project: DDEVProject) -> some View {
         HStack(spacing: 0) {
@@ -146,12 +132,8 @@ struct ListView: View {
         NSApp.activateAfterOpeningWindow()
     }
 
-    /// Starts the panel at the first configured project folder (`ProjectsPreferences`, the same
-    /// list Settings and Finder Sync use) rather than adding the chosen folder to that list itself
-    /// - `ddev list` (which `fetchProjects()` reads) already picks up any `ddev config`'d project
-    /// regardless of `projectFolders`, so the two stay unrelated, same as everywhere else in the
-    /// app. A manual Refresh is what surfaces the new project once `ddev config` finishes - there's
-    /// no signal back from the external terminal to do that automatically.
+    /// The picked folder isn't added to `ProjectFoldersStore` - `ddev list` finds configured
+    /// projects regardless. The terminal signals nothing back, so a manual Refresh surfaces it.
     @MainActor
     private func addProject() {
         let panel = NSOpenPanel()
@@ -159,7 +141,7 @@ struct ListView: View {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.prompt = "Configure"
-        panel.directoryURL = ProjectsPreferences.projectFolders.first.map {
+        panel.directoryURL = ProjectFoldersStore.projectFolders.first.map {
             URL(fileURLWithPath: $0, isDirectory: true)
         }
 
@@ -264,8 +246,7 @@ struct ListView: View {
     }
 }
 
-/// Display mapping shared with `ProjectsStatusView` - `DDEVServiceError` itself stays a plain,
-/// UI-agnostic error type (see `DDEVService.swift`).
+/// Display mapping kept out of `DDEVServiceError` so the error type stays UI-agnostic.
 extension DDEVServiceError {
     var symbolName: String {
         switch self {
@@ -275,10 +256,8 @@ extension DDEVServiceError {
     }
 }
 
-/// Display mapping shared with `ProjectsStatusView` - `DDEVStatus` itself stays a plain,
-/// UI-agnostic Foundation model (see `DDEVProject.swift`). `nonisolated`: see `DDEVProject`'s own
-/// comment - the type is `nonisolated`, but this extension is a separate declaration and needs
-/// its own annotation for `sortRank`'s `KeyPath` to stay `Sendable`.
+/// Display mapping kept out of `DDEVStatus` so the model stays UI-agnostic. `nonisolated` is
+/// needed on the extension itself for `sortRank`'s `KeyPath` to stay `Sendable`.
 nonisolated extension DDEVStatus {
     var displayName: String {
         switch self {
@@ -311,8 +290,7 @@ nonisolated extension DDEVStatus {
         }
     }
 
-    /// For the Status column's sort order - most-active first, since `DDEVStatus` itself has no
-    /// inherent ordering (it's decoded straight off `ddev describe`'s raw string).
+    /// Most-active first; `DDEVStatus` itself has no inherent ordering.
     var sortRank: Int {
         switch self {
         case .running: 0
@@ -322,42 +300,5 @@ nonisolated extension DDEVStatus {
         case .stopped: 4
         case .unknown: 5
         }
-    }
-}
-
-struct ProjectRow: View {
-    let project: DDEVProject
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Circle()
-                .fill(project.isRunning ? Color.green : Color.secondary)
-                .frame(width: 8, height: 8)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(project.name)
-                    .font(.body)
-                if let url = project.primaryURL, !url.isEmpty {
-                    Text(url)
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text(project.location)
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            Spacer()
-
-            Text(project.type.uppercased())
-                .font(Theme.Typography.badge)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, Theme.Spacing.xs)
-                .padding(.vertical, 2)
-                .background(Theme.Colors.cardBackground)
-                .clipShape(.rect(cornerRadius: Theme.Radius.sm))
-        }
-        .padding(.vertical, 2)
     }
 }

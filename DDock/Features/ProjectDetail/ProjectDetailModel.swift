@@ -10,14 +10,11 @@ final class ProjectDetailModel {
     var isLoading: Bool { loadable.isLoading }
     var error: DDEVServiceError? { loadable.error }
     var isRefreshing: Bool { loadable.isRefreshing }
-    /// Tracks a start/stop/restart in flight for this project and its error, keyed by
-    /// `projectName` (the only id this model ever uses). See `OperationTracker`.
+    /// Tracks an in-flight start/stop/restart and its error, keyed by `projectName`.
     let operationTracker = OperationTracker<String>()
     private let ddevService: DDEVService
 
-    /// Set by `AppDelegate` after construction - lets a detail-triggered lifecycle action also
-    /// refresh the shared `ListModel`, so the list window/menu-bar preview stay in sync
-    /// (two-way refresh; see `.scratch/ddev-lifecycle-actions/issues/03-start-stop-restart-ux.md`).
+    /// Set by `AppDelegate`: lets a detail-triggered lifecycle action refresh the shared `ListModel`.
     var refreshProjectList: (() async -> Void)?
 
     init(projectName: String, ddevService: DDEVService) {

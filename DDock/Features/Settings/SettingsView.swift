@@ -75,13 +75,11 @@ struct SettingsView: View {
                         .matchedGeometryEffect(id: "selection", in: selectionNamespace)
                 }
             }
-            // Without this, an unselected tab's transparent background doesn't catch clicks -
-            // only the rendered icon/text glyphs do, so most of the 76x54 box misses.
+            // Without this only the rendered glyphs catch clicks, not the transparent background.
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        // Otherwise the window's initial key-view lands here, leaving a permanent system focus
-        // ring around General - selection is already shown by the highlight, this isn't needed.
+        // Otherwise the window's initial key view lands here, leaving a permanent focus ring.
         .focusEffectDisabled()
     }
 }
@@ -142,16 +140,14 @@ private struct GeneralSection: View {
 }
 
 private struct IntegrationsSection: View {
-    @State private var preference = EditorTerminalPreference()
+    @State private var preference = EditorTerminalState()
 
     private var installedEditors: [OpenInService.KnownApp] { OpenInService.installedEditors }
     private var installedTerminals: [OpenInService.KnownApp] { OpenInService.installedTerminals }
 
     var body: some View {
         Group {
-            // Only installed editors are offered as options - if the stored selection is no
-            // longer among them (uninstalled since last chosen), no tag matches it and the
-            // Picker shows nothing selected rather than a stale/ghost entry.
+            // A stored editor that's since been uninstalled matches no tag, so nothing shows selected.
             Picker("Default Editor", selection: $preference.editorBundleID) {
                 ForEach(installedEditors) { editor in
                     Text(editor.name).tag(editor.bundleIdentifier as String?)
@@ -165,8 +161,7 @@ private struct IntegrationsSection: View {
                     .foregroundStyle(.secondary)
             }
 
-            // "Automatic" (nil) detects the OS default terminal at launch time - unlike the
-            // editor, nil is a meaningful, intentional choice here, not just unset/stale.
+            // Here nil is a real choice, not just unset: it detects the OS default terminal at launch.
             Picker("Preferred Terminal", selection: $preference.terminalBundleID) {
                 Text("Automatic").tag(String?.none)
                 ForEach(installedTerminals) { terminal in
@@ -178,7 +173,7 @@ private struct IntegrationsSection: View {
 }
 
 private struct ProjectsSection: View {
-    @State private var preference = ProjectFoldersPreference()
+    @State private var preference = ProjectFoldersState()
 
     var body: some View {
         Group {
@@ -206,7 +201,7 @@ private struct ProjectsSection: View {
                 preference.addFolder()
             }
 
-            ForEach(ProjectsPreferences.availableSuggestions, id: \.self) { suggestion in
+            ForEach(ProjectFoldersStore.availableSuggestions, id: \.self) { suggestion in
                 Button("Add \(URL(filePath: suggestion).lastPathComponent)") {
                     preference.addFolder(path: suggestion)
                 }

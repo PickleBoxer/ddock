@@ -1,9 +1,7 @@
 import SwiftUI
 
 /// Icon in a colored rounded square, matching System Settings' row/identity-card icon style.
-/// Used by `ProjectDetailView`'s list rows (small) and its drill-down detail pages' top card
-/// (large) - see `docs/project-detail.md`.
-struct RowIcon: View {
+struct TintedIcon: View {
     let systemImage: String
     let tint: Color
     var size: CGFloat = 28

@@ -1,9 +1,7 @@
 import Foundation
 
-// `nonisolated`: without it, `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` implicitly isolates this
-// type to the main actor even though it conforms to `Sendable` - isolation and Sendable are
-// separate axes, and an isolated type's `KeyPath`s can't be proven `Sendable` (needed for
-// `Table`'s `sortOrder`/`KeyPathComparator`, see docs/list.md).
+// `nonisolated`: an actor-isolated type's `KeyPath`s can't be proven `Sendable`, needed for
+// `Table`'s `sortOrder`.
 nonisolated struct DDEVProject: Identifiable, Sendable, Decodable {
     var id: String { name }
 
@@ -33,7 +31,6 @@ nonisolated enum DDEVStatus: String, Sendable, Decodable {
     }
 }
 
-/// `ddev list -j` wraps the project array in a JSON-logging envelope; only `raw` is used.
 struct DDEVListResponse: Sendable, Decodable {
     let raw: [DDEVProject]
 }

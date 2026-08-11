@@ -1,23 +1,17 @@
 import Foundation
 
-/// Decides whether the onboarding wizard should auto-show at launch - the DDock-scaled
-/// equivalent of phpmon's `Toolchain.onboardingDisposition()`. Only ever governs the *automatic*
-/// launch-time trigger; the manual "run onboarding again" button in Settings bypasses this
-/// entirely and shows the wizard unconditionally, regardless of `hasCompletedOnboarding` or
-/// current tool status.
-enum OnboardingDisposition {
+/// Governs only the automatic launch-time trigger; Settings' manual button bypasses this entirely.
+enum OnboardingLaunchPolicy {
+    /// Kept as its pre-rename literal ("OnboardingDisposition") deliberately - changing it would
+    /// re-show the wizard once to every existing install on upgrade.
     private static let hasCompletedOnboardingDefaultsKey = "OnboardingDisposition.hasCompletedOnboarding"
 
-    /// One source of truth for the persisted flag - never auto-resets; only cleared by deleting
-    /// the app's `UserDefaults` domain or reinstalling.
     static var hasCompletedOnboarding: Bool {
         get { UserDefaults.standard.bool(forKey: hasCompletedOnboardingDefaultsKey) }
         set { UserDefaults.standard.set(newValue, forKey: hasCompletedOnboardingDefaultsKey) }
     }
 
-    /// Checks all three services concurrently - independent `Process` calls, nothing to race on -
-    /// then marks onboarding as completed for every future launch, whether or not the wizard is
-    /// actually shown this time (a clean first-launch check is still a completed first launch).
+    /// Marks onboarding completed even when the wizard isn't shown - a clean check still counts.
     static func shouldShowWizard(container: Container) async -> Bool {
         defer { hasCompletedOnboarding = true }
 

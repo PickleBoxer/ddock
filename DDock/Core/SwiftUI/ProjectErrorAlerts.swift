@@ -1,8 +1,6 @@
 import SwiftUI
 
-/// Shared error-alert wiring for `OpenInService` and DDEV lifecycle-action failures - `ListView`,
-/// `ProjectsStatusView`, `ProjectDetailView`, and `DatabaseLauncherButtons` each independently
-/// reimplemented both of these `.alert` blocks before this existed.
+/// Shared error-alert wiring for `OpenInService` and DDEV lifecycle-action failures.
 extension View {
     func openInErrorAlert(_ error: Binding<OpenInServiceError?>) -> some View {
         alert(
@@ -16,10 +14,6 @@ extension View {
         }
     }
 
-    /// `onDismiss` clears whichever id `error` came from - callers pass either a fixed id
-    /// (`ProjectDetailView`, scoped to its one project) or one resolved from `anyError?.id`
-    /// (`ListView`/`ProjectsStatusView`), since `OperationTracker` tracks per-id errors rather
-    /// than a single optional.
     func ddevServiceErrorAlert(_ error: DDEVServiceError?, onDismiss: @escaping () -> Void) -> some View {
         alert(
             "Couldn't Complete Action",
@@ -34,8 +28,7 @@ extension View {
 }
 
 extension Binding where Value == OpenInServiceError? {
-    /// Runs an `OpenInService` call, capturing any failure into this binding - collapses the
-    /// try/catch every call site otherwise needs.
+    /// Runs an `OpenInService` call, capturing any failure into this binding.
     func capturingError(_ action: () throws(OpenInServiceError) -> Void) {
         do {
             try action()

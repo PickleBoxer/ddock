@@ -1,8 +1,6 @@
 import Foundation
 
-/// Decoded from `ddev describe <project> -j`. Captures the full payload DDEV returns, not just
-/// what's currently displayed - `ProjectDetailView` shows a curated subset today, and more fields
-/// can be surfaced later without re-fetching or changing this model.
+/// Decoded from `ddev describe <project> -j`. Carries the full payload, not just what's displayed.
 struct DDEVProjectDetail: Sendable, Decodable {
     let name: String
     let type: String
@@ -109,10 +107,7 @@ struct DDEVDatabaseInfo: Sendable, Decodable {
     }
 }
 
-/// One Docker container backing the project (web, db, redis, etc.). `status` here is a Docker
-/// container state (e.g. "running", "exited") - a different vocabulary from `DDEVStatus`, which
-/// describes the project as a whole, so it's kept as a plain `String` rather than force-fit onto
-/// the wrong enum.
+/// One Docker container backing the project. `status` is a raw Docker state string, not `DDEVStatus`.
 struct DDEVServiceDetail: Sendable, Decodable {
     let shortName: String
     let fullName: String
@@ -142,7 +137,6 @@ struct DDEVServiceDetail: Sendable, Decodable {
     var isRunning: Bool { status.lowercased() == "running" }
 }
 
-/// `ddev describe -j` wraps the same envelope `ddev list -j` does; only `raw` is used.
 struct DDEVDescribeResponse: Sendable, Decodable {
     let raw: DDEVProjectDetail
 }

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Per-service drill-down, pushed from `ProjectDetailView`'s services list row.
+/// A pushed `NavigationStack` destination, not a standalone window.
 struct ServiceDetailView: View {
     let projectName: String
     let name: String
@@ -15,7 +15,7 @@ struct ServiceDetailView: View {
         Form {
             Section {
                 VStack(spacing: 8) {
-                    RowIcon(
+                    TintedIcon(
                         systemImage: "square.stack.3d.up.fill",
                         tint: isRunning ? Theme.Colors.success : .secondary,
                         size: 60

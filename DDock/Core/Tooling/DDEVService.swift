@@ -3,8 +3,7 @@ import Foundation
 enum DDEVServiceError: Error {
     case notInstalled
     case invalidOutput(underlying: any Error)
-    /// DDEV itself reported a failure (non-zero exit) - `message` is its own stderr text,
-    /// ANSI-stripped. Distinct from `.invalidOutput`, which is scoped to JSON *decode* failures.
+    /// ddev's own stderr, ANSI-stripped.
     case commandFailed(message: String)
 }
 
@@ -21,9 +20,7 @@ extension DDEVServiceError: LocalizedError {
     }
 }
 
-/// `final class`, not `struct`: stays consistent across every holder (injected via `Container`),
-/// which value semantics would fork on copy. Execution-only - see `Toolchain` for whether `ddev`
-/// itself is installed and reachable.
+/// Execution-only - see `Toolchain` for install/reachability detection.
 final class DDEVService {
     private let pathResolver: ExecutablePathResolver
 
@@ -55,10 +52,7 @@ final class DDEVService {
         }
     }
 
-    /// Shared by `fetchProjects()`/`describe(_:)`: checks the exit code *before* attempting to
-    /// decode - a fatal error before `ddev` can even run the command (e.g. Docker unreachable)
-    /// exits non-zero with empty stdout, which used to surface as an opaque "couldn't understand
-    /// the output" `.invalidOutput` instead of ddev's own specific, already-descriptive message.
+    /// Checks the exit code before decoding, so a pre-execution failure surfaces ddev's own message.
     private func runJSON(_ path: String, _ arguments: [String]) async throws(DDEVServiceError) -> Shell.Output {
         let output: Shell.Output
         do {
@@ -82,8 +76,7 @@ final class DDEVService {
         try await runLifecycleCommand(projectName, command.rawValue)
     }
 
-    /// One service's log tail, plain text - `ddev logs` has no JSON mode at all (unlike
-    /// `list`/`describe`), so this is never decoded.
+    /// `ddev logs` has no JSON mode, so this is never decoded.
     func logs(_ projectName: String, service: String, tail: Int) async throws(DDEVServiceError) -> String {
         guard let path = await pathResolver.resolve() else { throw .notInstalled }
         let output: Shell.Output
@@ -98,20 +91,12 @@ final class DDEVService {
         return output.stdout
     }
 
-    /// Fire-and-forget handoff to a `ddev` GUI-database-client subcommand (`sequelace`,
-    /// `tableplus`, etc., see `DatabaseClientLauncher`) - these scripts themselves hand off to
-    /// `open` and return in well under a second, so nothing here waits on the launched app, and a
-    /// missing `ddev`/failed handoff silently no-ops, matching this action's existing UX (no
-    /// caller surfaces a failure for it today).
+    /// Fire-and-forget - a missing `ddev`/failed handoff silently no-ops.
     func launchGUIClient(_ command: String, at approot: String) async {
         guard let path = await pathResolver.resolve() else { return }
         _ = try? await Shell.run(path, [command], currentDirectoryURL: URL(fileURLWithPath: approot, isDirectory: true))
     }
 
-    /// `start`/`stop`/`restart` share this shape: no JSON requested at all (their `-j` output is
-    /// an unstructured JSON-lines log stream, not worth parsing - see `docs/ddev.md`), success or
-    /// failure decided purely by exit code. `Shell.run` is `@concurrent` - see its doc comment for
-    /// why `start`/`restart`'s tens-of-seconds latency needs that, not just `nonisolated`.
     private func runLifecycleCommand(_ projectName: String, _ command: String) async throws(DDEVServiceError) {
         guard let path = await pathResolver.resolve() else { throw .notInstalled }
         let output: Shell.Output
@@ -125,12 +110,7 @@ final class DDEVService {
         }
     }
 
-    /// Fatal errors ddev hits before it can even run the command (Docker unreachable, etc.) are a
-    /// single JSON log line on stderr - `{"level":"fatal","msg":"...","time":"..."}` - regardless
-    /// of whether `-j` was passed. Prefer `msg` from that when present; it's already specific
-    /// (e.g. "Docker error: failed to connect to the docker API at ...") - falls back to the raw,
-    /// ANSI-stripped stderr text for commands whose failures aren't this structured (`start`/
-    /// `stop`/`restart`/`logs` don't request `-j` at all - see their doc comment above).
+    /// A pre-execution fatal error is a single JSON log line on stderr; prefer its `msg` when present.
     private static func failureMessage(from output: Shell.Output) -> String {
         if let fatalMessage = parseFatalLogMessage(output.stderr) {
             return fatalMessage

@@ -1,11 +1,9 @@
 import SwiftUI
 
-/// The lifecycle (Start/Stop/Restart) and open-in (Browser/Terminal/Finder/Editor) menu items
-/// offered for a `DDEVProject` row - identical between `ListView`'s row context menu and
-/// `ProjectsStatusView`'s menu-bar row before this existed, hand-duplicated as each was built.
+/// Lifecycle and open-in menu items for a `DDEVProject` row, shared by the list window and the
+/// menu-bar panel.
 enum ProjectActionMenu {
-    /// Gated by `isRunning`: DDEV itself handles a "redundant" call gracefully, but offering
-    /// e.g. "Start" on an already-running project is a pointless action to surface.
+    /// Gated by `isRunning` - DDEV tolerates a redundant call, but there's no reason to offer one.
     @ViewBuilder
     static func lifecycle(for project: DDEVProject, model: ListModel) -> some View {
         let isPending = model.operationTracker.isPending(project.id)

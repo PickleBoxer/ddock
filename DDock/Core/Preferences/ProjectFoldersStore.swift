@@ -1,22 +1,18 @@
 import AppKit
 
-/// Folders DDock treats as project locations - a future "create project" feature's seeds, and
-/// the roots the Finder Sync Extension watches. Plain paths, not bookmark data (App Sandbox is
-/// off for this target).
-enum ProjectsPreferences {
-    /// Shared with the `DDockFinderSync` extension - duplicated there too, since no shared
-    /// framework exists between the two targets.
+/// Folders DDock treats as project locations, watched by the Finder Sync Extension.
+enum ProjectFoldersStore {
+    /// Duplicated in `DDockFinderSync` - no shared framework between the two targets.
     private static let appGroupID = "group.com.DDock"
+    /// Kept as its pre-rename literal - changing it would drop existing installs' folders.
     private static let projectFoldersDefaultsKey = "ProjectsPreferences.projectFolders"
     private static let projectFoldersChangedNotification = "com.DDock.projectFoldersChanged"
 
-    /// Common locations offered as one-click adds - only added on explicit user action.
     static let suggestedFolderPaths: [String] = ["Sites", "Projects", "dev"].map {
         FileManager.default.homeDirectoryForCurrentUser.appending(path: $0).path
     }
 
-    /// The App Group suite, not `.standard` - readable by the sandboxed extension too. Posts a
-    /// Darwin notification on change so `FinderSync.swift` can live-update its watched folders.
+    /// Posts a Darwin notification on change so `FinderSync.swift` can live-update.
     static var projectFolders: [String] {
         get { defaults.stringArray(forKey: projectFoldersDefaultsKey) ?? [] }
         set {
@@ -29,8 +25,7 @@ enum ProjectsPreferences {
         }
     }
 
-    /// Force-unwrapped: a missing App Group suite means the entitlement is misconfigured, a
-    /// build-time mistake to fail loudly on.
+    /// A missing App Group suite means the entitlement is misconfigured - fail loudly.
     private static var defaults: UserDefaults {
         UserDefaults(suiteName: appGroupID)!
     }
@@ -40,7 +35,6 @@ enum ProjectsPreferences {
         return suggestedFolderPaths.filter { !existing.contains($0) && FileManager.default.fileExists(atPath: $0) }
     }
 
-    /// Presents a folder-only `NSOpenPanel` and appends any newly chosen paths.
     @MainActor
     static func addFolder() {
         let panel = NSOpenPanel()

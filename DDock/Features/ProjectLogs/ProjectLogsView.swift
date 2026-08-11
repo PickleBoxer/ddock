@@ -1,10 +1,6 @@
 import SwiftUI
 
-/// A separate window, not a tab inline in `ProjectDetailView` - logs are a scrollable text blob
-/// people keep open as a persistent reference while working, unlike that view's compact
-/// glance-format tabs (Runtime/Database/Services/URLs). One-shot fetch only, no live-tailing -
-/// see `.scratch/ddev-lifecycle-actions/issues/05-logs-scope-and-ui.md`. Owns its model via
-/// `@State`, unlike `ProjectDetailView` - nothing else needs to reach into this window's state.
+/// A standalone window rather than a tab in `ProjectDetailView`; one-shot fetch only, no live-tailing.
 struct ProjectLogsView: View {
     @State private var model: ProjectLogsModel
 
@@ -36,8 +32,6 @@ struct ProjectLogsView: View {
                     .help("Refresh")
                 }
             }
-            // Fires on first appearance and again whenever the picker changes service - a fresh
-            // fetch either way, no separate .onAppear needed.
             .task(id: model.selectedService) {
                 await model.fetchLogs()
             }
@@ -65,9 +59,7 @@ struct ProjectLogsView: View {
             .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if model.logText.isEmpty {
-            // Reachable, not just theoretical: `ddev logs` against a stopped project succeeds
-            // (exit 0) with empty output rather than erroring - confirmed in
-            // issues/02-error-model.md's Answer.
+            // `ddev logs` against a stopped project exits 0 with empty output rather than erroring.
             ContentUnavailableView(
                 "No Log Output",
                 systemImage: "doc.text",

@@ -1,10 +1,3 @@
-//
-//  AboutView.swift
-//  DDock
-//
-//  Created by Matic Vertačnik on 28. 7. 2026.
-//
-
 import Foundation
 import SwiftUI
 

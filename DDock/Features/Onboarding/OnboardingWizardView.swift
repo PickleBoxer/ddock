@@ -1,19 +1,14 @@
 import SwiftUI
 
-/// First-run setup: a centered 2-step flow (tool checklist, then preferences). Detect-and-inform
-/// only - no auto-fix, never blocks the app (dismissible via `onDismiss` on either step, on top
-/// of the window's native close button). Shown two ways: automatically at first launch (gated by
-/// `OnboardingDisposition`), or any time via a manual button in `SettingsView` - this view has no
-/// awareness of which triggered it. Design captured from a throwaway prototype on branch
-/// `prototype/onboarding-wizard-ui` - see `.scratch/app-startup/issues/06-onboarding-wizard-ui.md`.
+/// First-run setup: a 2-step detect-and-inform flow (tool checklist, then preferences), never blocking.
 struct OnboardingWizardView: View {
     let container: Container
     var onDismiss: () -> Void
 
     @State private var step = 0
     @State private var tools: [Tool]?
-    @State private var editorTerminalPreference = EditorTerminalPreference()
-    @State private var projectFoldersPreference = ProjectFoldersPreference()
+    @State private var editorTerminalState = EditorTerminalState()
+    @State private var projectFoldersState = ProjectFoldersState()
 
     private let contentWidth: CGFloat = 360
 
@@ -122,18 +117,17 @@ struct OnboardingWizardView: View {
         .themedGlass(cornerRadius: Theme.Radius.md)
     }
 
-    // Real macOS Form (Section, grouped style, visible labels) - explicitly width-constrained
-    // and centered within the wizard, rather than stretching to fill it.
+    // Width-constrained and centered, otherwise the grouped Form stretches to fill the wizard.
     private var preferencesStep: some View {
         Form {
             Section {
-                Picker("Terminal", selection: $editorTerminalPreference.terminalBundleID) {
+                Picker("Terminal", selection: $editorTerminalState.terminalBundleID) {
                     Text("Automatic").tag(String?.none)
                     ForEach(OpenInService.installedTerminals) { terminal in
                         Text(terminal.name).tag(terminal.bundleIdentifier as String?)
                     }
                 }
-                Picker("Code Editor", selection: $editorTerminalPreference.editorBundleID) {
+                Picker("Code Editor", selection: $editorTerminalState.editorBundleID) {
                     ForEach(OpenInService.installedEditors) { editor in
                         Text(editor.name).tag(editor.bundleIdentifier as String?)
                     }
@@ -142,11 +136,11 @@ struct OnboardingWizardView: View {
 
                 LabeledContent("Project Folders") {
                     HStack {
-                        let count = projectFoldersPreference.folders.count
+                        let count = projectFoldersState.folders.count
                         Text(count == 0 ? "None added" : "\(count) added")
                             .foregroundStyle(.secondary)
                         Button("Add…") {
-                            projectFoldersPreference.addFolder()
+                            projectFoldersState.addFolder()
                         }
                     }
                 }

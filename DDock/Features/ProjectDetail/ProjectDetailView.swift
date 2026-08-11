@@ -1,16 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// Shows a curated subset of `DDEVProjectDetail` - the model already carries everything
-/// `ddev describe` returns, so more sections can be added here later without touching
-/// `DDEVService` or the model.
-///
-/// `model` is shared, injected state - see `AppDelegate.openProjectDetailModels` - not owned
-/// here, so a list-triggered lifecycle action can refresh this same instance (two-way refresh
-/// with `ListModel`; see `.scratch/ddev-lifecycle-actions/issues/03-start-stop-restart-ux.md`).
+/// `model` is shared, injected state, so a list-triggered lifecycle action can refresh this same
+/// instance.
 struct ProjectDetailView: View {
-    /// Value-based navigation for the Services/Database/URLs drill-down rows below - see
-    /// `docs/project-detail.md`. Kept private since only this file pushes/handles it.
     private enum DetailDestination: Hashable {
         case service(name: String)
         case servicesList
@@ -22,11 +15,8 @@ struct ProjectDetailView: View {
     let ddevService: DDEVService
     @Environment(\.openWindow) private var openWindow
     @State private var openInError: OpenInServiceError?
-    /// Drives only the Refresh button's spin - `model.isRefreshing` is true for *any* in-flight
-    /// fetch, including background ones (window open, app activation, a Start/Stop/Restart's
-    /// follow-up refresh), so using it directly would spin the icon for those too. This is set
-    /// solely by the button's own tap, so the animation reflects "I clicked this," not "a fetch
-    /// happens to be running." See `ListView.isManualRefreshing` for the same pattern.
+    /// Separate from `model.isRefreshing`, which is also true for background fetches - this spins
+    /// only for the button's own tap.
     @State private var isManualRefreshing = false
 
     var body: some View {
@@ -70,8 +60,7 @@ struct ProjectDetailView: View {
         }
     }
 
-    /// Gated by `isRunning`, same reasoning as `ListView`'s row menu - DDEV handles a "redundant"
-    /// call gracefully, but there's no reason to offer one.
+    /// Gated by `isRunning` - DDEV tolerates a redundant call, but there's no reason to offer one.
     @ViewBuilder
     private func lifecycleButtons(for detail: DDEVProjectDetail) -> some View {
         if model.operationTracker.isPending(model.projectName) {
@@ -178,8 +167,6 @@ struct ProjectDetailView: View {
         }
     }
 
-    /// Logo beside the project name and a compact Type/PHP/Node.js/Performance Mode summary line -
-    /// status moved to the window's `.navigationSubtitle`, so it's not repeated here.
     private func identityCard(for detail: DDEVProjectDetail) -> some View {
         HStack(spacing: 12) {
             ProjectTypeBadge(type: detail.type, size: .large)
@@ -196,9 +183,6 @@ struct ProjectDetailView: View {
         .padding(.vertical, Theme.Spacing.sm)
     }
 
-    /// Launch in Browser/Open in Terminal/Finder/Editor as one-click buttons in the body - moved
-    /// out of the toolbar so they're always visible without checking there. Plain icon + text, no
-    /// per-action tint, so they read as one calm row rather than competing for attention.
     @ViewBuilder
     private func quickActionsBar(for detail: DDEVProjectDetail) -> some View {
         HStack(spacing: 12) {
@@ -258,7 +242,7 @@ struct ProjectDetailView: View {
     private func servicesRow(services: [String: DDEVServiceDetail]) -> some View {
         let runningCount = services.values.filter(\.isRunning).count
         return HStack {
-            RowIcon(systemImage: "square.stack.3d.up.fill", tint: runningCount == services.count ? Theme.Colors.success : .secondary)
+            TintedIcon(systemImage: "square.stack.3d.up.fill", tint: runningCount == services.count ? Theme.Colors.success : .secondary)
             Text("Services")
             Spacer()
             Text("\(runningCount)/\(services.count) running")
@@ -270,7 +254,7 @@ struct ProjectDetailView: View {
     private func serviceRow(name: String, service: DDEVServiceDetail) -> some View {
         let isRunning = service.isRunning
         return HStack {
-            RowIcon(systemImage: "square.stack.3d.up.fill", tint: isRunning ? Theme.Colors.success : .secondary)
+            TintedIcon(systemImage: "square.stack.3d.up.fill", tint: isRunning ? Theme.Colors.success : .secondary)
             Text(name)
             Spacer()
             Text(service.status.capitalized)
@@ -281,7 +265,7 @@ struct ProjectDetailView: View {
 
     private func databaseRow(databaseType: String) -> some View {
         HStack {
-            RowIcon(systemImage: "cylinder.fill", tint: .orange)
+            TintedIcon(systemImage: "cylinder.fill", tint: .orange)
             Text("Database")
             Spacer()
             Text(DatabaseClientLauncher.displayName(for: databaseType))
@@ -292,7 +276,7 @@ struct ProjectDetailView: View {
 
     private func urlsRow(count: Int) -> some View {
         HStack {
-            RowIcon(systemImage: "network", tint: .blue)
+            TintedIcon(systemImage: "network", tint: .blue)
             Text("URLs")
             Spacer()
             Text("\(count)")
@@ -302,12 +286,8 @@ struct ProjectDetailView: View {
     }
 }
 
-/// Project type logo - falls back to the type name itself when no `logo-<type>` asset exists
-/// (e.g. `logo-laravel`, `logo-php` in `Assets.xcassets`; add more the same way, no code changes
-/// needed). Used by `ProjectDetailView`'s identity card and `ListView`'s Type column - lives here
-/// rather than a `Shared/` folder since exactly two features use it (see
-/// `docs/architecture.md#when-to-add-shared`). Bundled logos are wordmarks (wide, not square), so
-/// the frame constrains height only and lets width follow the asset's own aspect ratio.
+/// Project type logo, falling back to the type name when no `logo-<type>` asset exists. Bundled
+/// logos are wordmarks, so the frame constrains height only and lets width follow the aspect ratio.
 struct ProjectTypeBadge: View {
     enum Size {
         case compact
@@ -350,9 +330,8 @@ struct ProjectTypeBadge: View {
     let type: String
     var size: Size = .header
 
-    /// Falls back to the brand's base logo for a version-suffixed type (`drupal10`, `drupal11`,
-    /// ...) that has no logo of its own - DDEV appends the version directly with no separator, so
-    /// stripping trailing digits recovers the shared brand name (`drupal`).
+    /// DDEV appends the version with no separator (`drupal10`), so stripping trailing digits
+    /// recovers the shared brand logo.
     private var logo: NSImage? {
         let key = type.lowercased()
         if let logo = NSImage(named: "logo-\(key)") {

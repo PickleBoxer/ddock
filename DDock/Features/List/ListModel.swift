@@ -9,14 +9,11 @@ final class ListModel {
     var isLoading: Bool { loadable.isLoading }
     var error: DDEVServiceError? { loadable.error }
     var isRefreshing: Bool { loadable.isRefreshing }
-    /// Tracks in-flight start/stop/restart calls and their per-project errors - `ListView` shows
-    /// a spinner in place of the status icon for pending rows. See `OperationTracker`.
+    /// Tracks in-flight start/stop/restart calls and their errors, keyed by project.
     let operationTracker = OperationTracker<DDEVProject.ID>()
     private let ddevService: DDEVService
 
-    /// Set by `AppDelegate` after construction - lets a list-triggered lifecycle action also
-    /// refresh an already-open Project Detail window for the same project, so both stay in sync
-    /// (two-way refresh; see `.scratch/ddev-lifecycle-actions/issues/03-start-stop-restart-ux.md`).
+    /// Set by `AppDelegate`: lets a list-triggered lifecycle action refresh an open Project Detail window.
     var refreshProjectDetail: ((DDEVProject.ID) async -> Void)?
 
     init(ddevService: DDEVService) {

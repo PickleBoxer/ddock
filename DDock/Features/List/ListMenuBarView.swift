@@ -1,12 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// Unified menu-bar panel content, shown via `MenuBarExtra(.window)` (declared in `DDockApp`) on
-/// either click - no more left/right-click distinction. `model` is shared, injected state - see
-/// `AppDelegate.projectsModel` - not owned here, so this panel and `ListView` (the window) both
-/// read/refresh the same data. Design settled via a live-iterated `/prototype` - see
-/// `.scratch/app-shell-simplification/issues/12-projects-status-view-redesign.md`.
-struct ProjectsStatusView: View {
+/// Menu-bar panel content. `model` is shared, injected state, so this panel and `ListView` both
+/// read and refresh the same data.
+struct ListMenuBarView: View {
     let model: ListModel
     let openProjectList: () -> Void
     let openSettings: () -> Void
@@ -22,11 +19,8 @@ struct ProjectsStatusView: View {
         case projectList, settings, about, quit
     }
 
-    /// Vertical rhythm is symmetric top-to-bottom: title's top inset matches the footer's bottom
-    /// inset (both `Theme.Spacing.md`), and the title-to-first-row gap matches the
-    /// last-row-to-divider gap (both driven by `Theme.Spacing.sm`). Horizontal inset
-    /// (`Theme.Spacing.md`) is set once per row/title/divider/footer item rather than stacked
-    /// across a wrapping container and the item itself, so every line's text starts at the same x.
+    /// Horizontal inset is set per title/row/divider/footer item rather than on a wrapping
+    /// container, so every line's text starts at the same x.
     var body: some View {
         VStack(spacing: 0) {
             Text("DDEV Projects")
@@ -83,10 +77,8 @@ struct ProjectsStatusView: View {
         }
     }
 
-    /// One row per project - status icon, name, type badge, more-options menu. The row itself
-    /// opens Project Detail; the trailing menu is a sibling of that `Button`, not nested inside
-    /// it, so it keeps its own tap target instead of also triggering navigation. Right-click shows
-    /// the same actions as the trailing menu.
+    /// The trailing menu is a sibling of the row's `Button`, not nested inside it, so it keeps its
+    /// own tap target instead of also triggering navigation.
     @ViewBuilder
     private func row(for project: DDEVProject) -> some View {
         HStack(spacing: 10) {
@@ -145,7 +137,6 @@ struct ProjectsStatusView: View {
         }
     }
 
-    /// Shared by the row's trailing "more options" menu and its right-click context menu.
     @ViewBuilder
     private func rowMenu(for project: DDEVProject) -> some View {
         ProjectActionMenu.lifecycle(for: project, model: model)
@@ -160,9 +151,6 @@ struct ProjectsStatusView: View {
         NSApp.activateAfterOpeningWindow()
     }
 
-    /// One action per line, plain text (no icon) for everything but Quit - `Settings`/`About`/
-    /// `Quit` all need a home now that there's only one menu (no more separate right-click action
-    /// menu).
     private var footer: some View {
         VStack(alignment: .leading, spacing: 0) {
             footerRow("Project List", item: .projectList, action: openProjectList)

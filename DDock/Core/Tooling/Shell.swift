@@ -1,9 +1,6 @@
 import Foundation
 
-/// Shared low-level `Process` execution - `Toolchain`, `DDEVService`, and `ExecutablePathResolver`
-/// all call through this instead of each constructing their own `Process`. Deliberately minimal:
-/// no shell-string interpolation (always an executable path + argument array, never a shell
-/// string), no timeouts, no streaming output - none of DDock's calls need either.
+/// The one place that constructs a `Process` - always an executable path + argument array, never a shell string.
 enum Shell {
     struct Output: Sendable {
         let exitCode: Int32
@@ -11,12 +8,7 @@ enum Shell {
         let stderr: String
     }
 
-    /// `@concurrent`, not just `nonisolated`: every call site either runs long enough to matter
-    /// (DDEV lifecycle commands, tens of seconds) or happens often enough it shouldn't tie up the
-    /// main actor (tool detection). `nonisolated` alone doesn't guarantee this project actually
-    /// leaves the caller's actor - with `SWIFT_APPROACHABLE_CONCURRENCY` enabled, a plain
-    /// `nonisolated async` function runs on the caller's actor by default, so this synchronous,
-    /// blocking `Process` work would still execute on `@MainActor` where every caller lives.
+    /// `@concurrent`: `nonisolated` alone doesn't leave the main actor under this project's approachable-concurrency settings.
     @concurrent
     nonisolated static func run(
         _ executable: String, _ arguments: [String], currentDirectoryURL: URL? = nil

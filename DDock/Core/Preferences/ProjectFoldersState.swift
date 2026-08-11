@@ -1,25 +1,23 @@
 import Observation
 
-/// Mirrors `ProjectsPreferences.projectFolders` as `@Observable` state, resyncing after every
-/// mutation - `SettingsView` and `OnboardingWizardView` each hand-rolled the
-/// mutate-then-manually-resync pattern before this existed.
+/// Mirrors `ProjectFoldersStore.projectFolders` as `@Observable` state.
 @Observable
 @MainActor
-final class ProjectFoldersPreference {
-    private(set) var folders: [String] = ProjectsPreferences.projectFolders
+final class ProjectFoldersState {
+    private(set) var folders: [String] = ProjectFoldersStore.projectFolders
 
     func addFolder() {
-        ProjectsPreferences.addFolder()
-        folders = ProjectsPreferences.projectFolders
+        ProjectFoldersStore.addFolder()
+        folders = ProjectFoldersStore.projectFolders
     }
 
     func addFolder(path: String) {
-        ProjectsPreferences.addFolder(path: path)
-        folders = ProjectsPreferences.projectFolders
+        ProjectFoldersStore.addFolder(path: path)
+        folders = ProjectFoldersStore.projectFolders
     }
 
     func removeFolder(path: String) {
-        ProjectsPreferences.removeFolder(path: path)
-        folders = ProjectsPreferences.projectFolders
+        ProjectFoldersStore.removeFolder(path: path)
+        folders = ProjectFoldersStore.projectFolders
     }
 }

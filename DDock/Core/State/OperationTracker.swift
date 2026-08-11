@@ -1,16 +1,13 @@
 import Observation
 
-/// Tracks in-flight operations by id and each one's most recent failure - shared by `ListModel`
-/// and `ProjectDetailModel` so a start/stop/restart in progress on one project never clobbers
-/// another's error, since these genuinely run in parallel off the main actor.
+/// Tracks in-flight operations by id and each one's most recent failure.
 @Observable
 @MainActor
 final class OperationTracker<ID: Hashable> {
     private(set) var pendingIDs: Set<ID> = []
     private(set) var errors: [ID: DDEVServiceError] = [:]
 
-    /// Any one in-flight failure to surface - picked arbitrarily since only one alert shows at a
-    /// time; a second failure surfaces once the first is dismissed.
+    /// Picked arbitrarily - only one alert shows at a time.
     var anyError: (id: ID, error: DDEVServiceError)? {
         errors.first.map { (id: $0.key, error: $0.value) }
     }
@@ -38,10 +35,7 @@ final class OperationTracker<ID: Hashable> {
         }
     }
 
-    /// Runs `action` under `id`, then - only on success - re-fetches and notifies the paired
-    /// model, so a lifecycle action's list/detail views both end up showing fresh state. Shared
-    /// by `ListModel` and `ProjectDetailModel`'s `start`/`stop`/`restart`, which each
-    /// hand-duplicated this orchestration before this existed.
+    /// On success, re-fetches and notifies the paired model so both views end up fresh.
     func performAction(
         _ id: ID,
         action: () async throws(DDEVServiceError) -> Void,

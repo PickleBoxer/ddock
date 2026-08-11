@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Database drill-down, pushed from `ProjectDetailView`'s Database row.
+/// A pushed `NavigationStack` destination, not a standalone window.
 struct DatabaseDetailView: View {
     let db: DDEVDatabaseInfo
     let approot: String
@@ -11,7 +11,7 @@ struct DatabaseDetailView: View {
         Form {
             Section {
                 HStack(spacing: 12) {
-                    RowIcon(systemImage: "cylinder.fill", tint: .orange, size: 44)
+                    TintedIcon(systemImage: "cylinder.fill", tint: .orange, size: 44)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Database")
                             .font(.title2)
@@ -38,8 +38,6 @@ struct DatabaseDetailView: View {
         .navigationTitle("Database")
     }
 
-    /// Value in a monospaced "code" style, plus a copy button - faster than select-then-⌘C for
-    /// pasting into a database client.
     private func copyableRow(label: String, value: String) -> some View {
         LabeledContent(label) {
             HStack(spacing: 6) {

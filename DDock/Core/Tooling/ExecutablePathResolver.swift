@@ -1,7 +1,6 @@
 import Foundation
 
-/// Fixed-path-then-`which`-fallback probing, shared by `Toolchain`/`DDEVService`.
-/// `final class`, not `struct` - see `DDEVService`'s doc comment for why.
+/// Fixed-path-then-`which`-fallback probing.
 final class ExecutablePathResolver {
     private let commonPaths: [String]
     private let toolName: String

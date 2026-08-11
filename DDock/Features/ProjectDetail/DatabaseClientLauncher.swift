@@ -2,15 +2,8 @@ import AppKit
 import Foundation
 import SwiftUI
 
-/// Quick-connect buttons for a project's database - one CLI client (chosen by `databaseType`,
-/// never both) plus a button per installed GUI client. Feature-scoped rather than `Core/` since
-/// only `ProjectDetailView`'s Database section uses it - see
-/// `docs/architecture.md#core-vs-features-boundary`.
-///
-/// Commands and gating confirmed against DDEV's own source
-/// (`.scratch/project-detail-redesign/research/db-launcher-feasibility.md`): each GUI command is
-/// itself gated by DDEV to a `DBTypes` set and a `HostBinaryExists` check, so DDock mirrors both
-/// checks here rather than surfacing a raw `ddev` CLI error for an unsupported/missing app.
+/// Quick-connect clients for a project's database. Mirrors DDEV's own database-type and
+/// installed-app gating rather than surfacing a raw `ddev` error for an unsupported client.
 enum DatabaseClientLauncher {
     struct GUIApp: Identifiable, Sendable {
         let bundleIdentifier: String
@@ -49,8 +42,7 @@ enum DatabaseClientLauncher {
         }
     }
 
-    /// `.capitalized` mangles these ("Mysql", "Postgres") - DDEV's own `database_type` values are
-    /// lowercase, so a display mapping is needed the same way `DDEVStatus.displayName` has one.
+    /// DDEV's `database_type` values are lowercase and `.capitalized` mangles them ("Mysql").
     static func displayName(for databaseType: String) -> String {
         switch databaseType {
         case "mysql": "MySQL"
@@ -60,8 +52,7 @@ enum DatabaseClientLauncher {
         }
     }
 
-    /// `mysql`/`mariadb` -> `mysql`, `postgres` -> `psql`, matching DDEV's own `DBTypes` gating -
-    /// any other/unknown type has no CLI client to offer.
+    /// Matches DDEV's own `DBTypes` gating - any other type has no CLI client to offer.
     static func cliCommand(for databaseType: String) -> (label: String, ddevCommand: String)? {
         switch databaseType {
         case "mysql", "mariadb": ("mysql CLI", "mysql")
@@ -70,28 +61,21 @@ enum DatabaseClientLauncher {
         }
     }
 
-    /// Fire-and-forget for GUI apps - DDEV's own `sequelace`/`tableplus`/`querious`/`dbeaver`
-    /// scripts hand off to `open` and return in well under a second regardless of the GUI app's
-    /// own launch time (see the research file above), so there's nothing to await here.
+    /// Fire-and-forget: DDEV's client scripts hand off to `open` and return immediately, whatever
+    /// the GUI app's own launch time.
     static func launchGUIApp(_ app: GUIApp, approot: String, ddevService: DDEVService) {
         Task {
             await ddevService.launchGUIClient(app.ddevCommand, at: approot)
         }
     }
 
-    /// `ddev mysql`/`ddev psql` are genuinely blocking, interactive foreground processes (attach a
-    /// TTY, drop into a REPL) - not something to run headlessly from a button handler. Opening a
-    /// terminal at the project root is the safe stand-in; auto-typing the command itself would
-    /// need per-terminal-app scripting (Terminal/iTerm2/Ghostty/Warp all differ) that hasn't been
-    /// researched, so it's left as a manual step for now.
+    /// `ddev mysql`/`ddev psql` attach a TTY and block, so a terminal at the project root is the
+    /// stand-in and typing the command stays manual.
     static func openCLITerminal(approot: String) throws(OpenInServiceError) {
         try OpenInService.openInTerminal(path: approot)
     }
 }
 
-/// The actual quick-connect buttons row - one CLI button (if the database type has one) plus a
-/// button per installed GUI client. Self-contained with its own error alert so any call site can
-/// just drop it in.
 struct DatabaseLauncherButtons: View {
     let databaseType: String
     let approot: String

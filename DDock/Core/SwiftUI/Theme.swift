@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// DDock's shared visual language - one place every Scene draws spacing, radii, color, type, and
-/// glass from, instead of each view inventing its own. See `docs/ui.md`.
+/// DDock's shared spacing, radii, color, type, and glass values.
 enum Theme {
     enum Spacing {
         static let xs: CGFloat = 4
@@ -16,15 +15,14 @@ enum Theme {
         static let lg: CGFloat = 8
     }
 
-    /// Only aliases roles already in use elsewhere in the app - no new brand palette, so Liquid
-    /// Glass keeps showing system color through rather than a custom tint.
+    /// Aliases existing system roles - no custom brand palette.
     enum Colors {
         static let success = Color.green
         static let error = Color.red
         static let cardBackground = Color(.controlBackgroundColor)
     }
 
-    /// Built only on system text styles, never `Font.system(size:)`, so Dynamic Type keeps working.
+    /// System text styles only, so Dynamic Type keeps working.
     enum Typography {
         static let title = Font.title2
         static let body = Font.body
@@ -34,8 +32,7 @@ enum Theme {
 }
 
 extension View {
-    /// For floating controls only (selection pills, badges) - a shape-anchored glass layer over
-    /// content, not a whole-window background.
+    /// For floating controls (selection pills, badges), not a whole-window background.
     func themedGlass(_ style: Glass = .regular, cornerRadius: CGFloat = Theme.Radius.md) -> some View {
         glassEffect(style, in: .rect(cornerRadius: cornerRadius))
     }
