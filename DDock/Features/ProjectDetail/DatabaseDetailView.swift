@@ -70,7 +70,7 @@ struct DatabaseDetailView: View {
                 databaseName: "db"
             ),
             approot: "/Users/preview/myproject",
-            ddevService: DDEVService(pathResolver: .ddev())
+            ddevService: Container().ddevService
         )
     }
 }

@@ -18,28 +18,17 @@ final class Toolchain {
     }
 
     private let ddevPathResolver: ExecutablePathResolver
+    private let dockerPathResolver: ExecutablePathResolver
+    private let homebrewPathResolver: ExecutablePathResolver
 
-    private let dockerPathResolver = ExecutablePathResolver(
-        commonPaths: [
-            "/opt/homebrew/bin/docker",
-            "/usr/local/bin/docker",
-            "/opt/local/bin/docker",
-            NSString(string: "~/.orbstack/bin/docker").expandingTildeInPath
-        ],
-        toolName: "docker"
-    )
-
-    private let homebrewPathResolver = ExecutablePathResolver(
-        commonPaths: [
-            "/opt/homebrew/bin/brew",  // Apple Silicon Homebrew
-            "/usr/local/bin/brew",     // Intel Mac Homebrew
-            "/opt/local/bin/brew"      // MacPorts
-        ],
-        toolName: "brew"
-    )
-
-    init(ddevPathResolver: ExecutablePathResolver) {
+    init(
+        ddevPathResolver: ExecutablePathResolver,
+        dockerPathResolver: ExecutablePathResolver,
+        homebrewPathResolver: ExecutablePathResolver
+    ) {
         self.ddevPathResolver = ddevPathResolver
+        self.dockerPathResolver = dockerPathResolver
+        self.homebrewPathResolver = homebrewPathResolver
     }
 
     func status(_ tool: Tool) async -> ToolStatus {
