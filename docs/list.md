@@ -100,7 +100,11 @@ whichever triggers a fetch first updates data the other already displays.
   when running and `primaryURL` is set), Open in Terminal/Finder/Editor, backed by
   `project.approot` — see [open-in.md](open-in.md). The Actions column's four buttons duplicate
   three of those Open-in actions (not Launch in Browser) plus Project Info, so the most common
-  ones don't require a right-click.
+  ones don't require a right-click. A third group, after another divider, copies plain text to the
+  pasteboard: Copy Location (`project.location`, the same shortened path shown under the project
+  name) and Copy Domain (`primaryURL`, only when set) — not surfaced in the Actions column, since
+  these are one-off values people paste elsewhere rather than actions taken often enough to
+  warrant a dedicated button.
 
 `ProjectRow` (single-line dot + name/URL + type badge) still exists but is no longer used by
 `ListView` — it's `ProjectsStatusView`'s row style for the menu-bar popup, a different, more

@@ -83,6 +83,8 @@ struct ListView: View {
         lifecycleMenu(for: project)
         Divider()
         openInMenu(for: project)
+        Divider()
+        copyMenu(for: project)
     }
 
     @ViewBuilder
@@ -140,6 +142,31 @@ struct ListView: View {
         } label: {
             Label("Open in Editor", systemImage: "chevron.left.forwardslash.chevron.right")
         }
+    }
+
+    /// `location` (not `approot`) - the same shortened path already shown under the project name,
+    /// so what's copied matches what's visible.
+    @ViewBuilder
+    private func copyMenu(for project: DDEVProject) -> some View {
+        Button {
+            copyToClipboard(project.location)
+        } label: {
+            Label("Copy Location", systemImage: "doc.on.doc")
+        }
+        if let url = project.primaryURL, !url.isEmpty {
+            Button {
+                copyToClipboard(url)
+            } label: {
+                Label("Copy Domain", systemImage: "doc.on.doc")
+            }
+        }
+    }
+
+    /// Same pattern as `DatabaseDetailView.copyToClipboard(_:)` - no shared clipboard utility
+    /// exists yet for this one-liner.
+    private func copyToClipboard(_ value: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(value, forType: .string)
     }
 
     /// Same three Open-in actions as the row's context menu, plus Project Info (which the context
