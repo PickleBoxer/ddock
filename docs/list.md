@@ -59,14 +59,16 @@ whichever triggers a fetch first updates data the other already displays.
 - **No projects** / **no search results** — `ContentUnavailableView` (the latter via
   `.search(text:)`).
 - **Loaded** — a native `Table` wrapped in a `NavigationStack` (for `.searchable`'s toolbar
-  placement), four columns: Status (icon only — full `DDEVStatus` text — Running/Paused/Stopped/
+  placement), five columns: Status (icon only — full `DDEVStatus` text — Running/Paused/Stopped/
   Starting/Stopping/Unknown — moved to `.accessibilityLabel` instead of visible text, mapped by a
   private `DDEVStatus` extension kept local to this file so the Core model stays UI-agnostic),
   Name (project name + folder path as a two-line cell — this is what makes rows taller, driven by
   content, not a fixed row-height hack), Domain (`primaryURL`, prefixed with a lock icon when it's
-  `https` — not sortable, unlike the other three), and Type (`ProjectTypeBadge` — a project type
+  `https` — not sortable, unlike the other three), Type (`ProjectTypeBadge` — a project type
   logo, or the type name as a fallback badge — shared with
-  [`ProjectDetailView`](project-detail.md#layout)).
+  [`ProjectDetailView`](project-detail.md#layout)), and Actions (`rowActions(for:)` — four
+  icon-only buttons, Project Info/Terminal/Finder/Editor, backed by `.buttonStyle(.accessoryBar)`
+  for a hover highlight; not sortable).
 
   Status, Name, and Type are sortable via native column-header clicks —
   `Table(..., sortOrder: $sortOrder)` with `TableColumn(_:sortUsing:content:)` and a
@@ -96,7 +98,9 @@ whichever triggers a fetch first updates data the other already displays.
   Right-click any row for a context menu: lifecycle actions first (Start, or Stop/Restart,
   depending on `isRunning`), then a divider, then the Open-in group — Launch in Browser (only
   when running and `primaryURL` is set), Open in Terminal/Finder/Editor, backed by
-  `project.approot` — see [open-in.md](open-in.md).
+  `project.approot` — see [open-in.md](open-in.md). The Actions column's four buttons duplicate
+  three of those Open-in actions (not Launch in Browser) plus Project Info, so the most common
+  ones don't require a right-click.
 
 `ProjectRow` (single-line dot + name/URL + type badge) still exists but is no longer used by
 `ListView` — it's `ProjectsStatusView`'s row style for the menu-bar popup, a different, more

@@ -142,6 +142,43 @@ struct ListView: View {
         }
     }
 
+    /// Same three Open-in actions as the row's context menu, plus Project Info (which the context
+    /// menu omits since clicking the row already opens it) - visible without a right-click, for
+    /// faster access to the most common actions. Icon-only: `.help()` supplies the tooltip since
+    /// the label text is hidden. The padding lives *inside* each label, not chained on afterward -
+    /// `.accessoryBar`'s hover/pressed background wraps whatever the label's own bounds are, so
+    /// padding applied outside the button never grows the hit zone, only the layout space around it.
+    @ViewBuilder
+    private func rowActions(for project: DDEVProject) -> some View {
+        HStack(spacing: 0) {
+            rowActionButton(title: "Project Info", systemImage: "info.circle") {
+                openProjectDetail(project)
+            }
+            rowActionButton(title: "Open in Terminal", systemImage: "terminal") {
+                openInTerminal(path: project.approot)
+            }
+            rowActionButton(title: "Open in Finder", systemImage: "folder") {
+                OpenInService.openInFinder(path: project.approot)
+            }
+            rowActionButton(title: "Open in Editor", systemImage: "chevron.left.forwardslash.chevron.right") {
+                openInEditor(path: project.approot)
+            }
+        }
+        .font(.body)
+        .padding(.trailing, 8)
+    }
+
+    private func rowActionButton(title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .labelStyle(.iconOnly)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 10)
+        }
+        .buttonStyle(.accessoryBar)
+        .help(title)
+    }
+
     private func openProjectDetail(_ project: DDEVProject) {
         openWindow(value: project.id)
         NSApp.activateAfterOpeningWindow()
@@ -240,6 +277,11 @@ struct ListView: View {
                     ProjectTypeBadge(type: project.type, size: .compact)
                 }
                 .width(70)
+
+                TableColumn("Actions") { project in
+                    rowActions(for: project)
+                }
+                .width(148)
             } rows: {
                 ForEach(sortedProjects) { project in
                     TableRow(project)

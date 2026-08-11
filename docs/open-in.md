@@ -121,8 +121,11 @@ action into start's async/loading-state machinery.
   (`safari`, only when running and `primaryURL` is present), then Open in Terminal/Finder/Editor
   (`terminal`, `folder`, `chevron.left.forwardslash.chevron.right`), shown once `detail` has
   loaded.
-- **`ListView`** — the same actions, same order/copy, as a single `.contextMenu` on each
-  `TableRow` (via the explicit-rows `Table(of:columns:rows:)` initializer).
+- **`ListView`** — the same three Open-in actions (not Launch in Browser), plus Project Info, as
+  icon-only buttons in a trailing "Actions" `TableColumn` (`rowActions(for:)`) - visible without a
+  right-click. The full set, including Launch in Browser and the lifecycle actions, is still also
+  a `.contextMenu` on each `TableRow` (via the explicit-rows `Table(of:columns:rows:)`
+  initializer) - see [list.md](list.md#loaded).
 - **`SettingsView`** — a "Code Editor" `Section` with a `Picker` over `installedEditors`,
   disabled with a caption when none are installed (only installed editors are offered, so a
   previously-chosen editor that's since been uninstalled shows no selection rather than a

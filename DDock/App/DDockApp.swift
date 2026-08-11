@@ -37,14 +37,14 @@ struct DDockApp: App {
         // Project List kept reopening on every Finder action.
         Window("Project List", id: WindowID.projectList) {
             ListView(model: appDelegate.projectsModel)
-                .frame(minWidth: 520, minHeight: 420)
+                .frame(minWidth: 620, minHeight: 420)
                 .onAppear { appDelegate.dockWorthyWindowOpened() }
                 .onDisappear { appDelegate.dockWorthyWindowClosed() }
                 .task { await appDelegate.projectsModel.fetchProjects() }
                 .refreshOnAppActivation { await appDelegate.projectsModel.fetchProjects() }
         }
         .windowResizability(.contentMinSize)
-        .defaultSize(width: 520, height: 420)
+        .defaultSize(width: 620, height: 420)
         .defaultLaunchBehavior(.suppressed)
         .handlesExternalEvents(matching: [])
 
