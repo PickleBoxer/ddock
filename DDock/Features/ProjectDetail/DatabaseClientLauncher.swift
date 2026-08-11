@@ -102,7 +102,9 @@ struct DatabaseLauncherButtons: View {
         HStack(spacing: 8) {
             if let cli = DatabaseClientLauncher.cliCommand(for: databaseType) {
                 Button {
-                    openCLITerminal()
+                    $openInError.capturingError { () throws(OpenInServiceError) in
+                        try DatabaseClientLauncher.openCLITerminal(approot: approot)
+                    }
                 } label: {
                     Label(cli.label, systemImage: "terminal")
                 }
@@ -121,13 +123,5 @@ struct DatabaseLauncherButtons: View {
             }
         }
         .openInErrorAlert($openInError)
-    }
-
-    private func openCLITerminal() {
-        do {
-            try DatabaseClientLauncher.openCLITerminal(approot: approot)
-        } catch {
-            openInError = error
-        }
     }
 }

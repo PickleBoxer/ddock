@@ -101,22 +101,6 @@ struct ProjectDetailView: View {
         }
     }
 
-    private func openInTerminal(path: String) {
-        do {
-            try OpenInService.openInTerminal(path: path)
-        } catch {
-            openInError = error
-        }
-    }
-
-    private func openInEditor(path: String) {
-        do {
-            try OpenInService.openInEditor(path: path)
-        } catch {
-            openInError = error
-        }
-    }
-
     @ViewBuilder
     private var content: some View {
         Group {
@@ -224,13 +208,13 @@ struct ProjectDetailView: View {
                 }
             }
             quickActionButton(title: "Terminal", systemImage: "terminal") {
-                openInTerminal(path: detail.approot)
+                $openInError.capturingError { () throws(OpenInServiceError) in try OpenInService.openInTerminal(path: detail.approot) }
             }
             quickActionButton(title: "Finder", systemImage: "folder") {
                 OpenInService.openInFinder(path: detail.approot)
             }
             quickActionButton(title: "Editor", systemImage: "chevron.left.forwardslash.chevron.right") {
-                openInEditor(path: detail.approot)
+                $openInError.capturingError { () throws(OpenInServiceError) in try OpenInService.openInEditor(path: detail.approot) }
             }
         }
     }

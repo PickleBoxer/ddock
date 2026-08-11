@@ -47,7 +47,7 @@ struct DatabaseDetailView: View {
                     .font(.system(.body, design: .monospaced))
                     .textSelection(.enabled)
                 Button {
-                    copyToClipboard(value)
+                    NSPasteboard.copy(value)
                 } label: {
                     Image(systemName: "doc.on.doc")
                 }
@@ -55,11 +55,6 @@ struct DatabaseDetailView: View {
                 .help("Copy \(label)")
             }
         }
-    }
-
-    private func copyToClipboard(_ value: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(value, forType: .string)
     }
 }
 

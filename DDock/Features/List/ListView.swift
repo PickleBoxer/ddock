@@ -91,24 +91,17 @@ struct ListView: View {
     @ViewBuilder
     private func copyMenu(for project: DDEVProject) -> some View {
         Button {
-            copyToClipboard(project.location)
+            NSPasteboard.copy(project.location)
         } label: {
             Label("Copy Location", systemImage: "doc.on.doc")
         }
         if let url = project.primaryURL, !url.isEmpty {
             Button {
-                copyToClipboard(url)
+                NSPasteboard.copy(url)
             } label: {
                 Label("Copy Domain", systemImage: "doc.on.doc")
             }
         }
-    }
-
-    /// Same pattern as `DatabaseDetailView.copyToClipboard(_:)` - no shared clipboard utility
-    /// exists yet for this one-liner.
-    private func copyToClipboard(_ value: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(value, forType: .string)
     }
 
     /// Same three Open-in actions as the row's context menu, plus Project Info (which the context
@@ -124,13 +117,13 @@ struct ListView: View {
                 openProjectDetail(project)
             }
             rowActionButton(title: "Open in Terminal", systemImage: "terminal") {
-                openInTerminal(path: project.approot)
+                $openInError.capturingError { () throws(OpenInServiceError) in try OpenInService.openInTerminal(path: project.approot) }
             }
             rowActionButton(title: "Open in Finder", systemImage: "folder") {
                 OpenInService.openInFinder(path: project.approot)
             }
             rowActionButton(title: "Open in Editor", systemImage: "chevron.left.forwardslash.chevron.right") {
-                openInEditor(path: project.approot)
+                $openInError.capturingError { () throws(OpenInServiceError) in try OpenInService.openInEditor(path: project.approot) }
             }
         }
         .font(.body)
@@ -153,22 +146,6 @@ struct ListView: View {
         NSApp.activateAfterOpeningWindow()
     }
 
-    private func openInTerminal(path: String) {
-        do {
-            try OpenInService.openInTerminal(path: path)
-        } catch {
-            openInError = error
-        }
-    }
-
-    private func openInEditor(path: String) {
-        do {
-            try OpenInService.openInEditor(path: path)
-        } catch {
-            openInError = error
-        }
-    }
-
     /// Starts the panel at the first configured project folder (`ProjectsPreferences`, the same
     /// list Settings and Finder Sync use) rather than adding the chosen folder to that list itself
     /// - `ddev list` (which `fetchProjects()` reads) already picks up any `ddev config`'d project
@@ -187,10 +164,8 @@ struct ListView: View {
         }
 
         guard panel.runModal() == .OK, let url = panel.urls.first else { return }
-        do {
+        $openInError.capturingError { () throws(OpenInServiceError) in
             try OpenInService.openInTerminal(runningCommand: "ddev config", at: url.path)
-        } catch {
-            openInError = error
         }
     }
 
