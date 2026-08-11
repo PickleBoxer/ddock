@@ -28,8 +28,11 @@ async -> ToolStatus`, dispatching internally, modeled on
 ## Path resolution and process execution
 
 `Toolchain` holds three `ExecutablePathResolver` (`Core/Services/ExecutablePathResolver.swift`)
-instances privately, one per tool, each with its own fixed-path list and tool name — see
-[ddev.md](ddev.md) for `ddev`'s path list:
+instances, one per tool, each with its own fixed-path list and tool name. `.ddev`'s is injected at
+construction, not privately owned — `Container` builds it once (`ExecutablePathResolver.ddev()`)
+and shares the same instance with `DDEVService`, so both agree on ddev's resolved path instead of
+probing independently; see [ddev.md](ddev.md#locating-the-binary). `.docker`/`.homebrew` stay
+privately constructed, since nothing else needs their resolvers:
 
 - `.homebrew` — probes `/opt/homebrew/bin/brew`, `/usr/local/bin/brew`, `/opt/local/bin/brew`,
   then falls back to `Shell.run("/usr/bin/which", ["brew"])`. Only ever `.notInstalled`/`.ready`.

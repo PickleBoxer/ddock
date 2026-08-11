@@ -31,28 +31,14 @@ final class ProjectDetailModel {
         }
     }
 
-    func start() async {
-        await operationTracker.performAction(
-            projectName,
-            action: { () async throws(DDEVServiceError) in try await ddevService.start(projectName) },
-            refetch: { await fetchDetail() },
-            notifyPeer: { await self.refreshProjectList?() }
-        )
-    }
+    func start() async { await perform(.start) }
+    func stop() async { await perform(.stop) }
+    func restart() async { await perform(.restart) }
 
-    func stop() async {
+    private func perform(_ command: DDEVService.LifecycleCommand) async {
         await operationTracker.performAction(
             projectName,
-            action: { () async throws(DDEVServiceError) in try await ddevService.stop(projectName) },
-            refetch: { await fetchDetail() },
-            notifyPeer: { await self.refreshProjectList?() }
-        )
-    }
-
-    func restart() async {
-        await operationTracker.performAction(
-            projectName,
-            action: { () async throws(DDEVServiceError) in try await ddevService.restart(projectName) },
+            action: { () async throws(DDEVServiceError) in try await ddevService.perform(command, for: projectName) },
             refetch: { await fetchDetail() },
             notifyPeer: { await self.refreshProjectList?() }
         )

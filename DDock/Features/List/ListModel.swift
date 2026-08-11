@@ -29,28 +29,14 @@ final class ListModel {
         }
     }
 
-    func start(_ project: DDEVProject) async {
-        await operationTracker.performAction(
-            project.id,
-            action: { () async throws(DDEVServiceError) in try await ddevService.start(project.name) },
-            refetch: { await fetchProjects() },
-            notifyPeer: { await self.refreshProjectDetail?(project.id) }
-        )
-    }
+    func start(_ project: DDEVProject) async { await perform(.start, for: project) }
+    func stop(_ project: DDEVProject) async { await perform(.stop, for: project) }
+    func restart(_ project: DDEVProject) async { await perform(.restart, for: project) }
 
-    func stop(_ project: DDEVProject) async {
+    private func perform(_ command: DDEVService.LifecycleCommand, for project: DDEVProject) async {
         await operationTracker.performAction(
             project.id,
-            action: { () async throws(DDEVServiceError) in try await ddevService.stop(project.name) },
-            refetch: { await fetchProjects() },
-            notifyPeer: { await self.refreshProjectDetail?(project.id) }
-        )
-    }
-
-    func restart(_ project: DDEVProject) async {
-        await operationTracker.performAction(
-            project.id,
-            action: { () async throws(DDEVServiceError) in try await ddevService.restart(project.name) },
+            action: { () async throws(DDEVServiceError) in try await ddevService.perform(command, for: project.name) },
             refetch: { await fetchProjects() },
             notifyPeer: { await self.refreshProjectDetail?(project.id) }
         )

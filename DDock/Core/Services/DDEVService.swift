@@ -74,16 +74,12 @@ final class DDEVService {
 
     // MARK: - Lifecycle actions
 
-    func start(_ projectName: String) async throws(DDEVServiceError) {
-        try await runLifecycleCommand(projectName, "start")
+    enum LifecycleCommand: String {
+        case start, stop, restart
     }
 
-    func stop(_ projectName: String) async throws(DDEVServiceError) {
-        try await runLifecycleCommand(projectName, "stop")
-    }
-
-    func restart(_ projectName: String) async throws(DDEVServiceError) {
-        try await runLifecycleCommand(projectName, "restart")
+    func perform(_ command: LifecycleCommand, for projectName: String) async throws(DDEVServiceError) {
+        try await runLifecycleCommand(projectName, command.rawValue)
     }
 
     /// One service's log tail, plain text - `ddev logs` has no JSON mode at all (unlike

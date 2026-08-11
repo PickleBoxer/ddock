@@ -12,12 +12,19 @@ concern, owned by `Toolchain` — see [startup.md](startup.md).
 - `fetchProjects() async throws(DDEVServiceError) -> [DDEVProject]` — used by `ListModel`.
 - `describe(_ projectName: String) async throws(DDEVServiceError) -> DDEVProjectDetail` — used by
   `ProjectDetailModel`. See [project-detail.md](project-detail.md).
-- `start(_ projectName: String)`, `stop(_ projectName: String)`, `restart(_ projectName: String)
-  async throws(DDEVServiceError)` — lifecycle actions, no return value. Exit-code-only: none of
-  these request `-j`/JSON output (see below).
+- `perform(_ command: LifecycleCommand, for projectName: String) async throws(DDEVServiceError)` —
+  `LifecycleCommand` is `.start`/`.stop`/`.restart`; one entry point for all three lifecycle
+  actions, no return value. Exit-code-only: none of these request `-j`/JSON output (see below).
+  `ListModel`/`ProjectDetailModel` each keep three public `start()`/`stop()`/`restart()` methods
+  that forward to one private `perform(_:)` — this is the seam that collapsed their duplicated
+  method bodies.
 - `logs(_ projectName: String, service: String, tail: Int) async throws(DDEVServiceError) ->
   String` — one service's log tail as plain text. `ddev logs` has no JSON mode at all, unlike
   every other command here.
+- `launchGUIClient(_ command: String, at approot: String) async` — fire-and-forget handoff to a
+  `ddev` GUI-database-client subcommand (`sequelace`, `tableplus`, etc., see
+  [project-detail.md](project-detail.md)); silently no-ops if `ddev` can't be resolved or the
+  handoff fails, matching this action's existing UX.
 
 Callers never see the resolved executable path or how the command is invoked. `AppDelegate`
 constructs one `DDEVService` instance inside `Container` and injects it into `ListModel`,
@@ -43,9 +50,11 @@ flattened to a `String`.
 
 ## Locating the binary
 
-Path resolution is delegated to `ExecutablePathResolver` (`Core/Services/ExecutablePathResolver.swift`,
-shared with `Toolchain` — see [startup.md](startup.md#detection-model)), which resolves and caches
-the path once per run:
+Path resolution is delegated to `ExecutablePathResolver` (`Core/Services/ExecutablePathResolver.swift`).
+`Container` builds one instance via `ExecutablePathResolver.ddev()`
+(`Core/Services/ExecutablePathResolver+DDEV.swift`) and injects it into both `DDEVService` and
+`Toolchain` (see [startup.md](startup.md#detection-model)) — one resolved path, one cache, shared
+by both instead of each probing independently. It resolves and caches the path once per run:
 
 1. Checks `/opt/homebrew/bin/ddev`, `/usr/local/bin/ddev`, `/opt/local/bin/ddev` in order.
 2. Falls back to `Shell.run("/usr/bin/which", ["ddev"])`.
