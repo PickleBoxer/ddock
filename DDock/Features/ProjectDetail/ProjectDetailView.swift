@@ -19,6 +19,7 @@ struct ProjectDetailView: View {
     }
 
     let model: ProjectDetailModel
+    let ddevService: DDEVService
     @Environment(\.openWindow) private var openWindow
     @State private var openInError: OpenInServiceError?
     /// Drives only the Refresh button's spin - `model.isRefreshing` is true for *any* in-flight
@@ -185,7 +186,7 @@ struct ProjectDetailView: View {
                 servicesList(services: detail.services)
             case .database:
                 if let db = detail.databaseInfo {
-                    DatabaseDetailView(db: db, approot: detail.approot)
+                    DatabaseDetailView(db: db, approot: detail.approot, ddevService: ddevService)
                 }
             case .urls:
                 ProjectURLsDetailView(urls: detail.urls)

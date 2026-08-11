@@ -85,7 +85,7 @@ struct DDockApp: App {
         // .scratch/app-shell-simplification/research/10-windowgroup-for-keyed-semantics.md).
         WindowGroup(id: WindowID.projectDetail, for: DDEVProject.ID.self) { $projectID in
             if let projectID {
-                ProjectDetailView(model: appDelegate.detailModel(for: projectID))
+                ProjectDetailView(model: appDelegate.detailModel(for: projectID), ddevService: appDelegate.container.ddevService)
                     .frame(minWidth: 480, minHeight: 380)
                     .onAppear { appDelegate.dockWorthyWindowOpened() }
                     .onDisappear {

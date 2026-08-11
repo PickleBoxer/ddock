@@ -73,8 +73,10 @@ enum DatabaseClientLauncher {
     /// Fire-and-forget for GUI apps - DDEV's own `sequelace`/`tableplus`/`querious`/`dbeaver`
     /// scripts hand off to `open` and return in well under a second regardless of the GUI app's
     /// own launch time (see the research file above), so there's nothing to await here.
-    static func launchGUIApp(_ app: GUIApp, approot: String) {
-        launch(app.ddevCommand, approot: approot)
+    static func launchGUIApp(_ app: GUIApp, approot: String, ddevService: DDEVService) {
+        Task {
+            await ddevService.launchGUIClient(app.ddevCommand, at: approot)
+        }
     }
 
     /// `ddev mysql`/`ddev psql` are genuinely blocking, interactive foreground processes (attach a
@@ -85,18 +87,6 @@ enum DatabaseClientLauncher {
     static func openCLITerminal(approot: String) throws(OpenInServiceError) {
         try OpenInService.openInTerminal(path: approot)
     }
-
-    private static func launch(_ command: String, approot: String) {
-        Task {
-            let commonPaths = ["/opt/homebrew/bin/ddev", "/usr/local/bin/ddev", "/opt/local/bin/ddev"]
-            guard let ddevPath = commonPaths.first(where: FileManager.default.fileExists) else { return }
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: ddevPath)
-            process.arguments = [command]
-            process.currentDirectoryURL = URL(fileURLWithPath: approot, isDirectory: true)
-            try? process.run()
-        }
-    }
 }
 
 /// The actual quick-connect buttons row - one CLI button (if the database type has one) plus a
@@ -105,6 +95,7 @@ enum DatabaseClientLauncher {
 struct DatabaseLauncherButtons: View {
     let databaseType: String
     let approot: String
+    let ddevService: DDEVService
     @State private var openInError: OpenInServiceError?
 
     var body: some View {
@@ -121,7 +112,7 @@ struct DatabaseLauncherButtons: View {
 
             ForEach(DatabaseClientLauncher.installedGUIApps(for: databaseType)) { app in
                 Button {
-                    DatabaseClientLauncher.launchGUIApp(app, approot: approot)
+                    DatabaseClientLauncher.launchGUIApp(app, approot: approot, ddevService: ddevService)
                 } label: {
                     Label(app.name, systemImage: app.systemImage)
                 }

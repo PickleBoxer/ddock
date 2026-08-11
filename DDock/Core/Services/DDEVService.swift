@@ -25,14 +25,11 @@ extension DDEVServiceError: LocalizedError {
 /// which value semantics would fork on copy. Execution-only - see `Toolchain` for whether `ddev`
 /// itself is installed and reachable.
 final class DDEVService {
-    private let pathResolver = ExecutablePathResolver(
-        commonPaths: [
-            "/opt/homebrew/bin/ddev",  // Apple Silicon Homebrew
-            "/usr/local/bin/ddev",     // Intel Mac Homebrew / Manual
-            "/opt/local/bin/ddev"      // MacPorts
-        ],
-        toolName: "ddev"
-    )
+    private let pathResolver: ExecutablePathResolver
+
+    init(pathResolver: ExecutablePathResolver) {
+        self.pathResolver = pathResolver
+    }
 
     func fetchProjects() async throws(DDEVServiceError) -> [DDEVProject] {
         guard let path = await pathResolver.resolve() else {
@@ -103,6 +100,16 @@ final class DDEVService {
             throw .commandFailed(message: Self.failureMessage(from: output))
         }
         return output.stdout
+    }
+
+    /// Fire-and-forget handoff to a `ddev` GUI-database-client subcommand (`sequelace`,
+    /// `tableplus`, etc., see `DatabaseClientLauncher`) - these scripts themselves hand off to
+    /// `open` and return in well under a second, so nothing here waits on the launched app, and a
+    /// missing `ddev`/failed handoff silently no-ops, matching this action's existing UX (no
+    /// caller surfaces a failure for it today).
+    func launchGUIClient(_ command: String, at approot: String) async {
+        guard let path = await pathResolver.resolve() else { return }
+        _ = try? await Shell.run(path, [command], currentDirectoryURL: URL(fileURLWithPath: approot, isDirectory: true))
     }
 
     /// `start`/`stop`/`restart` share this shape: no JSON requested at all (their `-j` output is

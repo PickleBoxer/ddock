@@ -18,10 +18,15 @@ enum Shell {
     /// `nonisolated async` function runs on the caller's actor by default, so this synchronous,
     /// blocking `Process` work would still execute on `@MainActor` where every caller lives.
     @concurrent
-    nonisolated static func run(_ executable: String, _ arguments: [String]) async throws -> Output {
+    nonisolated static func run(
+        _ executable: String, _ arguments: [String], currentDirectoryURL: URL? = nil
+    ) async throws -> Output {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
+        if let currentDirectoryURL {
+            process.currentDirectoryURL = currentDirectoryURL
+        }
 
         var environment = ProcessInfo.processInfo.environment
         environment["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/opt/local/bin:" + (environment["PATH"] ?? "")

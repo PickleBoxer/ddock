@@ -5,6 +5,7 @@ import SwiftUI
 struct DatabaseDetailView: View {
     let db: DDEVDatabaseInfo
     let approot: String
+    let ddevService: DDEVService
 
     var body: some View {
         Form {
@@ -23,7 +24,7 @@ struct DatabaseDetailView: View {
                 }
                 .padding(.vertical, Theme.Spacing.sm)
 
-                DatabaseLauncherButtons(databaseType: db.databaseType, approot: approot)
+                DatabaseLauncherButtons(databaseType: db.databaseType, approot: approot, ddevService: ddevService)
             }
 
             Section {
@@ -75,7 +76,8 @@ struct DatabaseDetailView: View {
                 password: "db",
                 databaseName: "db"
             ),
-            approot: "/Users/preview/myproject"
+            approot: "/Users/preview/myproject",
+            ddevService: DDEVService(pathResolver: .ddev())
         )
     }
 }

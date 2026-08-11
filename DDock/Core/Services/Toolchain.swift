@@ -27,14 +27,7 @@ final class Toolchain {
         case homebrew
     }
 
-    private let ddevPathResolver = ExecutablePathResolver(
-        commonPaths: [
-            "/opt/homebrew/bin/ddev",  // Apple Silicon Homebrew
-            "/usr/local/bin/ddev",     // Intel Mac Homebrew / Manual
-            "/opt/local/bin/ddev"      // MacPorts
-        ],
-        toolName: "ddev"
-    )
+    private let ddevPathResolver: ExecutablePathResolver
 
     private let dockerPathResolver = ExecutablePathResolver(
         commonPaths: [
@@ -54,6 +47,10 @@ final class Toolchain {
         ],
         toolName: "brew"
     )
+
+    init(ddevPathResolver: ExecutablePathResolver) {
+        self.ddevPathResolver = ddevPathResolver
+    }
 
     func status(_ tool: Tool) async -> ToolStatus {
         switch tool {
