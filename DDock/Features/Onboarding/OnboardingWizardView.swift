@@ -12,9 +12,8 @@ struct OnboardingWizardView: View {
 
     @State private var step = 0
     @State private var tools: [Tool]?
-    @State private var selectedEditorBundleID = OpenInService.selectedEditorBundleID
-    @State private var selectedTerminalBundleID = OpenInService.selectedTerminalBundleID
-    @State private var projectFolderCount = ProjectsPreferences.projectFolders.count
+    @State private var editorTerminalPreference = EditorTerminalPreference()
+    @State private var projectFoldersPreference = ProjectFoldersPreference()
 
     private let contentWidth: CGFloat = 360
 
@@ -131,13 +130,13 @@ struct OnboardingWizardView: View {
     private var preferencesStep: some View {
         Form {
             Section {
-                Picker("Terminal", selection: terminalBinding) {
+                Picker("Terminal", selection: $editorTerminalPreference.terminalBundleID) {
                     Text("Automatic").tag(String?.none)
                     ForEach(OpenInService.installedTerminals) { terminal in
                         Text(terminal.name).tag(terminal.bundleIdentifier as String?)
                     }
                 }
-                Picker("Code Editor", selection: editorBinding) {
+                Picker("Code Editor", selection: $editorTerminalPreference.editorBundleID) {
                     ForEach(OpenInService.installedEditors) { editor in
                         Text(editor.name).tag(editor.bundleIdentifier as String?)
                     }
@@ -146,11 +145,11 @@ struct OnboardingWizardView: View {
 
                 LabeledContent("Project Folders") {
                     HStack {
-                        Text(projectFolderCount == 0 ? "None added" : "\(projectFolderCount) added")
+                        let count = projectFoldersPreference.folders.count
+                        Text(count == 0 ? "None added" : "\(count) added")
                             .foregroundStyle(.secondary)
                         Button("Add…") {
-                            ProjectsPreferences.addFolder()
-                            projectFolderCount = ProjectsPreferences.projectFolders.count
+                            projectFoldersPreference.addFolder()
                         }
                     }
                 }
@@ -160,26 +159,6 @@ struct OnboardingWizardView: View {
         .scrollDisabled(true)
         .frame(width: contentWidth, height: 160)
         .frame(maxWidth: .infinity, alignment: .center)
-    }
-
-    private var editorBinding: Binding<String?> {
-        Binding(
-            get: { selectedEditorBundleID },
-            set: { newValue in
-                selectedEditorBundleID = newValue
-                OpenInService.selectedEditorBundleID = newValue
-            }
-        )
-    }
-
-    private var terminalBinding: Binding<String?> {
-        Binding(
-            get: { selectedTerminalBundleID },
-            set: { newValue in
-                selectedTerminalBundleID = newValue
-                OpenInService.selectedTerminalBundleID = newValue
-            }
-        )
     }
 }
 

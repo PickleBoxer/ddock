@@ -142,8 +142,7 @@ private struct GeneralSection: View {
 }
 
 private struct IntegrationsSection: View {
-    @State private var selectedEditorBundleID = OpenInService.selectedEditorBundleID
-    @State private var selectedTerminalBundleID = OpenInService.selectedTerminalBundleID
+    @State private var preference = EditorTerminalPreference()
 
     private var installedEditors: [OpenInService.KnownApp] { OpenInService.installedEditors }
     private var installedTerminals: [OpenInService.KnownApp] { OpenInService.installedTerminals }
@@ -153,7 +152,7 @@ private struct IntegrationsSection: View {
             // Only installed editors are offered as options - if the stored selection is no
             // longer among them (uninstalled since last chosen), no tag matches it and the
             // Picker shows nothing selected rather than a stale/ghost entry.
-            Picker("Default Editor", selection: editorBinding) {
+            Picker("Default Editor", selection: $preference.editorBundleID) {
                 ForEach(installedEditors) { editor in
                     Text(editor.name).tag(editor.bundleIdentifier as String?)
                 }
@@ -168,7 +167,7 @@ private struct IntegrationsSection: View {
 
             // "Automatic" (nil) detects the OS default terminal at launch time - unlike the
             // editor, nil is a meaningful, intentional choice here, not just unset/stale.
-            Picker("Preferred Terminal", selection: terminalBinding) {
+            Picker("Preferred Terminal", selection: $preference.terminalBundleID) {
                 Text("Automatic").tag(String?.none)
                 ForEach(installedTerminals) { terminal in
                     Text(terminal.name).tag(terminal.bundleIdentifier as String?)
@@ -176,43 +175,22 @@ private struct IntegrationsSection: View {
             }
         }
     }
-
-    private var editorBinding: Binding<String?> {
-        Binding(
-            get: { selectedEditorBundleID },
-            set: { newValue in
-                selectedEditorBundleID = newValue
-                OpenInService.selectedEditorBundleID = newValue
-            }
-        )
-    }
-
-    private var terminalBinding: Binding<String?> {
-        Binding(
-            get: { selectedTerminalBundleID },
-            set: { newValue in
-                selectedTerminalBundleID = newValue
-                OpenInService.selectedTerminalBundleID = newValue
-            }
-        )
-    }
 }
 
 private struct ProjectsSection: View {
-    @State private var folders = ProjectsPreferences.projectFolders
+    @State private var preference = ProjectFoldersPreference()
 
     var body: some View {
         Group {
-            if folders.isEmpty {
+            if preference.folders.isEmpty {
                 Text("No project folders added yet")
                     .font(Theme.Typography.caption)
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(folders, id: \.self) { folder in
+                ForEach(preference.folders, id: \.self) { folder in
                     LabeledContent {
                         Button {
-                            ProjectsPreferences.removeFolder(path: folder)
-                            folders = ProjectsPreferences.projectFolders
+                            preference.removeFolder(path: folder)
                         } label: {
                             Image(systemName: "minus.circle.fill")
                         }
@@ -225,14 +203,12 @@ private struct ProjectsSection: View {
             }
 
             Button("Add Folder…") {
-                ProjectsPreferences.addFolder()
-                folders = ProjectsPreferences.projectFolders
+                preference.addFolder()
             }
 
             ForEach(ProjectsPreferences.availableSuggestions, id: \.self) { suggestion in
                 Button("Add \(URL(filePath: suggestion).lastPathComponent)") {
-                    ProjectsPreferences.addFolder(path: suggestion)
-                    folders = ProjectsPreferences.projectFolders
+                    preference.addFolder(path: suggestion)
                 }
             }
         }
