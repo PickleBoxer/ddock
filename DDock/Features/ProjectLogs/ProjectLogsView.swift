@@ -32,7 +32,7 @@ struct ProjectLogsView: View {
                     } label: {
                         Label("Refresh", systemImage: "arrow.clockwise")
                     }
-                    .disabled(model.isLoading)
+                    .disabled(model.isRefreshing)
                     .help("Refresh")
                 }
             }

@@ -20,11 +20,11 @@ final class ProjectLogsModel {
     /// itself.
     let services: [String]
     var selectedService: String
-    var logText = ""
-    // Starts true, not false - same reasoning as `ProjectDetailModel`: a freshly-created instance
-    // is always about to fetch.
-    var isLoading = true
-    var error: DDEVServiceError?
+    private let loadable = Loadable<String>(emptyValue: "")
+    var logText: String { loadable.value }
+    var isLoading: Bool { loadable.isLoading }
+    var error: DDEVServiceError? { loadable.error }
+    var isRefreshing: Bool { loadable.isRefreshing }
     private let ddevService: DDEVService
 
     /// `ddev logs` returns its *entire* buffered history with no `--tail` at all (confirmed
@@ -39,14 +39,8 @@ final class ProjectLogsModel {
     }
 
     func fetchLogs() async {
-        isLoading = true
-        error = nil
-        do {
-            logText = try await ddevService.logs(projectName, service: selectedService, tail: tailLineCount)
-        } catch {
-            self.error = error
-            logText = ""
+        await loadable.fetch { () async throws(DDEVServiceError) in
+            try await ddevService.logs(projectName, service: selectedService, tail: tailLineCount)
         }
-        isLoading = false
     }
 }
