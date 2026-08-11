@@ -8,16 +8,12 @@ struct DDockApp: App {
     @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some Scene {
-        // Hands the environment's openWindow action to AppDelegate, whose own
-        // applicationDidFinishLaunching (no View context of its own) needs it for the onboarding
-        // auto-check. body is evaluated synchronously during app launch, ahead of that check's own
-        // async Toolchain status calls, so this is set before it's needed.
+        // Hands the environment's openWindow action to AppDelegate for its launch-time onboarding check.
         let _ = { appDelegate.openWindow = openWindow }()
 
-        // `.window` style, not `.menu`: the panel hosts a scrollable project list with context
-        // menus, which a real NSMenu can't reliably do - see docs/architecture.md.
+        // `.window`, not `.menu`: hosts a scrollable list with context menus, which NSMenu can't.
         MenuBarExtra("DDock", image: "logo-ddev") {
-            ProjectsStatusView(
+            ListMenuBarView(
                 model: appDelegate.projectsModel,
                 openProjectList: { openWindow(id: WindowID.projectList); NSApp.activateAfterOpeningWindow() },
                 openSettings: { openWindow(id: WindowID.settings); NSApp.activateAfterOpeningWindow() },
@@ -28,13 +24,8 @@ struct DDockApp: App {
         .menuBarExtraStyle(.window)
         .handlesExternalEvents(matching: [])
 
-        // Dock-worthy - onAppear/onDisappear here, not inside ListView itself (an app-shell
-        // concern, not a feature concern). .suppressed: none of these six Scenes should
-        // auto-open at launch just for being declared first - only the menu bar item should
-        // appear until the user (or the onboarding auto-check) explicitly opens one.
-        // handlesExternalEvents(matching: []): without it, SwiftUI auto-opens the first scene
-        // lacking this modifier for any external event (e.g. our ddock:// URLs) - this was why
-        // Project List kept reopening on every Finder action.
+        // .suppressed: only the menu bar item appears at launch. handlesExternalEvents(matching: []):
+        // otherwise SwiftUI auto-opens the first scene lacking it for any external event (e.g. ddock:// URLs).
         Window("Project List", id: WindowID.projectList) {
             ListView(model: appDelegate.projectsModel)
                 .frame(minWidth: 620, minHeight: 420)
@@ -80,9 +71,7 @@ struct DDockApp: App {
         .defaultLaunchBehavior(.suppressed)
         .handlesExternalEvents(matching: [])
 
-        // Keyed, several open side by side - unlike the singleton Windows above, closing one
-        // fully tears down its SwiftUI state (see
-        // .scratch/app-shell-simplification/research/10-windowgroup-for-keyed-semantics.md).
+        // Keyed, several open side by side - unlike the singleton Windows, closing one fully tears down its state.
         WindowGroup(id: WindowID.projectDetail, for: DDEVProject.ID.self) { $projectID in
             if let projectID {
                 ProjectDetailView(model: appDelegate.detailModel(for: projectID), ddevService: appDelegate.container.ddevService)
