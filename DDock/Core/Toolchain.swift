@@ -1,12 +1,5 @@
 import Foundation
 
-/// `.unreachable` only ever applies to `.docker` (CLI present, daemon not running).
-enum ToolStatus: Sendable {
-    case notInstalled
-    case unreachable
-    case ready
-}
-
 /// Detects whether ddev, docker, and homebrew are installed and reachable. Execution lives in `DDEVService`.
 ///
 /// `final class`, not `struct`: cached resolver state must stay consistent across holders.
@@ -67,19 +60,5 @@ final class Toolchain {
         async let homebrewStatus = status(.homebrew)
         async let dockerStatus = status(.docker)
         return await AllToolStatuses(ddev: ddevStatus, homebrew: homebrewStatus, docker: dockerStatus)
-    }
-}
-
-struct AllToolStatuses: Sendable {
-    let ddev: ToolStatus
-    let homebrew: ToolStatus
-    let docker: ToolStatus
-
-    func status(for tool: Toolchain.Tool) -> ToolStatus {
-        switch tool {
-        case .homebrew: homebrew
-        case .docker: docker
-        case .ddev: ddev
-        }
     }
 }
