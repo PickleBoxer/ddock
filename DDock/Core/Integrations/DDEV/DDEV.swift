@@ -27,8 +27,19 @@ enum DDEVTerminalCommand {
     static let describe = "ddev describe"
 }
 
+/// `ddev`'s execution surface - a seam so `ProjectStore` and `OperationTracker` depend on this
+/// rather than the concrete `DDEV` class, matching the discipline `TerminalLauncher` already applies
+/// via `AppOpening`/`FileWriting`.
+protocol DDEVExecuting: ToolIntegration {
+    func fetchProjects() async throws(DDEVError) -> [DDEVProject]
+    func describe(_ projectName: String) async throws(DDEVError) -> DDEVProjectDetail
+    func perform(_ command: DDEV.LifecycleCommand, for projectName: String) async throws(DDEVError)
+    func logs(_ projectName: String, service: String, tail: Int) async throws(DDEVError) -> String
+    func launchGUIClient(_ command: String, at approot: String) async
+}
+
 /// Execution and reachability detection for `ddev`, both against the one resolver each holder shares.
-final class DDEV: ToolIntegration {
+final class DDEV: DDEVExecuting {
     private let pathResolver: ExecutablePathResolver
 
     init(pathResolver: ExecutablePathResolver) {

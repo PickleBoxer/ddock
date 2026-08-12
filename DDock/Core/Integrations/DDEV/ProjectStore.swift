@@ -16,9 +16,9 @@ final class ProjectStore {
     /// Tracks in-flight start/stop/restart calls and their errors, keyed by project - shared across
     /// every window showing that project, so a pending action is never invisible to one of them.
     let operationTracker = OperationTracker<DDEVProject.ID>()
-    private let ddev: DDEV
+    private let ddev: any DDEVExecuting
 
-    init(ddev: DDEV) {
+    init(ddev: any DDEVExecuting) {
         self.ddev = ddev
     }
 
