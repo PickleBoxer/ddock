@@ -56,11 +56,7 @@ struct ListView: View {
                 }
         }
         .openInErrorAlert($openInError)
-        .ddevErrorAlert(store.operationTracker.anyError?.error) {
-            if let id = store.operationTracker.anyError?.id {
-                store.operationTracker.clearError(for: id)
-            }
-        }
+        .operationErrorAlert(store.operationTracker)
         // Table selection is the only click target spanning a whole row, so navigation hangs off it.
         .onChange(of: selection) { _, newValue in
             guard let newValue, let project = sortedProjects.first(where: { $0.id == newValue }) else { return }

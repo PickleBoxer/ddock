@@ -26,6 +26,23 @@ extension View {
             Text(error.localizedDescription)
         }
     }
+
+    /// Shows a tracker's most recent failure and clears it on dismiss - one accessor in place of
+    /// each caller re-deriving `anyError`'s unwrap-and-clear ceremony by hand.
+    func operationErrorAlert<ID: Hashable>(_ tracker: OperationTracker<ID>) -> some View {
+        ddevErrorAlert(tracker.anyError?.error) {
+            if let id = tracker.anyError?.id {
+                tracker.clearError(for: id)
+            }
+        }
+    }
+
+    /// Same as ``operationErrorAlert(_:)``, scoped to one id rather than the tracker's arbitrary pick.
+    func operationErrorAlert<ID: Hashable>(_ tracker: OperationTracker<ID>, for id: ID) -> some View {
+        ddevErrorAlert(tracker.error(for: id)) {
+            tracker.clearError(for: id)
+        }
+    }
 }
 
 extension Binding where Value == LaunchError? {

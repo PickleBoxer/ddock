@@ -62,9 +62,7 @@ struct ProjectDetailView: View {
         }
         .refreshOnAppActivation { await store.fetchDetail(for: projectName) }
         .openInErrorAlert($openInError)
-        .ddevErrorAlert(store.operationTracker.error(for: projectName)) {
-            store.operationTracker.clearError(for: projectName)
-        }
+        .operationErrorAlert(store.operationTracker, for: projectName)
     }
 
     /// Gated by `isRunning` - DDEV tolerates a redundant call, but there's no reason to offer one.

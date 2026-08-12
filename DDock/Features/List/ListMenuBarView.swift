@@ -43,11 +43,7 @@ struct ListMenuBarView: View {
         .frame(width: 300)
         .task { await store.fetchProjects() }
         .refreshOnAppActivation { await store.fetchProjects() }
-        .ddevErrorAlert(store.operationTracker.anyError?.error) {
-            if let id = store.operationTracker.anyError?.id {
-                store.operationTracker.clearError(for: id)
-            }
-        }
+        .operationErrorAlert(store.operationTracker)
         .openInErrorAlert($openInError)
     }
 
