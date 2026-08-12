@@ -5,7 +5,7 @@ import SwiftUI
 struct DatabaseDetailView: View {
     let db: DDEVDatabaseInfo
     let approot: String
-    let store: ProjectStore
+    let store: any ProjectLifecycleControlling
 
     var body: some View {
         Form {

@@ -11,7 +11,7 @@ struct ProjectDetailView: View {
         case urls
     }
 
-    let store: ProjectStore
+    let store: any ProjectListing & ProjectDetailCaching & ProjectLifecycleControlling
     let projectName: String
     @Environment(\.openWindow) private var openWindow
     @State private var openInError: LaunchError?

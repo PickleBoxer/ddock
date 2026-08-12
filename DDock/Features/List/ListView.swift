@@ -4,7 +4,7 @@ import SwiftUI
 /// `store` is shared, injected state, so this view and the menu-bar panel both read and refresh
 /// the same data.
 struct ListView: View {
-    let store: ProjectStore
+    let store: any ProjectListing & ProjectLifecycleControlling
     @Environment(\.openWindow) private var openWindow
     @State private var searchText = ""
     @State private var openInError: LaunchError?

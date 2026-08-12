@@ -63,7 +63,7 @@ enum DatabaseClientLauncher {
 
     /// Fire-and-forget: DDEV's client scripts hand off to `open` and return immediately, whatever
     /// the GUI app's own launch time.
-    static func launchGUIApp(_ app: GUIApp, approot: String, store: ProjectStore) {
+    static func launchGUIApp(_ app: GUIApp, approot: String, store: any ProjectLifecycleControlling) {
         Task {
             await store.launchGUIClient(app.ddevCommand, at: approot)
         }
@@ -79,7 +79,7 @@ enum DatabaseClientLauncher {
 struct DatabaseLauncherButtons: View {
     let databaseType: String
     let approot: String
-    let store: ProjectStore
+    let store: any ProjectLifecycleControlling
     @State private var openInError: LaunchError?
 
     var body: some View {
