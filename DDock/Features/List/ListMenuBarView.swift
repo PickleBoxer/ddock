@@ -16,7 +16,7 @@ struct ListMenuBarView: View {
     @State private var hoveringFooterItem: FooterItem?
 
     private enum FooterItem {
-        case tui, selfUpgrade, portDiagnose, projectList, settings, about, quit
+        case tui, selfUpgrade, portDiagnose, poweroff, projectList, settings, about, quit
     }
 
     /// Horizontal inset is set per title/row/divider/footer item rather than on a wrapping
@@ -182,6 +182,7 @@ struct ListMenuBarView: View {
                 "Port Diagnose", systemImage: "network.badge.shield.half.filled", item: .portDiagnose,
                 action: openPortDiagnose
             )
+            footerRow("Power Off All Projects", systemImage: "power.circle", item: .poweroff, action: openPoweroff)
         }
         .font(.callout)
         .buttonStyle(.plain)
@@ -205,6 +206,12 @@ struct ListMenuBarView: View {
         }
     }
 
+    private func openPoweroff() {
+        $openInError.capturingError { () throws(LaunchError) in
+            try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.poweroff, at: URL.homeDirectory.path)
+        }
+    }
+
     private var footer: some View {
         VStack(alignment: .leading, spacing: 0) {
             footerRow("Project List", item: .projectList, action: openProjectList)
@@ -212,6 +219,7 @@ struct ListMenuBarView: View {
             footerRow("About DDock", item: .about, action: openAbout)
             Divider()
                 .padding(.horizontal, Theme.Spacing.md)
+                .padding(.vertical, Theme.Spacing.sm)
             footerRow("Quit DDock", systemImage: "power", item: .quit, action: quit)
         }
         .font(.callout)
@@ -225,7 +233,12 @@ struct ListMenuBarView: View {
         Button(action: action) {
             Group {
                 if let systemImage {
-                    Label(title, systemImage: systemImage)
+                    Label {
+                        Text(title)
+                    } icon: {
+                        Image(systemName: systemImage)
+                            .fontWeight(.semibold)
+                    }
                 } else {
                     Text(title)
                 }

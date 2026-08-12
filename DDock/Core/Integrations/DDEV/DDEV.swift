@@ -29,6 +29,7 @@ enum DDEVTerminalCommand {
     static let describe = "ddev describe"
     static let tui = "ddev tui"
     static let selfUpgrade = "ddev self-upgrade"
+    static let poweroff = "ddev poweroff"
 
     /// Run with the project's `approot` as the working directory, so `ddev` picks it up as the
     /// current project without needing its name passed explicitly.
