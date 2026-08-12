@@ -20,7 +20,7 @@ extension AppDelegate {
         switch type {
         case "config":
             do {
-                try OpenInService.openInTerminal(runningCommand: "ddev config", at: path)
+                try OpenInService.openInTerminal(runningCommand: DDEVTerminalCommand.config, at: path)
             } catch {
                 presentError(error)
             }
@@ -39,7 +39,7 @@ extension AppDelegate {
                 openWindow?(id: WindowID.projectDetail, value: project.id)
                 NSApp.activateAfterOpeningWindow()
             } else {
-                try OpenInService.openInTerminal(runningCommand: "ddev describe", at: path)
+                try OpenInService.openInTerminal(runningCommand: DDEVTerminalCommand.describe, at: path)
             }
         } catch {
             presentError(error)

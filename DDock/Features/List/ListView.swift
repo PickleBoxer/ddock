@@ -147,7 +147,7 @@ struct ListView: View {
 
         guard panel.runModal() == .OK, let url = panel.urls.first else { return }
         $openInError.capturingError { () throws(OpenInServiceError) in
-            try OpenInService.openInTerminal(runningCommand: "ddev config", at: url.path)
+            try OpenInService.openInTerminal(runningCommand: DDEVTerminalCommand.config, at: url.path)
         }
     }
 

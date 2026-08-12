@@ -20,6 +20,13 @@ extension DDEVServiceError: LocalizedError {
     }
 }
 
+/// `ddev` invocations handed to the user's own terminal instead of run through `Shell` - `config`'s
+/// wizard is interactive, and `describe`'s fallback output is meant to be read directly.
+enum DDEVTerminalCommand {
+    static let config = "ddev config"
+    static let describe = "ddev describe"
+}
+
 /// Execution-only - see `Toolchain` for install/reachability detection.
 final class DDEVService {
     private let pathResolver: ExecutablePathResolver
