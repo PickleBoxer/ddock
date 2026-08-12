@@ -20,11 +20,18 @@ struct ProjectDetailView: View {
     /// this spins only for the button's own tap.
     @State private var isManualRefreshing = false
 
+    /// Prefers the full `describe` payload once loaded; falls back to the summary already known
+    /// from the list, so this window never has to start on a blank screen.
+    private var knownSummary: (any DDEVProjectSummary)? {
+        if let detail = store.detail(for: projectName) { return detail }
+        return store.projects.first(where: { $0.id == projectName })
+    }
+
     var body: some View {
         NavigationStack {
             content
                 .navigationTitle(projectName)
-                .navigationSubtitle(store.detail(for: projectName)?.status.displayName ?? "")
+                .navigationSubtitle(knownSummary?.status.displayName ?? "")
                 .navigationDestination(for: DetailDestination.self) { destination in
                     destinationView(for: destination)
                 }
@@ -43,10 +50,10 @@ struct ProjectDetailView: View {
                         .disabled(store.isRefreshingDetail(for: projectName))
                         .help("Refresh")
                     }
-                    if let detail = store.detail(for: projectName) {
+                    if let knownSummary {
                         ToolbarSpacer(.fixed, placement: .primaryAction)
                         ToolbarItemGroup(placement: .primaryAction) {
-                            lifecycleButtons(for: detail)
+                            lifecycleButtons(isRunning: knownSummary.isRunning)
                         }
                     }
                 }
@@ -63,11 +70,11 @@ struct ProjectDetailView: View {
 
     /// Gated by `isRunning` - DDEV tolerates a redundant call, but there's no reason to offer one.
     @ViewBuilder
-    private func lifecycleButtons(for detail: DDEVProjectDetail) -> some View {
+    private func lifecycleButtons(isRunning: Bool) -> some View {
         if store.operationTracker.isPending(projectName) {
             ProgressView()
                 .controlSize(.small)
-        } else if detail.isRunning {
+        } else if isRunning {
             Button {
                 Task { await store.stop(for: projectName) }
             } label: {
@@ -94,7 +101,45 @@ struct ProjectDetailView: View {
     @ViewBuilder
     private var content: some View {
         Group {
-            if store.isLoadingDetail(for: projectName) {
+            if let knownSummary {
+                Form {
+                    Section {
+                        identityCard(for: knownSummary, detail: store.detail(for: projectName))
+                        quickActionsBar(for: knownSummary)
+                            .padding(.top, 4)
+                    }
+
+                    if let detail = store.detail(for: projectName) {
+                        Section {
+                            NavigationLink(value: DetailDestination.servicesList) {
+                                servicesRow(services: detail.services)
+                            }
+
+                            if let db = detail.databaseInfo {
+                                NavigationLink(value: DetailDestination.database) {
+                                    databaseRow(databaseType: db.databaseType)
+                                }
+                            }
+
+                            if !detail.urls.isEmpty {
+                                NavigationLink(value: DetailDestination.urls) {
+                                    urlsRow(count: detail.urls.count)
+                                }
+                            }
+                        }
+                    } else {
+                        Section {
+                            HStack(spacing: 8) {
+                                ProgressView()
+                                    .controlSize(.small)
+                                Text("Loading details…")
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                .formStyle(.grouped)
+            } else if store.isLoadingDetail(for: projectName) {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let error = store.detailError(for: projectName) {
@@ -112,33 +157,6 @@ struct ProjectDetailView: View {
                 }
                 .padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let detail = store.detail(for: projectName) {
-                Form {
-                    Section {
-                        identityCard(for: detail)
-                        quickActionsBar(for: detail)
-                            .padding(.top, 4)
-                    }
-
-                    Section {
-                        NavigationLink(value: DetailDestination.servicesList) {
-                            servicesRow(services: detail.services)
-                        }
-
-                        if let db = detail.databaseInfo {
-                            NavigationLink(value: DetailDestination.database) {
-                                databaseRow(databaseType: db.databaseType)
-                            }
-                        }
-
-                        if !detail.urls.isEmpty {
-                            NavigationLink(value: DetailDestination.urls) {
-                                urlsRow(count: detail.urls.count)
-                            }
-                        }
-                    }
-                }
-                .formStyle(.grouped)
             }
         }
     }
@@ -168,14 +186,16 @@ struct ProjectDetailView: View {
         }
     }
 
-    private func identityCard(for detail: DDEVProjectDetail) -> some View {
+    /// `detail` sharpens the subtitle with PHP/Node/performance-mode once `describe` has loaded;
+    /// until then it falls back to just the project type from `summary`.
+    private func identityCard(for summary: any DDEVProjectSummary, detail: DDEVProjectDetail?) -> some View {
         HStack(spacing: 12) {
-            ProjectTypeBadge(type: detail.type, size: .large)
+            ProjectTypeBadge(type: summary.type, size: .large)
             VStack(alignment: .leading, spacing: 4) {
                 Text(projectName)
                     .font(.title2)
                     .bold()
-                Text(configurationSummary(for: detail))
+                Text(detail.map(configurationSummary) ?? summary.type.capitalized)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -185,21 +205,21 @@ struct ProjectDetailView: View {
     }
 
     @ViewBuilder
-    private func quickActionsBar(for detail: DDEVProjectDetail) -> some View {
+    private func quickActionsBar(for summary: any DDEVProjectSummary) -> some View {
         HStack(spacing: 12) {
-            if detail.isRunning, let url = detail.primaryURL, !url.isEmpty {
+            if summary.isRunning, let url = summary.primaryURL, !url.isEmpty {
                 quickActionButton(title: "Launch in Browser", systemImage: "safari") {
                     OpenInService.openInBrowser(urlString: url)
                 }
             }
             quickActionButton(title: "Terminal", systemImage: "terminal") {
-                $openInError.capturingError { () throws(OpenInServiceError) in try OpenInService.openInTerminal(path: detail.approot) }
+                $openInError.capturingError { () throws(OpenInServiceError) in try OpenInService.openInTerminal(path: summary.approot) }
             }
             quickActionButton(title: "Finder", systemImage: "folder") {
-                OpenInService.openInFinder(path: detail.approot)
+                OpenInService.openInFinder(path: summary.approot)
             }
             quickActionButton(title: "Editor", systemImage: "chevron.left.forwardslash.chevron.right") {
-                $openInError.capturingError { () throws(OpenInServiceError) in try OpenInService.openInEditor(path: detail.approot) }
+                $openInError.capturingError { () throws(OpenInServiceError) in try OpenInService.openInEditor(path: summary.approot) }
             }
         }
     }

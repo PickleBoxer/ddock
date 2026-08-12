@@ -1,7 +1,7 @@
 import Foundation
 
 /// Decoded from `ddev describe <project> -j`. Carries the full payload, not just what's displayed.
-struct DDEVProjectDetail: Sendable, Decodable {
+struct DDEVProjectDetail: Sendable, Decodable, DDEVProjectSummary {
     let name: String
     let type: String
     let status: DDEVStatus
@@ -83,8 +83,6 @@ struct DDEVProjectDetail: Sendable, Decodable {
         case sshAgentStatus = "ssh_agent_status"
         case failOnHookFail = "fail_on_hook_fail"
     }
-
-    var isRunning: Bool { status == .running }
 }
 
 struct DDEVDatabaseInfo: Sendable, Decodable {
