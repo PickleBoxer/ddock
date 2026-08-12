@@ -70,8 +70,15 @@ only returns the page title, no guideline text — so look up HIG guidance via t
 - Use the `navigationDestination(for:)` modifier to specify navigation, and always use `NavigationStack` instead of the old `NavigationView`.
 - If using an image for a button label, always specify text alongside like this: `Button("Tap me", systemImage: "plus", action: myButtonAction)`.
 
-No `Shared/` folder — nothing generic enough to justify one yet. Rule:
-[`docs/architecture.md`](docs/architecture.md#core-vs-features-boundary).
+`Shared/` exists for exactly one reason: code that must physically compile into more than one
+Xcode target (e.g. `Shared/FinderAction.swift`, compiled into both `DDock` and `DDockFinderSync`
+so the `ddock://` URL contract between them is a compile-time-checked enum, not duplicated
+strings). Adding a file there also means adding its `PBXFileSystemSynchronizedRootGroup` to every
+target's `fileSystemSynchronizedGroups` in `project.pbxproj` by hand - it isn't covered by either
+target's default synchronized group.
+
+For cross-feature reuse *within* the `DDock` target, don't use `Shared/` - promote to `Core/`
+instead (or leave it in whichever feature owns the concept, if only one other feature needs it).
 
 ## Skills
 

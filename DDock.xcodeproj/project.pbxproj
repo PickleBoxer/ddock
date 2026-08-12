@@ -57,6 +57,11 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		994187C7E9180DAA2E1997D8 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		CE7E68363024C41900FED333 /* DDockFinderSync */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -98,6 +103,7 @@
 			children = (
 				CE9B756D30191E9900B298D3 /* DDock */,
 				CE7E68363024C41900FED333 /* DDockFinderSync */,
+				994187C7E9180DAA2E1997D8 /* Shared */,
 				CE9B756C30191E9900B298D3 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -128,6 +134,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				CE7E68363024C41900FED333 /* DDockFinderSync */,
+				994187C7E9180DAA2E1997D8 /* Shared */,
 			);
 			name = DDockFinderSync;
 			packageProductDependencies = (
@@ -152,6 +159,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				CE9B756D30191E9900B298D3 /* DDock */,
+				994187C7E9180DAA2E1997D8 /* Shared */,
 			);
 			name = DDock;
 			packageProductDependencies = (

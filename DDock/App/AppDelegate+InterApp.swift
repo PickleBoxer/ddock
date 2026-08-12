@@ -10,24 +10,17 @@ extension AppDelegate {
     }
 
     private func handleFinderAction(_ url: URL) {
-        guard url.scheme == "ddock", url.host == "finder-action",
-              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let queryItems = components.queryItems,
-              let type = queryItems.first(where: { $0.name == "type" })?.value,
-              let path = queryItems.first(where: { $0.name == "path" })?.value
-        else { return }
+        guard let (action, path) = FinderAction.parse(url) else { return }
 
-        switch type {
-        case "config":
+        switch action {
+        case .config:
             do {
                 try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.config, at: path)
             } catch {
                 presentError(error)
             }
-        case "info":
+        case .info:
             Task { await handleInfoAction(path: path) }
-        default:
-            break
         }
     }
 

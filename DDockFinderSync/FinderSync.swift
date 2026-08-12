@@ -76,13 +76,9 @@ final class FinderSync: FIFinderSync {
     /// invoked off the main thread, which target-action dispatch here doesn't guarantee.
     @objc private func performAction(_ sender: NSMenuItem) {
         guard let targetURL = currentTargetURL(), isDirectory(targetURL),
-              var components = URLComponents(string: "ddock://finder-action")
+              let url = (isConfigured(at: targetURL) ? FinderAction.info : FinderAction.config)
+                  .url(forProjectAt: targetURL.path)
         else { return }
-        components.queryItems = [
-            URLQueryItem(name: "type", value: isConfigured(at: targetURL) ? "info" : "config"),
-            URLQueryItem(name: "path", value: targetURL.path)
-        ]
-        guard let url = components.url else { return }
         Task { @MainActor in
             NSWorkspace.shared.open(url)
         }
