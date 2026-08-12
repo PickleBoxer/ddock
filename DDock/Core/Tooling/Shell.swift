@@ -40,4 +40,12 @@ enum Shell {
             stderr: String(decoding: stderrData, as: UTF8.self)
         )
     }
+
+    /// Fire-and-forget: spawns without waiting for exit, for callers that hand off immediately (e.g. `open -na`).
+    static func launch(_ executable: String, _ arguments: [String]) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = arguments
+        try process.run()
+    }
 }
