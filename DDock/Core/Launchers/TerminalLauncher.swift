@@ -31,9 +31,9 @@ enum TerminalLauncher {
         set { UserDefaults.standard.set(newValue, forKey: selectedTerminalDefaultsKey) }
     }
 
-    static func open(path: String) throws(LaunchError) {
+    static func open(path: String, appOpener: AppOpening = LiveAppOpener()) throws(LaunchError) {
         let terminalURL = try resolveTerminalURL()
-        NSWorkspace.shared.open(
+        appOpener.open(
             [URL(fileURLWithPath: path, isDirectory: true)],
             withApplicationAt: terminalURL,
             configuration: NSWorkspace.OpenConfiguration()
@@ -41,31 +41,39 @@ enum TerminalLauncher {
     }
 
     /// Unlike `open(path:)`, also runs `command`. No AppleScript/Automation permission needed.
-    static func open(runningCommand command: String, at path: String) throws(LaunchError) {
+    /// `fileWriter`/`appOpener` are a seam around the disk writes and app hand-offs below, kept
+    /// independent of the URL-building/quoting logic that constructs their content.
+    static func open(
+        runningCommand command: String, at path: String,
+        fileWriter: FileWriting = LiveFileWriter(), appOpener: AppOpening = LiveAppOpener()
+    ) throws(LaunchError) {
         let terminalURL = try resolveTerminalURL()
         switch Bundle(url: terminalURL)?.bundleIdentifier {
         case "dev.warp.Warp-Stable":
-            try openInWarp(runningCommand: command, at: path)
+            try openInWarp(runningCommand: command, at: path, fileWriter: fileWriter, appOpener: appOpener)
         case "com.googlecode.iterm2":
-            openInITerm(runningCommand: command, at: path)
+            openInITerm(runningCommand: command, at: path, appOpener: appOpener)
         case "com.mitchellh.ghostty":
             try openInGhostty(runningCommand: command, at: path, ghosttyURL: terminalURL)
         default:
             // Terminal.app has no CLI/URL-scheme hook; a temp script is the only permission-free option.
-            try openInTerminalAppWithScript(runningCommand: command, at: path, terminalURL: terminalURL)
+            try openInTerminalAppWithScript(
+                runningCommand: command, at: path, terminalURL: terminalURL, fileWriter: fileWriter, appOpener: appOpener
+            )
         }
     }
 
     private static func openInTerminalAppWithScript(
-        runningCommand command: String, at path: String, terminalURL: URL
+        runningCommand command: String, at path: String, terminalURL: URL,
+        fileWriter: FileWriting, appOpener: AppOpening
     ) throws(LaunchError) {
         // Self-deleting: `rm` on an open file unlinks it without disturbing the running shell.
         let script = "#!/bin/zsh\nrm -- \"$0\"\ncd \(shellQuoted(path))\n\(command)\nexec $SHELL\n"
         let scriptURL = URL(fileURLWithPath: path, isDirectory: true)
             .appending(path: ".ddock-\(UUID().uuidString).command")
-        try writeExecutable(script, to: scriptURL)
+        try writeExecutable(script, to: scriptURL, fileWriter: fileWriter)
 
-        NSWorkspace.shared.open(
+        appOpener.open(
             [scriptURL],
             withApplicationAt: terminalURL,
             configuration: NSWorkspace.OpenConfiguration()
@@ -73,14 +81,14 @@ enum TerminalLauncher {
     }
 
     /// iTerm2's URL scheme prompts for confirmation before running.
-    private static func openInITerm(runningCommand command: String, at path: String) {
+    private static func openInITerm(runningCommand command: String, at path: String, appOpener: AppOpening) {
         var components = URLComponents(string: "iterm2://command")!
         components.queryItems = [
             URLQueryItem(name: "c", value: command),
             URLQueryItem(name: "d", value: path)
         ]
         guard let url = components.url else { return }
-        NSWorkspace.shared.open(url)
+        _ = appOpener.open(url)
     }
 
     /// Ghostty's `-e` needs `open -na` to target a new instance.
@@ -99,7 +107,9 @@ enum TerminalLauncher {
     }
 
     /// Warp Launch Configs live in `~/.warp/launch_configurations/`, opened via `warp://launch/<name>`.
-    private static func openInWarp(runningCommand command: String, at path: String) throws(LaunchError) {
+    private static func openInWarp(
+        runningCommand command: String, at path: String, fileWriter: FileWriting, appOpener: AppOpening
+    ) throws(LaunchError) {
         let name = "ddock-\(UUID().uuidString)"
         let yaml = """
         name: \(name)
@@ -114,20 +124,20 @@ enum TerminalLauncher {
         let configsDirectory = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".warp/launch_configurations")
         let configURL = configsDirectory.appending(path: "\(name).yaml")
         do {
-            try FileManager.default.createDirectory(at: configsDirectory, withIntermediateDirectories: true)
-            try yaml.write(to: configURL, atomically: true, encoding: .utf8)
+            try fileWriter.createDirectory(at: configsDirectory)
+            try fileWriter.write(yaml, to: configURL)
         } catch {
             throw .scriptWriteFailed(underlying: error)
         }
 
         guard let launchURL = URL(string: "warp://launch/\(name)") else { return }
-        NSWorkspace.shared.open(launchURL)
+        _ = appOpener.open(launchURL)
     }
 
-    private static func writeExecutable(_ script: String, to url: URL) throws(LaunchError) {
+    private static func writeExecutable(_ script: String, to url: URL, fileWriter: FileWriting) throws(LaunchError) {
         do {
-            try script.write(to: url, atomically: true, encoding: .utf8)
-            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+            try fileWriter.write(script, to: url)
+            try fileWriter.setPosixPermissions(0o755, ofItemAt: url)
         } catch {
             throw .scriptWriteFailed(underlying: error)
         }
