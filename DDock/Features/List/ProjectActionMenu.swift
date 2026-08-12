@@ -19,20 +19,20 @@ enum ProjectActionMenu {
     }
 
     @ViewBuilder
-    static func openIn(for project: DDEVProject, openInError: Binding<OpenInServiceError?>) -> some View {
+    static func openIn(for project: DDEVProject, openInError: Binding<LaunchError?>) -> some View {
         if project.isRunning, let url = project.primaryURL, !url.isEmpty {
             Button("Launch in Browser", systemImage: "safari") {
-                OpenInService.openInBrowser(urlString: url)
+                WorkspaceLauncher.openInBrowser(urlString: url)
             }
         }
         Button("Open in Terminal", systemImage: "terminal") {
-            openInError.capturingError { () throws(OpenInServiceError) in try OpenInService.openInTerminal(path: project.approot) }
+            openInError.capturingError { () throws(LaunchError) in try TerminalLauncher.open(path: project.approot) }
         }
         Button("Open in Finder", systemImage: "folder") {
-            OpenInService.openInFinder(path: project.approot)
+            WorkspaceLauncher.openInFinder(path: project.approot)
         }
         Button("Open in Editor", systemImage: "chevron.left.forwardslash.chevron.right") {
-            openInError.capturingError { () throws(OpenInServiceError) in try OpenInService.openInEditor(path: project.approot) }
+            openInError.capturingError { () throws(LaunchError) in try EditorLauncher.open(path: project.approot) }
         }
     }
 }

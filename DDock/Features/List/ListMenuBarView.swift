@@ -11,7 +11,7 @@ struct ListMenuBarView: View {
     let quit: () -> Void
 
     @Environment(\.openWindow) private var openWindow
-    @State private var openInError: OpenInServiceError?
+    @State private var openInError: LaunchError?
     @State private var hovering: DDEVProject.ID?
     @State private var hoveringFooterItem: FooterItem?
 

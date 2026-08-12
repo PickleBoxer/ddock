@@ -15,7 +15,7 @@ struct ProjectDetailView: View {
     let projectName: String
     let ddevService: DDEVService
     @Environment(\.openWindow) private var openWindow
-    @State private var openInError: OpenInServiceError?
+    @State private var openInError: LaunchError?
     /// Separate from `store.isRefreshingDetail(for:)`, which is also true for background fetches -
     /// this spins only for the button's own tap.
     @State private var isManualRefreshing = false
@@ -209,17 +209,17 @@ struct ProjectDetailView: View {
         HStack(spacing: 12) {
             if summary.isRunning, let url = summary.primaryURL, !url.isEmpty {
                 quickActionButton(title: "Launch in Browser", systemImage: "safari") {
-                    OpenInService.openInBrowser(urlString: url)
+                    WorkspaceLauncher.openInBrowser(urlString: url)
                 }
             }
             quickActionButton(title: "Terminal", systemImage: "terminal") {
-                $openInError.capturingError { () throws(OpenInServiceError) in try OpenInService.openInTerminal(path: summary.approot) }
+                $openInError.capturingError { () throws(LaunchError) in try TerminalLauncher.open(path: summary.approot) }
             }
             quickActionButton(title: "Finder", systemImage: "folder") {
-                OpenInService.openInFinder(path: summary.approot)
+                WorkspaceLauncher.openInFinder(path: summary.approot)
             }
             quickActionButton(title: "Editor", systemImage: "chevron.left.forwardslash.chevron.right") {
-                $openInError.capturingError { () throws(OpenInServiceError) in try OpenInService.openInEditor(path: summary.approot) }
+                $openInError.capturingError { () throws(LaunchError) in try EditorLauncher.open(path: summary.approot) }
             }
         }
     }

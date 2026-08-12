@@ -7,7 +7,7 @@ struct ListView: View {
     let store: ProjectStore
     @Environment(\.openWindow) private var openWindow
     @State private var searchText = ""
-    @State private var openInError: OpenInServiceError?
+    @State private var openInError: LaunchError?
     @State private var selection: DDEVProject.ID? = nil
     @State private var sortOrder = [KeyPathComparator(\DDEVProject.name)]
     /// Separate from `store.isRefreshing`, which is also true for background fetches - this spins
@@ -103,13 +103,13 @@ struct ListView: View {
                 openProjectDetail(project)
             }
             rowActionButton(title: "Open in Terminal", systemImage: "terminal") {
-                $openInError.capturingError { () throws(OpenInServiceError) in try OpenInService.openInTerminal(path: project.approot) }
+                $openInError.capturingError { () throws(LaunchError) in try TerminalLauncher.open(path: project.approot) }
             }
             rowActionButton(title: "Open in Finder", systemImage: "folder") {
-                OpenInService.openInFinder(path: project.approot)
+                WorkspaceLauncher.openInFinder(path: project.approot)
             }
             rowActionButton(title: "Open in Editor", systemImage: "chevron.left.forwardslash.chevron.right") {
-                $openInError.capturingError { () throws(OpenInServiceError) in try OpenInService.openInEditor(path: project.approot) }
+                $openInError.capturingError { () throws(LaunchError) in try EditorLauncher.open(path: project.approot) }
             }
         }
         .font(.body)
@@ -146,8 +146,8 @@ struct ListView: View {
         }
 
         guard panel.runModal() == .OK, let url = panel.urls.first else { return }
-        $openInError.capturingError { () throws(OpenInServiceError) in
-            try OpenInService.openInTerminal(runningCommand: DDEVTerminalCommand.config, at: url.path)
+        $openInError.capturingError { () throws(LaunchError) in
+            try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.config, at: url.path)
         }
     }
 

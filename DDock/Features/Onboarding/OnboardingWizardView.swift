@@ -123,16 +123,16 @@ struct OnboardingWizardView: View {
             Section {
                 Picker("Terminal", selection: $editorTerminalState.terminalBundleID) {
                     Text("Automatic").tag(String?.none)
-                    ForEach(OpenInService.installedTerminals) { terminal in
+                    ForEach(TerminalLauncher.installedTerminals) { terminal in
                         Text(terminal.name).tag(terminal.bundleIdentifier as String?)
                     }
                 }
                 Picker("Code Editor", selection: $editorTerminalState.editorBundleID) {
-                    ForEach(OpenInService.installedEditors) { editor in
+                    ForEach(EditorLauncher.installedEditors) { editor in
                         Text(editor.name).tag(editor.bundleIdentifier as String?)
                     }
                 }
-                .disabled(OpenInService.installedEditors.isEmpty)
+                .disabled(EditorLauncher.installedEditors.isEmpty)
 
                 LabeledContent("Project Folders") {
                     HStack {

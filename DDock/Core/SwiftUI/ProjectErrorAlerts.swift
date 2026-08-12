@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Shared error-alert wiring for `OpenInService` and DDEV lifecycle-action failures.
+/// Shared error-alert wiring for the launchers (`EditorLauncher`/`TerminalLauncher`) and DDEV
+/// lifecycle-action failures.
 extension View {
-    func openInErrorAlert(_ error: Binding<OpenInServiceError?>) -> some View {
+    func openInErrorAlert(_ error: Binding<LaunchError?>) -> some View {
         alert(
             "Couldn't Complete Action",
             isPresented: Binding(get: { error.wrappedValue != nil }, set: { if !$0 { error.wrappedValue = nil } }),
@@ -27,9 +28,9 @@ extension View {
     }
 }
 
-extension Binding where Value == OpenInServiceError? {
-    /// Runs an `OpenInService` call, capturing any failure into this binding.
-    func capturingError(_ action: () throws(OpenInServiceError) -> Void) {
+extension Binding where Value == LaunchError? {
+    /// Runs an `EditorLauncher`/`TerminalLauncher` call, capturing any failure into this binding.
+    func capturingError(_ action: () throws(LaunchError) -> Void) {
         do {
             try action()
         } catch {

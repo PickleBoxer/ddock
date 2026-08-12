@@ -142,8 +142,8 @@ private struct GeneralSection: View {
 private struct IntegrationsSection: View {
     @State private var preference = EditorTerminalState()
 
-    private var installedEditors: [OpenInService.KnownApp] { OpenInService.installedEditors }
-    private var installedTerminals: [OpenInService.KnownApp] { OpenInService.installedTerminals }
+    private var installedEditors: [EditorLauncher.KnownApp] { EditorLauncher.installedEditors }
+    private var installedTerminals: [TerminalLauncher.KnownApp] { TerminalLauncher.installedTerminals }
 
     var body: some View {
         Group {

@@ -71,8 +71,8 @@ enum DatabaseClientLauncher {
 
     /// `ddev mysql`/`ddev psql` attach a TTY and block, so a terminal at the project root is the
     /// stand-in and typing the command stays manual.
-    static func openCLITerminal(approot: String) throws(OpenInServiceError) {
-        try OpenInService.openInTerminal(path: approot)
+    static func openCLITerminal(approot: String) throws(LaunchError) {
+        try TerminalLauncher.open(path: approot)
     }
 }
 
@@ -80,13 +80,13 @@ struct DatabaseLauncherButtons: View {
     let databaseType: String
     let approot: String
     let ddevService: DDEVService
-    @State private var openInError: OpenInServiceError?
+    @State private var openInError: LaunchError?
 
     var body: some View {
         HStack(spacing: 8) {
             if let cli = DatabaseClientLauncher.cliCommand(for: databaseType) {
                 Button {
-                    $openInError.capturingError { () throws(OpenInServiceError) in
+                    $openInError.capturingError { () throws(LaunchError) in
                         try DatabaseClientLauncher.openCLITerminal(approot: approot)
                     }
                 } label: {
