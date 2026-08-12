@@ -16,7 +16,7 @@ struct ListMenuBarView: View {
     @State private var hoveringFooterItem: FooterItem?
 
     private enum FooterItem {
-        case projectList, settings, about, quit
+        case tui, selfUpgrade, projectList, settings, about, quit
     }
 
     /// Horizontal inset is set per title/row/divider/footer item rather than on a wrapping
@@ -32,6 +32,12 @@ struct ListMenuBarView: View {
                 .padding(.bottom, Theme.Spacing.sm)
 
             content
+
+            Divider()
+                .padding(.horizontal, Theme.Spacing.md)
+                .padding(.vertical, Theme.Spacing.sm)
+
+            tools
 
             Divider()
                 .padding(.horizontal, Theme.Spacing.md)
@@ -154,6 +160,37 @@ struct ListMenuBarView: View {
     private func openProjectDetail(_ project: DDEVProject) {
         openWindow(value: project.id)
         NSApp.activateAfterOpeningWindow()
+    }
+
+    private var tools: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Tools")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Theme.Spacing.md)
+                .padding(.bottom, Theme.Spacing.xs)
+
+            footerRow("TUI Dashboard", systemImage: "square.grid.2x2", item: .tui, action: openTUI)
+            footerRow(
+                "Self-Upgrade DDEV", systemImage: "arrow.triangle.2.circlepath", item: .selfUpgrade,
+                action: openSelfUpgrade
+            )
+        }
+        .font(.callout)
+        .buttonStyle(.plain)
+    }
+
+    private func openTUI() {
+        $openInError.capturingError { () throws(LaunchError) in
+            try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.tui, at: URL.homeDirectory.path)
+        }
+    }
+
+    private func openSelfUpgrade() {
+        $openInError.capturingError { () throws(LaunchError) in
+            try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.selfUpgrade, at: URL.homeDirectory.path)
+        }
     }
 
     private var footer: some View {

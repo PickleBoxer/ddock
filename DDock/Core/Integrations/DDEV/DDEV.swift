@@ -21,10 +21,13 @@ extension DDEVError: LocalizedError {
 }
 
 /// `ddev` invocations handed to the user's own terminal instead of run through `Shell` - `config`'s
-/// wizard is interactive, and `describe`'s fallback output is meant to be read directly.
+/// wizard is interactive, `describe`'s fallback output is meant to be read directly, `tui` is a
+/// full interactive dashboard, and `self-upgrade` just prints instructions meant to be read.
 enum DDEVTerminalCommand {
     static let config = "ddev config"
     static let describe = "ddev describe"
+    static let tui = "ddev tui"
+    static let selfUpgrade = "ddev self-upgrade"
 }
 
 /// `ddev`'s execution surface - a seam so `ProjectStore` and `OperationTracker` depend on this
