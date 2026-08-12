@@ -11,7 +11,7 @@ struct ProjectDetailView: View {
         case urls
     }
 
-    let store: any ProjectListing & ProjectDetailCaching & ProjectLifecycleControlling
+    let store: any ProjectListing & ProjectDetailCaching & ProjectLifecycleControlling & DatabaseManaging
     let projectName: String
     @Environment(\.openWindow) private var openWindow
     @State private var openInError: LaunchError?
@@ -175,7 +175,7 @@ struct ProjectDetailView: View {
                 servicesList(services: detail.services)
             case .database:
                 if let db = detail.databaseInfo {
-                    DatabaseDetailView(db: db, approot: detail.approot, store: store)
+                    DatabaseDetailView(db: db, projectName: projectName, approot: detail.approot, store: store)
                 }
             case .urls:
                 ProjectURLsDetailView(urls: detail.urls)

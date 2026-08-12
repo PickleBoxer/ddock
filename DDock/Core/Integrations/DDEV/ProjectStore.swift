@@ -74,4 +74,103 @@ final class ProjectStore {
         detailLoadables[id] = loadable
         return loadable
     }
+
+    // MARK: - Database management
+
+    private var snapshotLoadables: [DDEVProject.ID: Loadable<[DDEVSnapshot]>] = [:]
+    /// Keyed per project *and* per action (`DatabaseOperationID`), unlike lifecycle's project-only
+    /// tracker - these actions are independent of each other.
+    let databaseOperationTracker = OperationTracker<DatabaseOperationID>()
+    private var diagnosticsMessages: [DatabaseOperationID: String] = [:]
+
+    func snapshots(for id: DDEVProject.ID) -> [DDEVSnapshot] { snapshotLoadable(for: id).value }
+    func isLoadingSnapshots(for id: DDEVProject.ID) -> Bool { snapshotLoadable(for: id).isLoading }
+    func snapshotsError(for id: DDEVProject.ID) -> DDEVError? { snapshotLoadable(for: id).error }
+
+    func fetchSnapshots(for id: DDEVProject.ID) async {
+        await snapshotLoadable(for: id).fetch { () async throws(DDEVError) in
+            try await ddev.listSnapshots(id)
+        }
+    }
+
+    func diagnosticsMessage(for id: DDEVProject.ID, kind: DatabaseOperationID.Kind) -> String? {
+        diagnosticsMessages[DatabaseOperationID(projectID: id, kind: kind)]
+    }
+
+    func createSnapshot(for id: DDEVProject.ID, name: String? = nil) async {
+        await performDatabaseOperation(.createSnapshot, for: id, action: {
+            () async throws(DDEVError) in try await ddev.createSnapshot(id, name: name)
+        }, refetch: {
+            await self.fetchSnapshots(for: id)
+        })
+    }
+
+    func restoreSnapshot(for id: DDEVProject.ID, approot: String, name: String) async {
+        await performDatabaseOperation(.restoreSnapshot(name), for: id, action: {
+            () async throws(DDEVError) in try await ddev.restoreSnapshot(name: name, approot: approot)
+        }, refetch: {
+            await self.fetchDetail(for: id)
+        })
+    }
+
+    func deleteSnapshot(for id: DDEVProject.ID, name: String) async {
+        await performDatabaseOperation(.deleteSnapshot(name), for: id, action: {
+            () async throws(DDEVError) in try await ddev.deleteSnapshot(id, name: name)
+        }, refetch: {
+            await self.fetchSnapshots(for: id)
+        })
+    }
+
+    func exportDatabase(for id: DDEVProject.ID, to destination: URL, compression: DDEV.ExportCompression) async {
+        await performDatabaseOperation(.exportDatabase, for: id, action: {
+            () async throws(DDEVError) in try await ddev.exportDatabase(id, to: destination, compression: compression)
+        }, refetch: {})
+    }
+
+    func importDatabase(for id: DDEVProject.ID, from source: URL) async {
+        await performDatabaseOperation(.importDatabase, for: id, action: {
+            () async throws(DDEVError) in try await ddev.importDatabase(id, from: source)
+        }, refetch: {
+            await self.fetchDetail(for: id)
+        })
+    }
+
+    func importFiles(for id: DDEVProject.ID, approot: String, from source: URL) async {
+        await performDatabaseOperation(.importFiles, for: id, action: {
+            () async throws(DDEVError) in try await ddev.importFiles(approot: approot, from: source)
+        }, refetch: {})
+    }
+
+    /// Read-only diagnostics: no refetch, just capture the message text for display on success.
+    func checkDatabaseMatch(for id: DDEVProject.ID, approot: String) async {
+        let opID = DatabaseOperationID(projectID: id, kind: .checkDatabaseMatch)
+        diagnosticsMessages[opID] = nil
+        await databaseOperationTracker.run(opID) { () async throws(DDEVError) in
+            diagnosticsMessages[opID] = try await ddev.checkDatabaseMatch(approot: approot)
+        }
+    }
+
+    func volumeDatabaseVersion(for id: DDEVProject.ID, approot: String) async {
+        let opID = DatabaseOperationID(projectID: id, kind: .volumeDatabaseVersion)
+        diagnosticsMessages[opID] = nil
+        await databaseOperationTracker.run(opID) { () async throws(DDEVError) in
+            diagnosticsMessages[opID] = try await ddev.volumeDatabaseVersion(approot: approot)
+        }
+    }
+
+    private func performDatabaseOperation(
+        _ kind: DatabaseOperationID.Kind,
+        for id: DDEVProject.ID,
+        action: () async throws(DDEVError) -> Void,
+        refetch: () async -> Void
+    ) async {
+        await databaseOperationTracker.performAction(DatabaseOperationID(projectID: id, kind: kind), action: action, refetch: refetch)
+    }
+
+    private func snapshotLoadable(for id: DDEVProject.ID) -> Loadable<[DDEVSnapshot]> {
+        if let existing = snapshotLoadables[id] { return existing }
+        let loadable = Loadable<[DDEVSnapshot]>(emptyValue: [])
+        snapshotLoadables[id] = loadable
+        return loadable
+    }
 }

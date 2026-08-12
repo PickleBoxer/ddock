@@ -54,6 +54,16 @@ protocol DDEVExecuting: ToolIntegration {
     func perform(_ command: DDEV.LifecycleCommand, for projectName: String) async throws(DDEVError)
     func logs(_ projectName: String, service: String, tail: Int) async throws(DDEVError) -> String
     func launchGUIClient(_ command: String, at approot: String) async
+
+    func listSnapshots(_ projectName: String) async throws(DDEVError) -> [DDEVSnapshot]
+    func createSnapshot(_ projectName: String, name: String?) async throws(DDEVError)
+    func restoreSnapshot(name: String, approot: String) async throws(DDEVError)
+    func deleteSnapshot(_ projectName: String, name: String) async throws(DDEVError)
+    func exportDatabase(_ projectName: String, to destination: URL, compression: DDEV.ExportCompression) async throws(DDEVError)
+    func importDatabase(_ projectName: String, from source: URL) async throws(DDEVError)
+    func importFiles(approot: String, from source: URL) async throws(DDEVError)
+    func checkDatabaseMatch(approot: String) async throws(DDEVError) -> String
+    func volumeDatabaseVersion(approot: String) async throws(DDEVError) -> String
 }
 
 /// Execution and reachability detection for `ddev`, both against the one resolver each holder shares.
@@ -123,6 +133,21 @@ final class DDEV: DDEVExecuting {
         case start, stop, restart
     }
 
+    /// Mirrors `export-db`'s own compression flags; `.gzip` needs no flag at all since it's ddev's
+    /// own default.
+    enum ExportCompression: String, CaseIterable, Sendable {
+        case gzip, bzip2, xz, none
+
+        var arguments: [String] {
+            switch self {
+            case .gzip: []
+            case .bzip2: ["--bzip2"]
+            case .xz: ["--xz"]
+            case .none: ["--gzip=false"]
+            }
+        }
+    }
+
     func perform(_ command: LifecycleCommand, for projectName: String) async throws(DDEVError) {
         try await runLifecycleCommand(projectName, command.rawValue)
     }
@@ -161,13 +186,115 @@ final class DDEV: DDEVExecuting {
         }
     }
 
+    // MARK: - Database management
+
+    /// `--list -j` is the one snapshot command with a structured `raw` payload, keyed by project
+    /// name; a project with no snapshots decodes that key to `nil` rather than an empty array.
+    func listSnapshots(_ projectName: String) async throws(DDEVError) -> [DDEVSnapshot] {
+        guard let path = await pathResolver.resolve() else {
+            throw .notInstalled
+        }
+        let output = try await runJSON(path, ["snapshot", projectName, "--list", "-j"])
+        do {
+            let response = try JSONDecoder().decode(DDEVSnapshotListResponse.self, from: Data(output.stdout.utf8))
+            return response.raw[projectName].flatMap { $0 } ?? []
+        } catch {
+            throw .invalidOutput(underlying: error)
+        }
+    }
+
+    /// No `--name` lets ddev auto-name the snapshot; a collision with an existing name is a
+    /// graceful warning at exit 0, not a failure, so exit-code-decides is sufficient here.
+    func createSnapshot(_ projectName: String, name: String?) async throws(DDEVError) {
+        var arguments = ["snapshot", projectName]
+        if let name { arguments += ["--name", name] }
+        try await runCommand(arguments, currentDirectoryURL: nil)
+    }
+
+    /// `snapshot restore` takes no project-name argument at all - it always operates on the
+    /// current-working-directory project, hence `approot` instead.
+    func restoreSnapshot(name: String, approot: String) async throws(DDEVError) {
+        try await runCommand(["snapshot", "restore", name], currentDirectoryURL: URL(fileURLWithPath: approot, isDirectory: true))
+    }
+
+    /// `--yes` skips ddev's own interactive confirmation - DDock's confirmation dialog already
+    /// gated this before the call was ever made.
+    func deleteSnapshot(_ projectName: String, name: String) async throws(DDEVError) {
+        try await runCommand(["snapshot", projectName, "--cleanup", "--name", name, "--yes"], currentDirectoryURL: nil)
+    }
+
+    func exportDatabase(_ projectName: String, to destination: URL, compression: ExportCompression) async throws(DDEVError) {
+        let arguments = ["export-db", projectName, "--file", destination.path] + compression.arguments
+        try await runCommand(arguments, currentDirectoryURL: nil)
+    }
+
+    func importDatabase(_ projectName: String, from source: URL) async throws(DDEVError) {
+        try await runCommand(["import-db", projectName, "--file", source.path], currentDirectoryURL: nil)
+    }
+
+    /// Takes no project-name argument, like `restore` - always the current-working-directory
+    /// project, hence `approot`. `--target` is left at ddev's own default (the project's first
+    /// configured upload dir), per this map's file-picker-UX decision.
+    func importFiles(approot: String, from source: URL) async throws(DDEVError) {
+        try await runCommand(["import-files", "--source", source.path], currentDirectoryURL: URL(fileURLWithPath: approot, isDirectory: true))
+    }
+
+    func checkDatabaseMatch(approot: String) async throws(DDEVError) -> String {
+        try await runDiagnostic(["utility", "check-db-match"], approot: approot)
+    }
+
+    func volumeDatabaseVersion(approot: String) async throws(DDEVError) -> String {
+        try await runDiagnostic(["utility", "get-volume-db-version"], approot: approot)
+    }
+
+    /// Shared shape for the fallible database commands: exit code decides success/failure, output
+    /// is otherwise discarded - matches `runLifecycleCommand`'s convention.
+    private func runCommand(_ arguments: [String], currentDirectoryURL: URL?) async throws(DDEVError) {
+        guard let path = await pathResolver.resolve() else { throw .notInstalled }
+        let output: Shell.Output
+        do {
+            output = try await Shell.run(path, arguments, currentDirectoryURL: currentDirectoryURL)
+        } catch {
+            throw .commandFailed(message: error.localizedDescription)
+        }
+        guard output.exitCode == 0 else {
+            throw .commandFailed(message: Self.failureMessage(from: output))
+        }
+    }
+
+    /// `check-db-match`/`get-volume-db-version` have no useful JSON mode for a single plain
+    /// sentence - run without `-j` and return the ANSI-stripped stdout text itself, matching
+    /// `logs`'s plain-text convention.
+    private func runDiagnostic(_ arguments: [String], approot: String) async throws(DDEVError) -> String {
+        guard let path = await pathResolver.resolve() else { throw .notInstalled }
+        let output: Shell.Output
+        do {
+            output = try await Shell.run(path, arguments, currentDirectoryURL: URL(fileURLWithPath: approot, isDirectory: true))
+        } catch {
+            throw .commandFailed(message: error.localizedDescription)
+        }
+        guard output.exitCode == 0 else {
+            throw .commandFailed(message: Self.failureMessage(from: output))
+        }
+        return Self.stripANSIEscapeCodes(output.stdout).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// A pre-execution fatal error is a single JSON log line on stderr; prefer its `msg` when present.
+    /// Family B commands (`export-db`/`import-db`/`import-files`) never produce that JSON line at
+    /// all - their stderr is the one real error sentence followed by Cobra's own multi-paragraph
+    /// `--help` usage dump, so that block is truncated off before returning the message.
     private static func failureMessage(from output: Shell.Output) -> String {
         if let fatalMessage = parseFatalLogMessage(output.stderr) {
             return fatalMessage
         }
-        let message = stripANSIEscapeCodes(output.stderr).trimmingCharacters(in: .whitespacesAndNewlines)
+        let stripped = stripANSIEscapeCodes(output.stderr).trimmingCharacters(in: .whitespacesAndNewlines)
+        let message = truncatingUsageBlock(from: stripped)
         return message.isEmpty ? "ddev exited with status \(output.exitCode)." : message
+    }
+
+    private static func truncatingUsageBlock(from message: String) -> String {
+        guard let range = message.range(of: "Usage:\n") else { return message }
+        return message[..<range.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private struct FatalLogLine: Decodable {
