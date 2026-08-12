@@ -3,32 +3,24 @@ import UniformTypeIdentifiers
 
 /// Launches a project's `approot` in the user's chosen terminal, optionally running a command.
 enum TerminalLauncher {
-    /// A third-party app identified by bundle identifier.
-    struct KnownApp: Identifiable, Sendable, Hashable {
-        let bundleIdentifier: String
-        let name: String
-        var id: String { bundleIdentifier }
-    }
-
     /// Only terminals confirmed to open a folder document already `cd`'d into it.
-    static let knownTerminals: [KnownApp] = [
-        KnownApp(bundleIdentifier: "com.apple.Terminal", name: "Terminal"),
-        KnownApp(bundleIdentifier: "com.googlecode.iterm2", name: "iTerm2"),
-        KnownApp(bundleIdentifier: "com.mitchellh.ghostty", name: "Ghostty"),
-        KnownApp(bundleIdentifier: "dev.warp.Warp-Stable", name: "Warp")
-    ]
+    static let apps = SelectableExternalApp(
+        knownApps: [
+            KnownApp(bundleIdentifier: "com.apple.Terminal", name: "Terminal"),
+            KnownApp(bundleIdentifier: "com.googlecode.iterm2", name: "iTerm2"),
+            KnownApp(bundleIdentifier: "com.mitchellh.ghostty", name: "Ghostty"),
+            KnownApp(bundleIdentifier: "dev.warp.Warp-Stable", name: "Warp")
+        ],
+        // Key kept as `OpenInService.*` - renaming the type shouldn't reset a user's saved choice.
+        defaultsKey: "OpenInService.selectedTerminalBundleID"
+    )
 
-    static var installedTerminals: [KnownApp] {
-        knownTerminals.filter { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.bundleIdentifier) != nil }
-    }
-
-    /// Key kept as `OpenInService.*` - renaming the type shouldn't reset a user's saved choice.
-    private static let selectedTerminalDefaultsKey = "OpenInService.selectedTerminalBundleID"
+    static var installedTerminals: [KnownApp] { apps.installedApps }
 
     /// `nil` means auto-detect the OS default, not unset.
     static var selectedTerminalBundleID: String? {
-        get { UserDefaults.standard.string(forKey: selectedTerminalDefaultsKey) }
-        set { UserDefaults.standard.set(newValue, forKey: selectedTerminalDefaultsKey) }
+        get { apps.selectedBundleID }
+        set { apps.selectedBundleID = newValue }
     }
 
     static func open(path: String, appOpener: AppOpening = LiveAppOpener()) throws(LaunchError) {
@@ -160,7 +152,7 @@ enum TerminalLauncher {
     private static func resolveTerminalURL() throws(LaunchError) -> URL {
         if let bundleID = selectedTerminalBundleID {
             guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
-                let name = knownTerminals.first { $0.bundleIdentifier == bundleID }?.name ?? "The selected terminal"
+                let name = apps.name(forBundleID: bundleID) ?? "The selected terminal"
                 throw .selectedTerminalNotFound(name: name)
             }
             return url
@@ -169,7 +161,7 @@ enum TerminalLauncher {
         // Falls back to Terminal.app unless LaunchServices' default is itself a known terminal.
         if let detectedURL = NSWorkspace.shared.urlForApplication(toOpen: .shellScript),
            let detectedBundleID = Bundle(url: detectedURL)?.bundleIdentifier,
-           knownTerminals.contains(where: { $0.bundleIdentifier == detectedBundleID }) {
+           apps.isKnown(bundleIdentifier: detectedBundleID) {
             return detectedURL
         }
         guard let fallbackURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else {
