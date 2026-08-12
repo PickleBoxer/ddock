@@ -49,6 +49,16 @@ final class ProjectStore {
     func stop(for id: DDEVProject.ID) async { await perform(.stop, for: id) }
     func restart(for id: DDEVProject.ID) async { await perform(.restart, for: id) }
 
+    func launchGUIClient(_ command: String, at approot: String) async {
+        await ddevService.launchGUIClient(command, at: approot)
+    }
+
+    /// Used by Finder Sync's "info" action, which may run before any window has fetched the list.
+    func project(withApproot approot: String) async -> DDEVProject? {
+        await fetchProjects()
+        return projects.first { $0.approot == approot }
+    }
+
     private func perform(_ command: DDEVService.LifecycleCommand, for id: DDEVProject.ID) async {
         await operationTracker.performAction(id, action: {
             () async throws(DDEVServiceError) in try await ddevService.perform(command, for: id)

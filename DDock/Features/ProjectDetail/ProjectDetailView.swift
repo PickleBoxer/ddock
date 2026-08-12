@@ -13,7 +13,6 @@ struct ProjectDetailView: View {
 
     let store: ProjectStore
     let projectName: String
-    let ddevService: DDEVService
     @Environment(\.openWindow) private var openWindow
     @State private var openInError: LaunchError?
     /// Separate from `store.isRefreshingDetail(for:)`, which is also true for background fetches -
@@ -178,7 +177,7 @@ struct ProjectDetailView: View {
                 servicesList(services: detail.services)
             case .database:
                 if let db = detail.databaseInfo {
-                    DatabaseDetailView(db: db, approot: detail.approot, ddevService: ddevService)
+                    DatabaseDetailView(db: db, approot: detail.approot, store: store)
                 }
             case .urls:
                 ProjectURLsDetailView(urls: detail.urls)

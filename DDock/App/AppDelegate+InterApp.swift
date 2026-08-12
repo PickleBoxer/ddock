@@ -34,10 +34,11 @@ extension AppDelegate {
     /// Falls back to `ddev describe` if the folder isn't yet known to `ddev list`.
     private func handleInfoAction(path: String) async {
         do {
-            let projects = try await container.ddevService.fetchProjects()
-            if let project = projects.first(where: { $0.approot == path }) {
+            if let project = await projectStore.project(withApproot: path) {
                 openWindow?(id: WindowID.projectDetail, value: project.id)
                 NSApp.activateAfterOpeningWindow()
+            } else if let error = projectStore.error {
+                presentError(error)
             } else {
                 try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.describe, at: path)
             }

@@ -74,9 +74,7 @@ struct DDockApp: App {
         // Keyed, several open side by side - unlike the singleton Windows, closing one fully tears down its state.
         WindowGroup(id: WindowID.projectDetail, for: DDEVProject.ID.self) { $projectID in
             if let projectID {
-                ProjectDetailView(
-                    store: appDelegate.projectStore, projectName: projectID, ddevService: appDelegate.container.ddevService
-                )
+                ProjectDetailView(store: appDelegate.projectStore, projectName: projectID)
                     .frame(minWidth: 480, minHeight: 380)
                     .onAppear { appDelegate.dockWorthyWindowOpened() }
                     .onDisappear {
