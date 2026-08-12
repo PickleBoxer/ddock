@@ -2,7 +2,7 @@ import SwiftUI
 
 /// First-run setup: a 2-step detect-and-inform flow (tool checklist, then preferences), never blocking.
 struct OnboardingWizardView: View {
-    let container: Container
+    let toolchain: Toolchain
     var onDismiss: () -> Void
 
     @State private var step = 0
@@ -68,7 +68,7 @@ struct OnboardingWizardView: View {
         .padding()
         .frame(width: 460)
         .task {
-            let statuses = await container.toolchain.checkAll()
+            let statuses = await toolchain.checkAll()
             tools = [
                 Tool(name: "Homebrew", status: statuses.homebrew, installURL: URL(string: "https://brew.sh")!),
                 Tool(
