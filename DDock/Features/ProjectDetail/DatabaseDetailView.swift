@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 private enum DatabaseCategory: String, CaseIterable, Identifiable, Hashable {
-    case overview = "Overview"
+    case connection = "Connection"
     case snapshots = "Snapshots"
     case importExport = "Import & Export"
     case diagnostics = "Diagnostics"
@@ -11,7 +11,7 @@ private enum DatabaseCategory: String, CaseIterable, Identifiable, Hashable {
 
     var systemImage: String {
         switch self {
-        case .overview: "cylinder.fill"
+        case .connection: "key.fill"
         case .snapshots: "clock.arrow.circlepath"
         case .importExport: "arrow.up.arrow.down"
         case .diagnostics: "stethoscope"
@@ -35,25 +35,32 @@ struct DatabaseDetailView: View {
     let approot: String
     let store: any ProjectLifecycleControlling & DatabaseManaging
 
-    @State private var category: DatabaseCategory? = .overview
+    @State private var category: DatabaseCategory? = .connection
     @State private var compression: DDEV.ExportCompression = .gzip
     @State private var pendingAction: DatabaseDestructiveAction?
 
     var body: some View {
         NavigationSplitView {
             List(selection: $category) {
-                ForEach(DatabaseCategory.allCases) { cat in
+                identityRow
+                ForEach(DatabaseCategory.allCases.filter { $0 != .connection }) { cat in
                     Label(cat.rawValue, systemImage: cat.systemImage)
                         .tag(cat)
                 }
             }
+            .listStyle(.sidebar)
             .navigationSplitViewColumnWidth(min: 150, ideal: 170)
         } detail: {
-            Form {
-                categoryContent
+            VStack(spacing: 0) {
+                Form {
+                    categoryContent
+                }
+                .formStyle(.grouped)
+
+                Divider()
+                footer
             }
-            .formStyle(.grouped)
-            .navigationTitle((category ?? .overview).rawValue)
+            .navigationTitle((category ?? .connection).rawValue)
         }
         .navigationTitle("Database")
         .task(id: projectName) {
@@ -72,14 +79,21 @@ struct DatabaseDetailView: View {
         }
     }
 
+    /// Quick-connect actions (CLI + whichever GUI clients are installed) live here, always visible
+    /// regardless of which sidebar category is selected - not tucked inside the Connection page.
+    private var footer: some View {
+        HStack {
+            DatabaseLauncherButtons(databaseType: db.databaseType, approot: approot, store: store)
+            Spacer()
+        }
+        .padding(.horizontal, Theme.Spacing.md)
+        .padding(.vertical, Theme.Spacing.lg)
+    }
+
     @ViewBuilder
     private var categoryContent: some View {
-        switch category ?? .overview {
-        case .overview:
-            Section {
-                headerRow
-                DatabaseLauncherButtons(databaseType: db.databaseType, approot: approot, store: store)
-            }
+        switch category ?? .connection {
+        case .connection:
             Section {
                 copyableRow(label: "Host", value: "\(db.host):\(db.port)")
                 copyableRow(label: "Username", value: db.username)
@@ -104,36 +118,30 @@ struct DatabaseDetailView: View {
         }
     }
 
-    private var headerRow: some View {
-        HStack(spacing: 12) {
-            TintedIcon(systemImage: "cylinder.fill", tint: .orange, size: 44)
-            VStack(alignment: .leading, spacing: 4) {
+    /// A real List row, not a custom-styled header - shares the exact same insets, corner
+    /// radius, and selection material every other sidebar row gets for free, mirroring how
+    /// System Settings' network identity card is itself a selectable row, not separate chrome.
+    private var identityRow: some View {
+        HStack(alignment: .center, spacing: 10) {
+            TintedIcon(systemImage: "cylinder.fill", tint: .orange, size: 32)
+            VStack(alignment: .leading, spacing: 2) {
                 Text("Database")
-                    .font(.title2)
-                    .bold()
+                    .font(.headline)
                 Text("\(DatabaseClientLauncher.displayName(for: db.databaseType)) \(db.databaseVersion)")
-                    .font(.subheadline)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Spacer()
         }
-        .padding(.vertical, Theme.Spacing.sm)
+        .tag(DatabaseCategory.connection)
     }
 
+    /// Plain selectable text, no copy button - matching System Settings' own read-only value rows
+    /// (e.g. an IP address field), which rely on text selection rather than an explicit affordance.
     private func copyableRow(label: String, value: String) -> some View {
         LabeledContent(label) {
-            HStack(spacing: 6) {
-                Text(value)
-                    .font(.system(.body, design: .monospaced))
-                    .textSelection(.enabled)
-                Button {
-                    NSPasteboard.copy(value)
-                } label: {
-                    Image(systemName: "doc.on.doc")
-                }
-                .buttonStyle(.plain)
-                .help("Copy \(label)")
-            }
+            Text(value)
+                .font(.system(.body, design: .monospaced))
+                .textSelection(.enabled)
         }
     }
 
@@ -233,15 +241,38 @@ struct DatabaseDetailView: View {
 
     private var importContent: some View {
         Group {
-            Button {
-                presentImportDatabasePanel()
-            } label: {
-                Label("Import Database…", systemImage: "square.and.arrow.down")
+            actionRow(
+                title: "Import Database",
+                description: "Replace the live database with a SQL dump.",
+                buttonLabel: "Import…",
+                isPending: false,
+                action: presentImportDatabasePanel
+            )
+            actionRow(
+                title: "Import Files",
+                description: "Replace the project's upload directory.",
+                buttonLabel: "Import…",
+                isPending: false,
+                action: presentImportFilesPanel
+            )
+        }
+    }
+
+    /// Label-and-description on the left, a single action button on the right - matching System
+    /// Settings' own row style (e.g. "DHCP lease" / "Renew DHCP Lease").
+    private func actionRow(title: String, description: String, buttonLabel: String, isPending: Bool, action: @escaping () -> Void) -> some View {
+        LabeledContent {
+            if isPending {
+                ProgressView().controlSize(.small)
+            } else {
+                Button(buttonLabel, action: action)
             }
-            Button {
-                presentImportFilesPanel()
-            } label: {
-                Label("Import Files…", systemImage: "folder.badge.plus")
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(description)
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(.secondary)
             }
         }
     }
@@ -302,14 +333,14 @@ struct DatabaseDetailView: View {
         Group {
             diagnosticRow(
                 title: "Check DB Match",
-                systemImage: "checkmark.seal",
+                description: "Verify the database matches the project's configured type and version.",
                 kind: .checkDatabaseMatch
             ) {
                 Task { await store.checkDatabaseMatch(for: projectName, approot: approot) }
             }
             diagnosticRow(
-                title: "Get Volume DB Version",
-                systemImage: "info.circle",
+                title: "Volume DB Version",
+                description: "Read the database type and version found in the running container.",
                 kind: .volumeDatabaseVersion
             ) {
                 Task { await store.volumeDatabaseVersion(for: projectName, approot: approot) }
@@ -317,20 +348,21 @@ struct DatabaseDetailView: View {
         }
     }
 
-    private func diagnosticRow(title: String, systemImage: String, kind: DatabaseOperationID.Kind, action: @escaping () -> Void) -> some View {
+    private func diagnosticRow(title: String, description: String, kind: DatabaseOperationID.Kind, action: @escaping () -> Void) -> some View {
         let opID = DatabaseOperationID(projectID: projectName, kind: kind)
-        return VStack(alignment: .leading, spacing: 4) {
-            Button(action: action) {
-                if store.databaseOperationTracker.isPending(opID) {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Label(title, systemImage: systemImage)
-                }
-            }
+        return VStack(alignment: .leading, spacing: 6) {
+            actionRow(
+                title: title,
+                description: description,
+                buttonLabel: "Check",
+                isPending: store.databaseOperationTracker.isPending(opID),
+                action: action
+            )
             if let message = store.diagnosticsMessage(for: projectName, kind: kind) {
                 Text(message)
                     .font(Theme.Typography.caption)
                     .foregroundStyle(.secondary)
+                    .padding(.leading, 2)
             }
         }
     }

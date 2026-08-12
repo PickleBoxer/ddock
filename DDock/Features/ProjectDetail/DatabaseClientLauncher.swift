@@ -93,7 +93,8 @@ struct DatabaseLauncherButtons: View {
                     Label(cli.label, systemImage: "terminal")
                 }
                 .buttonStyle(.bordered)
-                .controlSize(.small)
+                .controlSize(.large)
+                .buttonBorderShape(.roundedRectangle)
             }
 
             ForEach(DatabaseClientLauncher.installedGUIApps(for: databaseType)) { app in
@@ -103,7 +104,8 @@ struct DatabaseLauncherButtons: View {
                     Label(app.name, systemImage: app.systemImage)
                 }
                 .buttonStyle(.bordered)
-                .controlSize(.small)
+                .controlSize(.large)
+                .buttonBorderShape(.roundedRectangle)
             }
         }
         .openInErrorAlert($openInError)
