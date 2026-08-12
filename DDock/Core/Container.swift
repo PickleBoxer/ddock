@@ -37,8 +37,8 @@ struct Container {
         ddev = DDEV(pathResolver: ddevPathResolver)
         toolchain = Toolchain(
             ddev: ddev,
-            dockerPathResolver: dockerPathResolver,
-            homebrewPathResolver: homebrewPathResolver
+            docker: Docker(pathResolver: dockerPathResolver),
+            homebrew: Homebrew(pathResolver: homebrewPathResolver)
         )
     }
 }

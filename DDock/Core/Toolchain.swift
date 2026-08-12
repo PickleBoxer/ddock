@@ -28,30 +28,20 @@ final class Toolchain {
     }
 
     private let ddev: DDEV
-    private let dockerPathResolver: ExecutablePathResolver
-    private let homebrewPathResolver: ExecutablePathResolver
+    private let docker: Docker
+    private let homebrew: Homebrew
 
-    init(
-        ddev: DDEV,
-        dockerPathResolver: ExecutablePathResolver,
-        homebrewPathResolver: ExecutablePathResolver
-    ) {
+    init(ddev: DDEV, docker: Docker, homebrew: Homebrew) {
         self.ddev = ddev
-        self.dockerPathResolver = dockerPathResolver
-        self.homebrewPathResolver = homebrewPathResolver
+        self.docker = docker
+        self.homebrew = homebrew
     }
 
     func status(_ tool: Tool) async -> ToolStatus {
         switch tool {
-        case .ddev:
-            return await ddev.status()
-        case .homebrew:
-            return await homebrewPathResolver.resolve() != nil ? .ready : .notInstalled
-        case .docker:
-            // Reachability is always re-checked live, not cached.
-            guard let path = await dockerPathResolver.resolve() else { return .notInstalled }
-            let result = try? await Shell.run(path, ["version"])
-            return result?.exitCode == 0 ? .ready : .unreachable
+        case .ddev: await ddev.status()
+        case .docker: await docker.status()
+        case .homebrew: await homebrew.status()
         }
     }
 
