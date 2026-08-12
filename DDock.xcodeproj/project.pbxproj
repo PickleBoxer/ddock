@@ -133,8 +133,8 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				CE7E68363024C41900FED333 /* DDockFinderSync */,
 				994187C7E9180DAA2E1997D8 /* Shared */,
+				CE7E68363024C41900FED333 /* DDockFinderSync */,
 			);
 			name = DDockFinderSync;
 			packageProductDependencies = (
@@ -158,8 +158,8 @@
 				CE7E683B3024C41900FED333 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				CE9B756D30191E9900B298D3 /* DDock */,
 				994187C7E9180DAA2E1997D8 /* Shared */,
+				CE9B756D30191E9900B298D3 /* DDock */,
 			);
 			name = DDock;
 			packageProductDependencies = (

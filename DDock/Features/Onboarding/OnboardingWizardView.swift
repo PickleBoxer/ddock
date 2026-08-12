@@ -6,18 +6,11 @@ struct OnboardingWizardView: View {
     var onDismiss: () -> Void
 
     @State private var step = 0
-    @State private var tools: [Tool]?
+    @State private var statuses: AllToolStatuses?
     @State private var editorTerminalState = EditorTerminalState()
     @State private var projectFoldersState = ProjectFoldersState()
 
     private let contentWidth: CGFloat = 360
-
-    private struct Tool: Identifiable {
-        let id = UUID()
-        let name: String
-        let status: ToolStatus
-        let installURL: URL
-    }
 
     var body: some View {
         VStack(spacing: 20) {
@@ -34,11 +27,11 @@ struct OnboardingWizardView: View {
                 .multilineTextAlignment(.center)
             }
 
-            if let tools {
+            if let statuses {
                 Text("Step \(step + 1) of 2").font(.caption).foregroundStyle(.tertiary)
 
                 if step == 0 {
-                    toolsStep(tools)
+                    toolsStep(statuses)
                 } else {
                     preferencesStep
                 }
@@ -68,46 +61,37 @@ struct OnboardingWizardView: View {
         .padding()
         .frame(width: 460)
         .task {
-            let statuses = await toolchain.checkAll()
-            tools = [
-                Tool(name: "Homebrew", status: statuses.homebrew, installURL: URL(string: "https://brew.sh")!),
-                Tool(
-                    name: "Docker",
-                    status: statuses.docker,
-                    installURL: URL(string: "https://www.docker.com/products/docker-desktop")!
-                ),
-                Tool(name: "DDEV", status: statuses.ddev, installURL: URL(string: "https://ddev.com/get-started")!)
-            ]
+            statuses = await toolchain.checkAll()
         }
     }
 
-    private func toolsStep(_ tools: [Tool]) -> some View {
+    private func toolsStep(_ statuses: AllToolStatuses) -> some View {
         VStack(spacing: 8) {
-            ForEach(tools) { tool in
-                toolRow(tool)
+            ForEach(Toolchain.Tool.allCases, id: \.self) { tool in
+                toolRow(tool, status: statuses.status(for: tool))
             }
         }
         .frame(width: contentWidth)
     }
 
     @ViewBuilder
-    private func toolRow(_ tool: Tool) -> some View {
-        let needsAction = tool.status != .ready
+    private func toolRow(_ tool: Toolchain.Tool, status: ToolStatus) -> some View {
+        let needsAction = status != .ready
 
         HStack {
-            Image(systemName: tool.status.symbolName)
-                .foregroundStyle(tool.status.tint)
+            Image(systemName: status.symbolName)
+                .foregroundStyle(status.tint)
                 .font(needsAction ? .title3 : .body)
             VStack(alignment: .leading, spacing: 1) {
-                Text(tool.name).fontWeight(needsAction ? .semibold : .regular)
-                Text(tool.status.caption)
+                Text(tool.displayName).fontWeight(needsAction ? .semibold : .regular)
+                Text(status.caption)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
             if needsAction {
                 Link(destination: tool.installURL) {
-                    Text(tool.status == .unreachable ? "Open" : "Install…")
+                    Text(status == .unreachable ? "Open" : "Install…")
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
@@ -153,28 +137,6 @@ struct OnboardingWizardView: View {
     }
 }
 
-private extension ToolStatus {
-    var symbolName: String {
-        switch self {
-        case .ready: "checkmark.circle.fill"
-        case .unreachable: "exclamationmark.triangle.fill"
-        case .notInstalled: "xmark.circle.fill"
-        }
-    }
-
-    var tint: Color {
-        switch self {
-        case .ready: .green
-        case .unreachable: .yellow
-        case .notInstalled: .secondary
-        }
-    }
-
-    var caption: String {
-        switch self {
-        case .ready: "Ready"
-        case .unreachable: "Installed, but not running"
-        case .notInstalled: "Not installed"
-        }
-    }
+#Preview {
+    OnboardingWizardView(toolchain: Container().toolchain, onDismiss: {})
 }

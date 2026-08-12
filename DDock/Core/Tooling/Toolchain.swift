@@ -11,10 +11,27 @@ enum ToolStatus: Sendable {
 ///
 /// `final class`, not `struct`: cached resolver state must stay consistent across holders.
 final class Toolchain {
-    enum Tool {
-        case ddev
-        case docker
+    enum Tool: CaseIterable, Hashable {
         case homebrew
+        case docker
+        case ddev
+
+        /// Declaration order doubles as onboarding's display order - each tool depends on the one before it.
+        var displayName: String {
+            switch self {
+            case .homebrew: "Homebrew"
+            case .docker: "Docker"
+            case .ddev: "DDEV"
+            }
+        }
+
+        var installURL: URL {
+            switch self {
+            case .homebrew: URL(string: "https://brew.sh")!
+            case .docker: URL(string: "https://www.docker.com/products/docker-desktop")!
+            case .ddev: URL(string: "https://ddev.com/get-started")!
+            }
+        }
     }
 
     private let ddevPathResolver: ExecutablePathResolver
@@ -57,4 +74,12 @@ struct AllToolStatuses: Sendable {
     let ddev: ToolStatus
     let homebrew: ToolStatus
     let docker: ToolStatus
+
+    func status(for tool: Toolchain.Tool) -> ToolStatus {
+        switch tool {
+        case .homebrew: homebrew
+        case .docker: docker
+        case .ddev: ddev
+        }
+    }
 }

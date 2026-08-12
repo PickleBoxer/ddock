@@ -29,8 +29,7 @@ struct DDockApp: App {
         Window("Project List", id: WindowID.projectList) {
             ListView(store: appDelegate.projectStore)
                 .frame(minWidth: 620, minHeight: 420)
-                .onAppear { appDelegate.dockWorthyWindowOpened() }
-                .onDisappear { appDelegate.dockWorthyWindowClosed() }
+                .dockWorthyWindow(appDelegate)
                 .task { await appDelegate.projectStore.fetchProjects() }
                 .refreshOnAppActivation { await appDelegate.projectStore.fetchProjects() }
         }
@@ -76,11 +75,8 @@ struct DDockApp: App {
             if let projectID {
                 ProjectDetailView(store: appDelegate.projectStore, projectName: projectID)
                     .frame(minWidth: 480, minHeight: 380)
-                    .onAppear { appDelegate.dockWorthyWindowOpened() }
-                    .onDisappear {
-                        appDelegate.dockWorthyWindowClosed()
-                        appDelegate.projectStore.evictDetail(for: projectID)
-                    }
+                    .dockWorthyWindow(appDelegate)
+                    .onDisappear { appDelegate.projectStore.evictDetail(for: projectID) }
             }
         }
         .windowResizability(.contentMinSize)
@@ -95,8 +91,7 @@ struct DDockApp: App {
                     selectedService: request.selectedService, ddevService: appDelegate.container.ddevService
                 )
                 .frame(minWidth: 560, minHeight: 420)
-                .onAppear { appDelegate.dockWorthyWindowOpened() }
-                .onDisappear { appDelegate.dockWorthyWindowClosed() }
+                .dockWorthyWindow(appDelegate)
             }
         }
         .windowResizability(.contentMinSize)

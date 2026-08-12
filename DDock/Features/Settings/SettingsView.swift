@@ -88,23 +88,19 @@ private struct GeneralSection: View {
     let toolchain: Toolchain
     var onRunOnboarding: () -> Void
 
-    @State private var isDDEVInstalled = false
-    @State private var isChecking = true
+    @State private var ddevStatus: ToolStatus?
     @State private var isLaunchAtLoginEnabled = LaunchAtLoginService.isEnabled
     @State private var launchAtLoginError: String?
 
     var body: some View {
         Group {
             LabeledContent("DDEV") {
-                if isChecking {
+                if let ddevStatus {
+                    Label(ddevStatus.caption, systemImage: ddevStatus.symbolName)
+                        .foregroundStyle(ddevStatus.tint)
+                } else {
                     ProgressView()
                         .controlSize(.small)
-                } else {
-                    Label(
-                        isDDEVInstalled ? "Installed" : "Not Found",
-                        systemImage: isDDEVInstalled ? "checkmark.circle.fill" : "xmark.circle.fill"
-                    )
-                    .foregroundStyle(isDDEVInstalled ? Theme.Colors.success : Theme.Colors.error)
                 }
             }
 
@@ -118,8 +114,7 @@ private struct GeneralSection: View {
             }
         }
         .task {
-            isDDEVInstalled = await toolchain.status(.ddev) == .ready
-            isChecking = false
+            ddevStatus = await toolchain.status(.ddev)
         }
     }
 
@@ -137,6 +132,14 @@ private struct GeneralSection: View {
             }
         )
     }
+}
+
+#Preview {
+    Form {
+        GeneralSection(toolchain: Container().toolchain, onRunOnboarding: {})
+    }
+    .formStyle(.grouped)
+    .frame(width: 380)
 }
 
 private struct IntegrationsSection: View {
