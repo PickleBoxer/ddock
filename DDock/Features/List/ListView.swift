@@ -68,26 +68,11 @@ struct ListView: View {
     private func rowMenu(for project: DDEVProject) -> some View {
         ProjectActionMenu.lifecycle(for: project, store: store)
         Divider()
+        ProjectActionMenu.debug(for: project, openInError: $openInError)
+        Divider()
         ProjectActionMenu.openIn(for: project, openInError: $openInError)
         Divider()
-        copyMenu(for: project)
-    }
-
-    /// Copies `location`, not `approot` - the shortened path is what the row actually shows.
-    @ViewBuilder
-    private func copyMenu(for project: DDEVProject) -> some View {
-        Button {
-            NSPasteboard.copy(project.location)
-        } label: {
-            Label("Copy Location", systemImage: "doc.on.doc")
-        }
-        if let url = project.primaryURL, !url.isEmpty {
-            Button {
-                NSPasteboard.copy(url)
-            } label: {
-                Label("Copy Domain", systemImage: "doc.on.doc")
-            }
-        }
+        ProjectActionMenu.copy(for: project)
     }
 
     /// Padding lives inside each label - `.accessoryBar`'s hover background wraps the label's own

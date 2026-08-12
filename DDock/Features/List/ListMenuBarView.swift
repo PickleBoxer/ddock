@@ -16,7 +16,7 @@ struct ListMenuBarView: View {
     @State private var hoveringFooterItem: FooterItem?
 
     private enum FooterItem {
-        case tui, selfUpgrade, projectList, settings, about, quit
+        case tui, selfUpgrade, portDiagnose, projectList, settings, about, quit
     }
 
     /// Horizontal inset is set per title/row/divider/footer item rather than on a wrapping
@@ -152,9 +152,11 @@ struct ListMenuBarView: View {
     private func rowMenu(for project: DDEVProject) -> some View {
         ProjectActionMenu.lifecycle(for: project, store: store)
         Divider()
-        Button("View Project Details", systemImage: "info.circle") { openProjectDetail(project) }
+        ProjectActionMenu.debug(for: project, openInError: $openInError)
         Divider()
         ProjectActionMenu.openIn(for: project, openInError: $openInError)
+        Divider()
+        ProjectActionMenu.copy(for: project)
     }
 
     private func openProjectDetail(_ project: DDEVProject) {
@@ -176,6 +178,10 @@ struct ListMenuBarView: View {
                 "Self-Upgrade DDEV", systemImage: "arrow.triangle.2.circlepath", item: .selfUpgrade,
                 action: openSelfUpgrade
             )
+            footerRow(
+                "Port Diagnose", systemImage: "network.badge.shield.half.filled", item: .portDiagnose,
+                action: openPortDiagnose
+            )
         }
         .font(.callout)
         .buttonStyle(.plain)
@@ -190,6 +196,12 @@ struct ListMenuBarView: View {
     private func openSelfUpgrade() {
         $openInError.capturingError { () throws(LaunchError) in
             try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.selfUpgrade, at: URL.homeDirectory.path)
+        }
+    }
+
+    private func openPortDiagnose() {
+        $openInError.capturingError { () throws(LaunchError) in
+            try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.portDiagnose, at: URL.homeDirectory.path)
         }
     }
 

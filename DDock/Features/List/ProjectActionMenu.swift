@@ -22,4 +22,44 @@ enum ProjectActionMenu {
     static func openIn(for project: DDEVProject, openInError: Binding<LaunchError?>) -> some View {
         OpenInActionSet.menuItems(for: project, openInError: openInError)
     }
+
+    /// Each diagnostic just prints text meant to be read, so it's handed to the user's terminal
+    /// rather than captured - the same treatment `config`/`describe` already get.
+    @ViewBuilder
+    static func debug(for project: DDEVProject, openInError: Binding<LaunchError?>) -> some View {
+        Menu("Debug", systemImage: "stethoscope") {
+            debugButton("Diagnose", command: DDEVTerminalCommand.ProjectDiagnostic.diagnose, project: project, openInError: openInError)
+            debugButton("Xdebug Diagnose", command: DDEVTerminalCommand.ProjectDiagnostic.xdebugDiagnose, project: project, openInError: openInError)
+            debugButton("Mutagen Diagnose", command: DDEVTerminalCommand.ProjectDiagnostic.mutagenDiagnose, project: project, openInError: openInError)
+            debugButton("TLS Diagnose", command: DDEVTerminalCommand.ProjectDiagnostic.tlsDiagnose, project: project, openInError: openInError)
+            debugButton("Compose Config", command: DDEVTerminalCommand.ProjectDiagnostic.composeConfig, project: project, openInError: openInError)
+        }
+    }
+
+    private static func debugButton(
+        _ title: String, command: String, project: DDEVProject, openInError: Binding<LaunchError?>
+    ) -> some View {
+        Button(title) {
+            openInError.capturingError { () throws(LaunchError) in
+                try TerminalLauncher.open(runningCommand: command, at: project.approot)
+            }
+        }
+    }
+
+    /// Copies `location`, not `approot` - the shortened path is what the row actually shows.
+    @ViewBuilder
+    static func copy(for project: DDEVProject) -> some View {
+        Button {
+            NSPasteboard.copy(project.location)
+        } label: {
+            Label("Copy Location", systemImage: "doc.on.doc")
+        }
+        if let url = project.primaryURL, !url.isEmpty {
+            Button {
+                NSPasteboard.copy(url)
+            } label: {
+                Label("Copy Domain", systemImage: "doc.on.doc")
+            }
+        }
+    }
 }

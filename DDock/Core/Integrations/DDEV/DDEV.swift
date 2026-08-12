@@ -22,12 +22,26 @@ extension DDEVError: LocalizedError {
 
 /// `ddev` invocations handed to the user's own terminal instead of run through `Shell` - `config`'s
 /// wizard is interactive, `describe`'s fallback output is meant to be read directly, `tui` is a
-/// full interactive dashboard, and `self-upgrade` just prints instructions meant to be read.
+/// full interactive dashboard, and the `utility`/`self-upgrade` commands just print diagnostic or
+/// instructional text meant to be read.
 enum DDEVTerminalCommand {
     static let config = "ddev config"
     static let describe = "ddev describe"
     static let tui = "ddev tui"
     static let selfUpgrade = "ddev self-upgrade"
+
+    /// Run with the project's `approot` as the working directory, so `ddev` picks it up as the
+    /// current project without needing its name passed explicitly.
+    enum ProjectDiagnostic {
+        static let diagnose = "ddev utility diagnose"
+        static let xdebugDiagnose = "ddev utility xdebug-diagnose"
+        static let mutagenDiagnose = "ddev utility mutagen-diagnose"
+        static let tlsDiagnose = "ddev utility tls-diagnose"
+        static let composeConfig = "ddev utility compose-config"
+    }
+
+    /// Not tied to any one project - run from the user's home directory.
+    static let portDiagnose = "ddev utility port-diagnose"
 }
 
 /// `ddev`'s execution surface - a seam so `ProjectStore` and `OperationTracker` depend on this
