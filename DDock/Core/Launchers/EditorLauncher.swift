@@ -2,9 +2,11 @@ import AppKit
 
 /// Launches a project's `approot` in the user's chosen code editor.
 enum EditorLauncher {
-    /// Cursor's bundle ID is tied to a discontinued build tool (ToDesktop) and may change.
+    /// PhpStorm leads the list - DDEV's own projects are mostly PHP. Cursor's bundle ID is tied to a
+    /// discontinued build tool (ToDesktop) and may change.
     static let apps = SelectableExternalApp(
         knownApps: [
+            KnownApp(bundleIdentifier: "com.jetbrains.PhpStorm", name: "PhpStorm"),
             KnownApp(bundleIdentifier: "com.microsoft.VSCode", name: "Visual Studio Code"),
             KnownApp(bundleIdentifier: "com.microsoft.VSCodeInsiders", name: "Visual Studio Code Insiders"),
             KnownApp(bundleIdentifier: "com.todesktop.230313mzl4w4u92", name: "Cursor"),
@@ -26,6 +28,12 @@ enum EditorLauncher {
     static var selectedEditorBundleID: String? {
         get { apps.selectedBundleID }
         set { apps.selectedBundleID = newValue }
+    }
+
+    /// Lets the user add an editor DDock doesn't curate by default (e.g. a JetBrains Toolbox shim).
+    @MainActor
+    static func chooseCustomEditor() -> KnownApp? {
+        apps.chooseCustomApp()
     }
 
     static func open(path: String) throws(LaunchError) {

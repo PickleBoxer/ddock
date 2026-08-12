@@ -151,12 +151,23 @@ private struct AppsSection: View {
     var body: some View {
         Group {
             // A stored editor that's since been uninstalled matches no tag, so nothing shows selected.
-            Picker("Default Editor", selection: $preference.editorBundleID) {
-                ForEach(installedEditors) { editor in
-                    Text(editor.name).tag(editor.bundleIdentifier as String?)
+            LabeledContent("Default Editor") {
+                HStack {
+                    Picker("", selection: $preference.editorBundleID) {
+                        ForEach(installedEditors) { editor in
+                            Text(editor.name).tag(editor.bundleIdentifier as String?)
+                        }
+                    }
+                    .labelsHidden()
+                    .disabled(installedEditors.isEmpty)
+
+                    Button("Add…") {
+                        if let editor = EditorLauncher.chooseCustomEditor() {
+                            preference.editorBundleID = editor.bundleIdentifier
+                        }
+                    }
                 }
             }
-            .disabled(installedEditors.isEmpty)
 
             if installedEditors.isEmpty {
                 Text("No supported editors found")
@@ -173,6 +184,14 @@ private struct AppsSection: View {
             }
         }
     }
+}
+
+#Preview {
+    Form {
+        AppsSection()
+    }
+    .formStyle(.grouped)
+    .frame(width: 380)
 }
 
 private struct ProjectsSection: View {
