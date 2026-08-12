@@ -2,7 +2,7 @@ import SwiftUI
 
 private enum SettingsGroup: String, CaseIterable, Identifiable {
     case general = "General"
-    case integrations = "Integrations"
+    case apps = "Apps"
     case projects = "Projects"
 
     var id: String { rawValue }
@@ -10,7 +10,7 @@ private enum SettingsGroup: String, CaseIterable, Identifiable {
     var systemImage: String {
         switch self {
         case .general: "gearshape"
-        case .integrations: "puzzlepiece.extension"
+        case .apps: "app"
         case .projects: "folder"
         }
     }
@@ -41,8 +41,8 @@ struct SettingsView: View {
                 switch selectedGroup {
                 case .general:
                     GeneralSection(toolchain: toolchain, onRunOnboarding: onRunOnboarding)
-                case .integrations:
-                    IntegrationsSection()
+                case .apps:
+                    AppsSection()
                 case .projects:
                     ProjectsSection()
                 }
@@ -142,7 +142,7 @@ private struct GeneralSection: View {
     .frame(width: 380)
 }
 
-private struct IntegrationsSection: View {
+private struct AppsSection: View {
     @State private var preference = EditorTerminalState()
 
     private var installedEditors: [EditorLauncher.KnownApp] { EditorLauncher.installedEditors }
