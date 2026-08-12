@@ -35,6 +35,17 @@ final class DDEV: ToolIntegration {
         self.pathResolver = pathResolver
     }
 
+    static func live() -> DDEV {
+        DDEV(pathResolver: ExecutablePathResolver(
+            commonPaths: [
+                "/opt/homebrew/bin/ddev",  // Apple Silicon Homebrew
+                "/usr/local/bin/ddev",     // Intel Mac Homebrew / Manual
+                "/opt/local/bin/ddev"      // MacPorts
+            ],
+            toolName: "ddev"
+        ))
+    }
+
     func status() async -> ToolStatus {
         await pathResolver.resolve() != nil ? .ready : .notInstalled
     }

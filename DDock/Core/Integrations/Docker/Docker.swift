@@ -9,6 +9,18 @@ struct Docker: ToolIntegration {
         self.pathResolver = pathResolver
     }
 
+    static func live() -> Docker {
+        Docker(pathResolver: ExecutablePathResolver(
+            commonPaths: [
+                "/opt/homebrew/bin/docker",  // Apple Silicon Homebrew
+                "/usr/local/bin/docker",     // Intel Mac Homebrew
+                "/opt/local/bin/docker",     // MacPorts
+                FileManager.default.homeDirectoryForCurrentUser.appending(path: ".orbstack/bin/docker").path
+            ],
+            toolName: "docker"
+        ))
+    }
+
     /// Always re-checked live, not cached - the CLI can be present while the daemon is down.
     func status() async -> ToolStatus {
         guard let path = await pathResolver.resolve() else { return .notInstalled }

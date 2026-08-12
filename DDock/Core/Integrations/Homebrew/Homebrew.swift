@@ -9,6 +9,17 @@ struct Homebrew: ToolIntegration {
         self.pathResolver = pathResolver
     }
 
+    static func live() -> Homebrew {
+        Homebrew(pathResolver: ExecutablePathResolver(
+            commonPaths: [
+                "/opt/homebrew/bin/brew",  // Apple Silicon Homebrew
+                "/usr/local/bin/brew",     // Intel Mac Homebrew
+                "/opt/local/bin/brew"      // MacPorts
+            ],
+            toolName: "brew"
+        ))
+    }
+
     func status() async -> ToolStatus {
         await pathResolver.resolve() != nil ? .ready : .notInstalled
     }
