@@ -168,11 +168,19 @@ struct ListView: View {
                 }
             }
         } else if store.projects.isEmpty {
-            ContentUnavailableView(
-                "No Projects",
-                systemImage: "shippingbox",
-                description: Text("DDEV projects will appear here once you have some set up.")
-            )
+            ContentUnavailableView {
+                Label {
+                    Text("No Projects")
+                } icon: {
+                    Image("logo-ddev")
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 48, height: 48)
+                        .foregroundStyle(.secondary)
+                }
+            } description: {
+                Text("DDEV projects will appear here once you have some set up.")
+            }
         } else if filteredProjects.isEmpty {
             ContentUnavailableView.search(text: searchText)
         } else {

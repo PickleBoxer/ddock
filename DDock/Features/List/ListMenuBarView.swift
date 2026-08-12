@@ -54,9 +54,18 @@ struct ListMenuBarView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if store.projects.isEmpty {
             VStack(spacing: 6) {
-                Image(systemName: store.error?.symbolName ?? "shippingbox")
-                    .font(.title2)
-                    .foregroundStyle(.secondary)
+                Group {
+                    if let error = store.error {
+                        Image(systemName: error.symbolName)
+                            .font(.title2)
+                    } else {
+                        Image("logo-ddev")
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(width: 20, height: 20)
+                    }
+                }
+                .foregroundStyle(.secondary)
                 Text(store.error?.localizedDescription ?? "No DDEV projects found")
                     .font(.caption)
                     .foregroundStyle(.secondary)

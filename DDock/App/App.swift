@@ -12,7 +12,9 @@ struct DDockApp: App {
         let _ = { appDelegate.openWindow = openWindow }()
 
         // `.window`, not `.menu`: hosts a scrollable list with context menus, which NSMenu can't.
-        MenuBarExtra("DDock", image: "logo-ddev") {
+        // MenuBarExtra's label ignores .resizable()/.frame() on custom images and renders the
+        // NSImage at its native size, so the NSImage itself is pre-scaled before wrapping it.
+        MenuBarExtra {
             ListMenuBarView(
                 store: appDelegate.projectStore,
                 openProjectList: { openWindow(id: WindowID.projectList); NSApp.activateAfterOpeningWindow() },
@@ -20,6 +22,8 @@ struct DDockApp: App {
                 openAbout: { openWindow(id: WindowID.about); NSApp.activateAfterOpeningWindow() },
                 quit: { NSApp.terminate(nil) }
             )
+        } label: {
+            Image(nsImage: .menuBarIcon)
         }
         .menuBarExtraStyle(.window)
         .handlesExternalEvents(matching: [])
@@ -98,5 +102,20 @@ struct DDockApp: App {
         .defaultSize(width: 560, height: 420)
         .defaultLaunchBehavior(.suppressed)
         .handlesExternalEvents(matching: [])
+    }
+}
+
+private extension NSImage {
+    // MenuBarExtra's label renders custom images at their native NSImage size, ignoring any
+    // .resizable()/.frame() modifiers applied in SwiftUI, so the NSImage itself must be pre-scaled.
+    // Copied first: NSImage(named:) returns a shared cached instance also used elsewhere
+    // (e.g. ProjectDetailView's framework logo), so mutating it in place would resize that too.
+    static var menuBarIcon: NSImage {
+        guard let source = NSImage(named: "logo-ddev"), let image = source.copy() as? NSImage else {
+            return NSImage()
+        }
+        let height: CGFloat = 18
+        image.size = NSSize(width: height * image.size.width / image.size.height, height: height)
+        return image
     }
 }
