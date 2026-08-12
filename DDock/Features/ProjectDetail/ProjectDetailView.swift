@@ -204,35 +204,8 @@ struct ProjectDetailView: View {
     @ViewBuilder
     private func quickActionsBar(for summary: any DDEVProjectSummary) -> some View {
         HStack(spacing: 12) {
-            if summary.isRunning, let url = summary.primaryURL, !url.isEmpty {
-                quickActionButton(title: "Launch in Browser", systemImage: "safari") {
-                    WorkspaceLauncher.openInBrowser(urlString: url)
-                }
-            }
-            quickActionButton(title: "Terminal", systemImage: "terminal") {
-                $openInError.capturingError { () throws(LaunchError) in try TerminalLauncher.open(path: summary.approot) }
-            }
-            quickActionButton(title: "Finder", systemImage: "folder") {
-                WorkspaceLauncher.openInFinder(path: summary.approot)
-            }
-            quickActionButton(title: "Editor", systemImage: "chevron.left.forwardslash.chevron.right") {
-                $openInError.capturingError { () throws(LaunchError) in try EditorLauncher.open(path: summary.approot) }
-            }
+            OpenInActionSet.labeledButtons(for: summary, openInError: $openInError)
         }
-    }
-
-    private func quickActionButton(title: String, systemImage: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 4) {
-                Image(systemName: systemImage)
-                    .font(.title3)
-                Text(title)
-                    .font(.caption2)
-                    .multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.plain)
     }
 
     private func configurationSummary(for detail: DDEVProjectDetail) -> String {

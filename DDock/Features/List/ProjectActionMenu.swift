@@ -20,19 +20,6 @@ enum ProjectActionMenu {
 
     @ViewBuilder
     static func openIn(for project: DDEVProject, openInError: Binding<LaunchError?>) -> some View {
-        if project.isRunning, let url = project.primaryURL, !url.isEmpty {
-            Button("Launch in Browser", systemImage: "safari") {
-                WorkspaceLauncher.openInBrowser(urlString: url)
-            }
-        }
-        Button("Open in Terminal", systemImage: "terminal") {
-            openInError.capturingError { () throws(LaunchError) in try TerminalLauncher.open(path: project.approot) }
-        }
-        Button("Open in Finder", systemImage: "folder") {
-            WorkspaceLauncher.openInFinder(path: project.approot)
-        }
-        Button("Open in Editor", systemImage: "chevron.left.forwardslash.chevron.right") {
-            openInError.capturingError { () throws(LaunchError) in try EditorLauncher.open(path: project.approot) }
-        }
+        OpenInActionSet.menuItems(for: project, openInError: openInError)
     }
 }

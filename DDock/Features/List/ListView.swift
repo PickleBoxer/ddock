@@ -99,13 +99,13 @@ struct ListView: View {
                 openProjectDetail(project)
             }
             rowActionButton(title: "Open in Terminal", systemImage: "terminal") {
-                $openInError.capturingError { () throws(LaunchError) in try TerminalLauncher.open(path: project.approot) }
+                OpenInActionSet.perform(.terminal, approot: project.approot, openInError: $openInError)
             }
             rowActionButton(title: "Open in Finder", systemImage: "folder") {
-                WorkspaceLauncher.openInFinder(path: project.approot)
+                OpenInActionSet.perform(.finder, approot: project.approot, openInError: $openInError)
             }
             rowActionButton(title: "Open in Editor", systemImage: "chevron.left.forwardslash.chevron.right") {
-                $openInError.capturingError { () throws(LaunchError) in try EditorLauncher.open(path: project.approot) }
+                OpenInActionSet.perform(.editor, approot: project.approot, openInError: $openInError)
             }
         }
         .font(.body)
