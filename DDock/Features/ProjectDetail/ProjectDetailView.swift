@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// `model` is shared, injected state, so a list-triggered lifecycle action can refresh this same
-/// instance.
+/// `store` is shared, injected state, so a list-triggered lifecycle action can refresh this same
+/// project's detail wherever it's shown.
 struct ProjectDetailView: View {
     private enum DetailDestination: Hashable {
         case service(name: String)
@@ -11,19 +11,20 @@ struct ProjectDetailView: View {
         case urls
     }
 
-    let model: ProjectDetailModel
+    let store: ProjectStore
+    let projectName: String
     let ddevService: DDEVService
     @Environment(\.openWindow) private var openWindow
     @State private var openInError: OpenInServiceError?
-    /// Separate from `model.isRefreshing`, which is also true for background fetches - this spins
-    /// only for the button's own tap.
+    /// Separate from `store.isRefreshingDetail(for:)`, which is also true for background fetches -
+    /// this spins only for the button's own tap.
     @State private var isManualRefreshing = false
 
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle(model.projectName)
-                .navigationSubtitle(model.detail?.status.displayName ?? "")
+                .navigationTitle(projectName)
+                .navigationSubtitle(store.detail(for: projectName)?.status.displayName ?? "")
                 .navigationDestination(for: DetailDestination.self) { destination in
                     destinationView(for: destination)
                 }
@@ -32,17 +33,17 @@ struct ProjectDetailView: View {
                         Button {
                             Task {
                                 isManualRefreshing = true
-                                await model.fetchDetail()
+                                await store.fetchDetail(for: projectName)
                                 isManualRefreshing = false
                             }
                         } label: {
                             Label("Refresh", systemImage: "arrow.clockwise")
                                 .symbolEffect(.rotate, options: .repeating, isActive: isManualRefreshing)
                         }
-                        .disabled(model.isRefreshing)
+                        .disabled(store.isRefreshingDetail(for: projectName))
                         .help("Refresh")
                     }
-                    if let detail = model.detail {
+                    if let detail = store.detail(for: projectName) {
                         ToolbarSpacer(.fixed, placement: .primaryAction)
                         ToolbarItemGroup(placement: .primaryAction) {
                             lifecycleButtons(for: detail)
@@ -50,39 +51,39 @@ struct ProjectDetailView: View {
                     }
                 }
         }
-        .task(id: model.projectName) {
-            await model.fetchDetail()
+        .task(id: projectName) {
+            await store.fetchDetail(for: projectName)
         }
-        .refreshOnAppActivation { await model.fetchDetail() }
+        .refreshOnAppActivation { await store.fetchDetail(for: projectName) }
         .openInErrorAlert($openInError)
-        .ddevServiceErrorAlert(model.operationTracker.error(for: model.projectName)) {
-            model.operationTracker.clearError(for: model.projectName)
+        .ddevServiceErrorAlert(store.operationTracker.error(for: projectName)) {
+            store.operationTracker.clearError(for: projectName)
         }
     }
 
     /// Gated by `isRunning` - DDEV tolerates a redundant call, but there's no reason to offer one.
     @ViewBuilder
     private func lifecycleButtons(for detail: DDEVProjectDetail) -> some View {
-        if model.operationTracker.isPending(model.projectName) {
+        if store.operationTracker.isPending(projectName) {
             ProgressView()
                 .controlSize(.small)
         } else if detail.isRunning {
             Button {
-                Task { await model.stop() }
+                Task { await store.stop(for: projectName) }
             } label: {
                 Label("Stop", systemImage: "stop.fill")
             }
             .help("Stop")
 
             Button {
-                Task { await model.restart() }
+                Task { await store.restart(for: projectName) }
             } label: {
                 Label("Restart", systemImage: "arrow.clockwise")
             }
             .help("Restart")
         } else {
             Button {
-                Task { await model.start() }
+                Task { await store.start(for: projectName) }
             } label: {
                 Label("Start", systemImage: "play.fill")
             }
@@ -93,10 +94,10 @@ struct ProjectDetailView: View {
     @ViewBuilder
     private var content: some View {
         Group {
-            if model.isLoading {
+            if store.isLoadingDetail(for: projectName) {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let error = model.error {
+            } else if let error = store.detailError(for: projectName) {
                 VStack(spacing: 8) {
                     Text("Error Loading Details")
                         .font(.headline)
@@ -106,12 +107,12 @@ struct ProjectDetailView: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                     Button("Retry") {
-                        Task { await model.fetchDetail() }
+                        Task { await store.fetchDetail(for: projectName) }
                     }
                 }
                 .padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let detail = model.detail {
+            } else if let detail = store.detail(for: projectName) {
                 Form {
                     Section {
                         identityCard(for: detail)
@@ -144,12 +145,12 @@ struct ProjectDetailView: View {
 
     @ViewBuilder
     private func destinationView(for destination: DetailDestination) -> some View {
-        if let detail = model.detail {
+        if let detail = store.detail(for: projectName) {
             switch destination {
             case .service(let name):
                 if let service = detail.services[name] {
                     ServiceDetailView(
-                        projectName: model.projectName,
+                        projectName: projectName,
                         name: name,
                         service: service,
                         allServiceNames: Array(detail.services.keys)
@@ -171,7 +172,7 @@ struct ProjectDetailView: View {
         HStack(spacing: 12) {
             ProjectTypeBadge(type: detail.type, size: .large)
             VStack(alignment: .leading, spacing: 4) {
-                Text(model.projectName)
+                Text(projectName)
                     .font(.title2)
                     .bold()
                 Text(configurationSummary(for: detail))

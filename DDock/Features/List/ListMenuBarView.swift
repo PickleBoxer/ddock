@@ -1,10 +1,10 @@
 import AppKit
 import SwiftUI
 
-/// Menu-bar panel content. `model` is shared, injected state, so this panel and `ListView` both
+/// Menu-bar panel content. `store` is shared, injected state, so this panel and `ListView` both
 /// read and refresh the same data.
 struct ListMenuBarView: View {
-    let model: ListModel
+    let store: ProjectStore
     let openProjectList: () -> Void
     let openSettings: () -> Void
     let openAbout: () -> Void
@@ -41,11 +41,11 @@ struct ListMenuBarView: View {
                 .padding(.bottom, Theme.Spacing.sm)
         }
         .frame(width: 300)
-        .task { await model.fetchProjects() }
-        .refreshOnAppActivation { await model.fetchProjects() }
-        .ddevServiceErrorAlert(model.operationTracker.anyError?.error) {
-            if let id = model.operationTracker.anyError?.id {
-                model.operationTracker.clearError(for: id)
+        .task { await store.fetchProjects() }
+        .refreshOnAppActivation { await store.fetchProjects() }
+        .ddevServiceErrorAlert(store.operationTracker.anyError?.error) {
+            if let id = store.operationTracker.anyError?.id {
+                store.operationTracker.clearError(for: id)
             }
         }
         .openInErrorAlert($openInError)
@@ -53,15 +53,15 @@ struct ListMenuBarView: View {
 
     @ViewBuilder
     private var content: some View {
-        if model.projects.isEmpty && model.isLoading {
+        if store.projects.isEmpty && store.isLoading {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if model.projects.isEmpty {
+        } else if store.projects.isEmpty {
             VStack(spacing: 6) {
-                Image(systemName: model.error?.symbolName ?? "shippingbox")
+                Image(systemName: store.error?.symbolName ?? "shippingbox")
                     .font(.title2)
                     .foregroundStyle(.secondary)
-                Text(model.error?.localizedDescription ?? "No DDEV projects found")
+                Text(store.error?.localizedDescription ?? "No DDEV projects found")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -70,7 +70,7 @@ struct ListMenuBarView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(spacing: 2) {
-                ForEach(model.projects) { project in
+                ForEach(store.projects) { project in
                     row(for: project)
                 }
             }
@@ -105,7 +105,7 @@ struct ListMenuBarView: View {
             .help("View project details")
             .accessibilityLabel("View details for \(project.name)")
 
-            if model.operationTracker.isPending(project.id) {
+            if store.operationTracker.isPending(project.id) {
                 ProgressView()
                     .controlSize(.small)
                     .accessibilityLabel("Action in progress")
@@ -139,7 +139,7 @@ struct ListMenuBarView: View {
 
     @ViewBuilder
     private func rowMenu(for project: DDEVProject) -> some View {
-        ProjectActionMenu.lifecycle(for: project, model: model)
+        ProjectActionMenu.lifecycle(for: project, store: store)
         Divider()
         Button("View Project Details", systemImage: "info.circle") { openProjectDetail(project) }
         Divider()

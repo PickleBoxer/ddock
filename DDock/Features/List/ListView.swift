@@ -1,22 +1,22 @@
 import AppKit
 import SwiftUI
 
-/// `model` is shared, injected state, so this view and the menu-bar panel both read and refresh
+/// `store` is shared, injected state, so this view and the menu-bar panel both read and refresh
 /// the same data.
 struct ListView: View {
-    let model: ListModel
+    let store: ProjectStore
     @Environment(\.openWindow) private var openWindow
     @State private var searchText = ""
     @State private var openInError: OpenInServiceError?
     @State private var selection: DDEVProject.ID? = nil
     @State private var sortOrder = [KeyPathComparator(\DDEVProject.name)]
-    /// Separate from `model.isRefreshing`, which is also true for background fetches - this spins
+    /// Separate from `store.isRefreshing`, which is also true for background fetches - this spins
     /// only for the button's own tap.
     @State private var isManualRefreshing = false
 
     private var filteredProjects: [DDEVProject] {
-        guard !searchText.isEmpty else { return model.projects }
-        return model.projects.filter {
+        guard !searchText.isEmpty else { return store.projects }
+        return store.projects.filter {
             $0.name.localizedCaseInsensitiveContains(searchText)
                 || ($0.primaryURL?.localizedCaseInsensitiveContains(searchText) ?? false)
         }
@@ -43,22 +43,22 @@ struct ListView: View {
                         Button {
                             Task {
                                 isManualRefreshing = true
-                                await model.fetchProjects()
+                                await store.fetchProjects()
                                 isManualRefreshing = false
                             }
                         } label: {
                             Label("Refresh", systemImage: "arrow.clockwise")
                                 .symbolEffect(.rotate, options: .repeating, isActive: isManualRefreshing)
                         }
-                        .disabled(model.isRefreshing)
+                        .disabled(store.isRefreshing)
                         .help("Refresh")
                     }
                 }
         }
         .openInErrorAlert($openInError)
-        .ddevServiceErrorAlert(model.operationTracker.anyError?.error) {
-            if let id = model.operationTracker.anyError?.id {
-                model.operationTracker.clearError(for: id)
+        .ddevServiceErrorAlert(store.operationTracker.anyError?.error) {
+            if let id = store.operationTracker.anyError?.id {
+                store.operationTracker.clearError(for: id)
             }
         }
         // Table selection is the only click target spanning a whole row, so navigation hangs off it.
@@ -70,7 +70,7 @@ struct ListView: View {
 
     @ViewBuilder
     private func rowMenu(for project: DDEVProject) -> some View {
-        ProjectActionMenu.lifecycle(for: project, model: model)
+        ProjectActionMenu.lifecycle(for: project, store: store)
         Divider()
         ProjectActionMenu.openIn(for: project, openInError: $openInError)
         Divider()
@@ -153,10 +153,10 @@ struct ListView: View {
 
     @ViewBuilder
     private var content: some View {
-        if model.isLoading {
+        if store.isLoading {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if let error = model.error {
+        } else if let error = store.error {
             ContentUnavailableView {
                 Label("Error Loading Projects", systemImage: error.symbolName)
             } description: {
@@ -167,11 +167,11 @@ struct ListView: View {
                     Link("Install DDEV", destination: URL(string: "https://ddev.com/get-started/")!)
                 case .invalidOutput, .commandFailed:
                     Button("Retry") {
-                        Task { await model.fetchProjects() }
+                        Task { await store.fetchProjects() }
                     }
                 }
             }
-        } else if model.projects.isEmpty {
+        } else if store.projects.isEmpty {
             ContentUnavailableView(
                 "No Projects",
                 systemImage: "shippingbox",
@@ -183,7 +183,7 @@ struct ListView: View {
             Table(of: DDEVProject.self, selection: $selection, sortOrder: $sortOrder) {
                 TableColumn("Status", sortUsing: KeyPathComparator(\.status.sortRank)) { project in
                     Group {
-                        if model.operationTracker.isPending(project.id) {
+                        if store.operationTracker.isPending(project.id) {
                             ProgressView()
                                 .controlSize(.small)
                                 .accessibilityLabel("Action in progress")

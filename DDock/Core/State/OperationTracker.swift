@@ -35,17 +35,15 @@ final class OperationTracker<ID: Hashable> {
         }
     }
 
-    /// On success, re-fetches and notifies the paired model so both views end up fresh.
+    /// On success, re-fetches so every observer ends up fresh.
     func performAction(
         _ id: ID,
         action: () async throws(DDEVServiceError) -> Void,
-        refetch: () async -> Void,
-        notifyPeer: (() async -> Void)?
+        refetch: () async -> Void
     ) async {
         await run(id, action)
         if error(for: id) == nil {
             await refetch()
-            await notifyPeer?()
         }
     }
 }

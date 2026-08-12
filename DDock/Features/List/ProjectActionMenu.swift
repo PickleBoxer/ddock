@@ -5,15 +5,15 @@ import SwiftUI
 enum ProjectActionMenu {
     /// Gated by `isRunning` - DDEV tolerates a redundant call, but there's no reason to offer one.
     @ViewBuilder
-    static func lifecycle(for project: DDEVProject, model: ListModel) -> some View {
-        let isPending = model.operationTracker.isPending(project.id)
+    static func lifecycle(for project: DDEVProject, store: ProjectStore) -> some View {
+        let isPending = store.operationTracker.isPending(project.id)
         if project.isRunning {
-            Button("Stop", systemImage: "stop.fill") { Task { await model.stop(project) } }
+            Button("Stop", systemImage: "stop.fill") { Task { await store.stop(for: project.id) } }
                 .disabled(isPending)
-            Button("Restart", systemImage: "arrow.clockwise") { Task { await model.restart(project) } }
+            Button("Restart", systemImage: "arrow.clockwise") { Task { await store.restart(for: project.id) } }
                 .disabled(isPending)
         } else {
-            Button("Start", systemImage: "play.fill") { Task { await model.start(project) } }
+            Button("Start", systemImage: "play.fill") { Task { await store.start(for: project.id) } }
                 .disabled(isPending)
         }
     }

@@ -14,7 +14,7 @@ struct DDockApp: App {
         // `.window`, not `.menu`: hosts a scrollable list with context menus, which NSMenu can't.
         MenuBarExtra("DDock", image: "logo-ddev") {
             ListMenuBarView(
-                model: appDelegate.projectsModel,
+                store: appDelegate.projectStore,
                 openProjectList: { openWindow(id: WindowID.projectList); NSApp.activateAfterOpeningWindow() },
                 openSettings: { openWindow(id: WindowID.settings); NSApp.activateAfterOpeningWindow() },
                 openAbout: { openWindow(id: WindowID.about); NSApp.activateAfterOpeningWindow() },
@@ -27,12 +27,12 @@ struct DDockApp: App {
         // .suppressed: only the menu bar item appears at launch. handlesExternalEvents(matching: []):
         // otherwise SwiftUI auto-opens the first scene lacking it for any external event (e.g. ddock:// URLs).
         Window("Project List", id: WindowID.projectList) {
-            ListView(model: appDelegate.projectsModel)
+            ListView(store: appDelegate.projectStore)
                 .frame(minWidth: 620, minHeight: 420)
                 .onAppear { appDelegate.dockWorthyWindowOpened() }
                 .onDisappear { appDelegate.dockWorthyWindowClosed() }
-                .task { await appDelegate.projectsModel.fetchProjects() }
-                .refreshOnAppActivation { await appDelegate.projectsModel.fetchProjects() }
+                .task { await appDelegate.projectStore.fetchProjects() }
+                .refreshOnAppActivation { await appDelegate.projectStore.fetchProjects() }
         }
         .windowResizability(.contentMinSize)
         .defaultSize(width: 620, height: 420)
@@ -74,12 +74,14 @@ struct DDockApp: App {
         // Keyed, several open side by side - unlike the singleton Windows, closing one fully tears down its state.
         WindowGroup(id: WindowID.projectDetail, for: DDEVProject.ID.self) { $projectID in
             if let projectID {
-                ProjectDetailView(model: appDelegate.detailModel(for: projectID), ddevService: appDelegate.container.ddevService)
+                ProjectDetailView(
+                    store: appDelegate.projectStore, projectName: projectID, ddevService: appDelegate.container.ddevService
+                )
                     .frame(minWidth: 480, minHeight: 380)
                     .onAppear { appDelegate.dockWorthyWindowOpened() }
                     .onDisappear {
                         appDelegate.dockWorthyWindowClosed()
-                        appDelegate.evictDetailModel(for: projectID)
+                        appDelegate.projectStore.evictDetail(for: projectID)
                     }
             }
         }
