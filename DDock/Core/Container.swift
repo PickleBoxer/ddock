@@ -2,11 +2,11 @@ import Foundation
 
 /// Composition root: constructed once in `AppDelegate`, injected explicitly. No `.shared`.
 struct Container {
-    let ddevService: DDEVService
+    let ddev: DDEV
     let toolchain: Toolchain
 
     /// Every tool's resolver is built here, then handed to whichever type(s) need it - `ddev`'s
-    /// is also given to `DDEVService` so both agree on its cached path.
+    /// is also given to `Toolchain` so both agree on its cached path.
     init() {
         let ddevPathResolver = ExecutablePathResolver(
             commonPaths: [
@@ -34,9 +34,9 @@ struct Container {
             toolName: "brew"
         )
 
-        ddevService = DDEVService(pathResolver: ddevPathResolver)
+        ddev = DDEV(pathResolver: ddevPathResolver)
         toolchain = Toolchain(
-            ddevPathResolver: ddevPathResolver,
+            ddev: ddev,
             dockerPathResolver: dockerPathResolver,
             homebrewPathResolver: homebrewPathResolver
         )

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Detects whether ddev, docker, and homebrew are installed and reachable. Execution lives in `DDEVService`.
+/// Detects whether ddev, docker, and homebrew are installed and reachable. Execution lives in `DDEV`.
 ///
 /// `final class`, not `struct`: cached resolver state must stay consistent across holders.
 final class Toolchain {
@@ -27,16 +27,16 @@ final class Toolchain {
         }
     }
 
-    private let ddevPathResolver: ExecutablePathResolver
+    private let ddev: DDEV
     private let dockerPathResolver: ExecutablePathResolver
     private let homebrewPathResolver: ExecutablePathResolver
 
     init(
-        ddevPathResolver: ExecutablePathResolver,
+        ddev: DDEV,
         dockerPathResolver: ExecutablePathResolver,
         homebrewPathResolver: ExecutablePathResolver
     ) {
-        self.ddevPathResolver = ddevPathResolver
+        self.ddev = ddev
         self.dockerPathResolver = dockerPathResolver
         self.homebrewPathResolver = homebrewPathResolver
     }
@@ -44,7 +44,7 @@ final class Toolchain {
     func status(_ tool: Tool) async -> ToolStatus {
         switch tool {
         case .ddev:
-            return await ddevPathResolver.resolve() != nil ? .ready : .notInstalled
+            return await ddev.status()
         case .homebrew:
             return await homebrewPathResolver.resolve() != nil ? .ready : .notInstalled
         case .docker:

@@ -1,13 +1,13 @@
 import Foundation
 
-enum DDEVServiceError: Error {
+enum DDEVError: Error {
     case notInstalled
     case invalidOutput(underlying: any Error)
     /// ddev's own stderr, ANSI-stripped.
     case commandFailed(message: String)
 }
 
-extension DDEVServiceError: LocalizedError {
+extension DDEVError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notInstalled:
@@ -27,15 +27,19 @@ enum DDEVTerminalCommand {
     static let describe = "ddev describe"
 }
 
-/// Execution-only - see `Toolchain` for install/reachability detection.
-final class DDEVService {
+/// Execution and reachability detection for `ddev`, both against the one resolver each holder shares.
+final class DDEV: ToolIntegration {
     private let pathResolver: ExecutablePathResolver
 
     init(pathResolver: ExecutablePathResolver) {
         self.pathResolver = pathResolver
     }
 
-    func fetchProjects() async throws(DDEVServiceError) -> [DDEVProject] {
+    func status() async -> ToolStatus {
+        await pathResolver.resolve() != nil ? .ready : .notInstalled
+    }
+
+    func fetchProjects() async throws(DDEVError) -> [DDEVProject] {
         guard let path = await pathResolver.resolve() else {
             throw .notInstalled
         }
@@ -47,7 +51,7 @@ final class DDEVService {
         }
     }
 
-    func describe(_ projectName: String) async throws(DDEVServiceError) -> DDEVProjectDetail {
+    func describe(_ projectName: String) async throws(DDEVError) -> DDEVProjectDetail {
         guard let path = await pathResolver.resolve() else {
             throw .notInstalled
         }
@@ -60,7 +64,7 @@ final class DDEVService {
     }
 
     /// Checks the exit code before decoding, so a pre-execution failure surfaces ddev's own message.
-    private func runJSON(_ path: String, _ arguments: [String]) async throws(DDEVServiceError) -> Shell.Output {
+    private func runJSON(_ path: String, _ arguments: [String]) async throws(DDEVError) -> Shell.Output {
         let output: Shell.Output
         do {
             output = try await Shell.run(path, arguments)
@@ -79,12 +83,12 @@ final class DDEVService {
         case start, stop, restart
     }
 
-    func perform(_ command: LifecycleCommand, for projectName: String) async throws(DDEVServiceError) {
+    func perform(_ command: LifecycleCommand, for projectName: String) async throws(DDEVError) {
         try await runLifecycleCommand(projectName, command.rawValue)
     }
 
     /// `ddev logs` has no JSON mode, so this is never decoded.
-    func logs(_ projectName: String, service: String, tail: Int) async throws(DDEVServiceError) -> String {
+    func logs(_ projectName: String, service: String, tail: Int) async throws(DDEVError) -> String {
         guard let path = await pathResolver.resolve() else { throw .notInstalled }
         let output: Shell.Output
         do {
@@ -104,7 +108,7 @@ final class DDEVService {
         _ = try? await Shell.run(path, [command], currentDirectoryURL: URL(fileURLWithPath: approot, isDirectory: true))
     }
 
-    private func runLifecycleCommand(_ projectName: String, _ command: String) async throws(DDEVServiceError) {
+    private func runLifecycleCommand(_ projectName: String, _ command: String) async throws(DDEVError) {
         guard let path = await pathResolver.resolve() else { throw .notInstalled }
         let output: Shell.Output
         do {

@@ -88,7 +88,7 @@ struct DDockApp: App {
             if let request {
                 ProjectLogsView(
                     projectName: request.projectName, services: request.services,
-                    selectedService: request.selectedService, ddevService: appDelegate.container.ddevService
+                    selectedService: request.selectedService, ddev: appDelegate.container.ddev
                 )
                 .frame(minWidth: 560, minHeight: 420)
                 .dockWorthyWindow(appDelegate)

@@ -56,7 +56,7 @@ struct ListView: View {
                 }
         }
         .openInErrorAlert($openInError)
-        .ddevServiceErrorAlert(store.operationTracker.anyError?.error) {
+        .ddevErrorAlert(store.operationTracker.anyError?.error) {
             if let id = store.operationTracker.anyError?.id {
                 store.operationTracker.clearError(for: id)
             }
@@ -246,8 +246,8 @@ struct ListView: View {
     }
 }
 
-/// Display mapping kept out of `DDEVServiceError` so the error type stays UI-agnostic.
-extension DDEVServiceError {
+/// Display mapping kept out of `DDEVError` so the error type stays UI-agnostic.
+extension DDEVError {
     var symbolName: String {
         switch self {
         case .notInstalled: "arrow.down.circle"

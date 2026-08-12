@@ -4,9 +4,9 @@ import SwiftUI
 struct ProjectLogsView: View {
     @State private var model: ProjectLogsModel
 
-    init(projectName: String, services: [String], selectedService: String, ddevService: DDEVService) {
+    init(projectName: String, services: [String], selectedService: String, ddev: DDEV) {
         _model = State(initialValue: ProjectLogsModel(
-            projectName: projectName, services: services, selectedService: selectedService, ddevService: ddevService
+            projectName: projectName, services: services, selectedService: selectedService, ddev: ddev
         ))
     }
 

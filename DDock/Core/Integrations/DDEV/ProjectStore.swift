@@ -9,33 +9,33 @@ final class ProjectStore {
     private let projectsLoadable = Loadable<[DDEVProject]>(emptyValue: [])
     var projects: [DDEVProject] { projectsLoadable.value }
     var isLoading: Bool { projectsLoadable.isLoading }
-    var error: DDEVServiceError? { projectsLoadable.error }
+    var error: DDEVError? { projectsLoadable.error }
     var isRefreshing: Bool { projectsLoadable.isRefreshing }
 
     private var detailLoadables: [DDEVProject.ID: Loadable<DDEVProjectDetail?>] = [:]
     /// Tracks in-flight start/stop/restart calls and their errors, keyed by project - shared across
     /// every window showing that project, so a pending action is never invisible to one of them.
     let operationTracker = OperationTracker<DDEVProject.ID>()
-    private let ddevService: DDEVService
+    private let ddev: DDEV
 
-    init(ddevService: DDEVService) {
-        self.ddevService = ddevService
+    init(ddev: DDEV) {
+        self.ddev = ddev
     }
 
     func fetchProjects() async {
-        await projectsLoadable.fetch { () async throws(DDEVServiceError) in
-            try await ddevService.fetchProjects()
+        await projectsLoadable.fetch { () async throws(DDEVError) in
+            try await ddev.fetchProjects()
         }
     }
 
     func detail(for id: DDEVProject.ID) -> DDEVProjectDetail? { detailLoadable(for: id).value }
     func isLoadingDetail(for id: DDEVProject.ID) -> Bool { detailLoadable(for: id).isLoading }
-    func detailError(for id: DDEVProject.ID) -> DDEVServiceError? { detailLoadable(for: id).error }
+    func detailError(for id: DDEVProject.ID) -> DDEVError? { detailLoadable(for: id).error }
     func isRefreshingDetail(for id: DDEVProject.ID) -> Bool { detailLoadable(for: id).isRefreshing }
 
     func fetchDetail(for id: DDEVProject.ID) async {
-        await detailLoadable(for: id).fetch { () async throws(DDEVServiceError) in
-            try await ddevService.describe(id)
+        await detailLoadable(for: id).fetch { () async throws(DDEVError) in
+            try await ddev.describe(id)
         }
     }
 
@@ -50,7 +50,7 @@ final class ProjectStore {
     func restart(for id: DDEVProject.ID) async { await perform(.restart, for: id) }
 
     func launchGUIClient(_ command: String, at approot: String) async {
-        await ddevService.launchGUIClient(command, at: approot)
+        await ddev.launchGUIClient(command, at: approot)
     }
 
     /// Used by Finder Sync's "info" action, which may run before any window has fetched the list.
@@ -59,9 +59,9 @@ final class ProjectStore {
         return projects.first { $0.approot == approot }
     }
 
-    private func perform(_ command: DDEVService.LifecycleCommand, for id: DDEVProject.ID) async {
+    private func perform(_ command: DDEV.LifecycleCommand, for id: DDEVProject.ID) async {
         await operationTracker.performAction(id, action: {
-            () async throws(DDEVServiceError) in try await ddevService.perform(command, for: id)
+            () async throws(DDEVError) in try await ddev.perform(command, for: id)
         }, refetch: {
             await self.fetchProjects()
             if self.detailLoadables[id] != nil { await self.fetchDetail(for: id) }

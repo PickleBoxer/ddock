@@ -5,10 +5,10 @@ import Observation
 @MainActor
 final class OperationTracker<ID: Hashable> {
     private(set) var pendingIDs: Set<ID> = []
-    private(set) var errors: [ID: DDEVServiceError] = [:]
+    private(set) var errors: [ID: DDEVError] = [:]
 
     /// Picked arbitrarily - only one alert shows at a time.
-    var anyError: (id: ID, error: DDEVServiceError)? {
+    var anyError: (id: ID, error: DDEVError)? {
         errors.first.map { (id: $0.key, error: $0.value) }
     }
 
@@ -16,7 +16,7 @@ final class OperationTracker<ID: Hashable> {
         pendingIDs.contains(id)
     }
 
-    func error(for id: ID) -> DDEVServiceError? {
+    func error(for id: ID) -> DDEVError? {
         errors[id]
     }
 
@@ -24,7 +24,7 @@ final class OperationTracker<ID: Hashable> {
         errors[id] = nil
     }
 
-    func run(_ id: ID, _ action: () async throws(DDEVServiceError) -> Void) async {
+    func run(_ id: ID, _ action: () async throws(DDEVError) -> Void) async {
         pendingIDs.insert(id)
         errors[id] = nil
         defer { pendingIDs.remove(id) }
@@ -38,7 +38,7 @@ final class OperationTracker<ID: Hashable> {
     /// On success, re-fetches so every observer ends up fresh.
     func performAction(
         _ id: ID,
-        action: () async throws(DDEVServiceError) -> Void,
+        action: () async throws(DDEVError) -> Void,
         refetch: () async -> Void
     ) async {
         await run(id, action)

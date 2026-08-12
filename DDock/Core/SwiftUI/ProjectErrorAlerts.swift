@@ -15,7 +15,7 @@ extension View {
         }
     }
 
-    func ddevServiceErrorAlert(_ error: DDEVServiceError?, onDismiss: @escaping () -> Void) -> some View {
+    func ddevErrorAlert(_ error: DDEVError?, onDismiss: @escaping () -> Void) -> some View {
         alert(
             "Couldn't Complete Action",
             isPresented: Binding(get: { error != nil }, set: { if !$0 { onDismiss() } }),

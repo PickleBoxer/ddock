@@ -17,23 +17,23 @@ final class ProjectLogsModel {
     private let loadable = Loadable<String>(emptyValue: "")
     var logText: String { loadable.value }
     var isLoading: Bool { loadable.isLoading }
-    var error: DDEVServiceError? { loadable.error }
+    var error: DDEVError? { loadable.error }
     var isRefreshing: Bool { loadable.isRefreshing }
-    private let ddevService: DDEVService
+    private let ddev: DDEV
 
     /// Without `--tail`, `ddev logs` returns its entire unbounded buffered history.
     private let tailLineCount = 200
 
-    init(projectName: String, services: [String], selectedService: String, ddevService: DDEVService) {
+    init(projectName: String, services: [String], selectedService: String, ddev: DDEV) {
         self.projectName = projectName
         self.services = services
         self.selectedService = selectedService
-        self.ddevService = ddevService
+        self.ddev = ddev
     }
 
     func fetchLogs() async {
-        await loadable.fetch { () async throws(DDEVServiceError) in
-            try await ddevService.logs(projectName, service: selectedService, tail: tailLineCount)
+        await loadable.fetch { () async throws(DDEVError) in
+            try await ddev.logs(projectName, service: selectedService, tail: tailLineCount)
         }
     }
 }

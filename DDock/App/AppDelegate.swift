@@ -5,11 +5,11 @@ import SwiftUI
 /// the onboarding auto-check at launch. Windows themselves are `Window`/`WindowGroup` Scenes in
 /// `DDockApp`.
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    /// Not `private` - `DDockApp`'s Scenes read `container.toolchain`/`container.ddevService` directly.
+    /// Not `private` - `DDockApp`'s Scenes read `container.toolchain`/`container.ddev` directly.
     let container = Container()
 
     /// Shared by every List/Project Detail window so none of them ever show conflicting data.
-    lazy var projectStore = ProjectStore(ddevService: container.ddevService)
+    lazy var projectStore = ProjectStore(ddev: container.ddev)
 
     /// Captured from `DDockApp`'s environment so the launch-time onboarding check can open a window.
     var openWindow: OpenWindowAction?

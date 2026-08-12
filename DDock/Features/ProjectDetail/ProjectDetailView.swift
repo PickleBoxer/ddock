@@ -62,7 +62,7 @@ struct ProjectDetailView: View {
         }
         .refreshOnAppActivation { await store.fetchDetail(for: projectName) }
         .openInErrorAlert($openInError)
-        .ddevServiceErrorAlert(store.operationTracker.error(for: projectName)) {
+        .ddevErrorAlert(store.operationTracker.error(for: projectName)) {
             store.operationTracker.clearError(for: projectName)
         }
     }

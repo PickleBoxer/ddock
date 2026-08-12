@@ -7,7 +7,7 @@ import Observation
 final class Loadable<Value> {
     private(set) var value: Value
     private(set) var isLoading = true
-    private(set) var error: DDEVServiceError?
+    private(set) var error: DDEVError?
     /// True for any in-flight fetch, including background refreshes - unlike `isLoading`.
     private(set) var isRefreshing = false
     private var hasLoadedOnce = false
@@ -18,7 +18,7 @@ final class Loadable<Value> {
         self.emptyValue = emptyValue
     }
 
-    func fetch(_ load: () async throws(DDEVServiceError) -> Value) async {
+    func fetch(_ load: () async throws(DDEVError) -> Value) async {
         if !hasLoadedOnce { isLoading = true }
         isRefreshing = true
         do {
