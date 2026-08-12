@@ -90,6 +90,16 @@ Invoke these proactively when working on this project, not just when asked:
   `async`/`await`, `Task`, isolation).
 - `swiftui-pro` — reading, writing, or reviewing SwiftUI views and view state.
 
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues (github.com/PickleBoxer/ddock), using the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context layout — `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
 ## Additional documentation
 
 - [`docs/ui.md`](docs/ui.md) — the shared theme (`Core/Theme.swift`) and Liquid Glass usage.
