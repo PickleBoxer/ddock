@@ -19,6 +19,7 @@ enum Theme {
     enum Colors {
         static let success = Color.green
         static let error = Color.red
+        static let caution = Color.orange
         static let cardBackground = Color(.controlBackgroundColor)
     }
 

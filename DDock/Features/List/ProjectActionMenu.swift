@@ -10,7 +10,7 @@ enum ProjectActionMenu {
         if project.isRunning {
             Button("Stop", systemImage: "stop.fill") { Task { await store.stop(for: project.id) } }
                 .disabled(isPending)
-            Button("Restart", systemImage: "arrow.clockwise") { Task { await store.restart(for: project.id) } }
+            Button("Restart", systemImage: "arrow.triangle.2.circlepath") { Task { await store.restart(for: project.id) } }
                 .disabled(isPending)
         } else {
             Button("Start", systemImage: "play.fill") { Task { await store.start(for: project.id) } }

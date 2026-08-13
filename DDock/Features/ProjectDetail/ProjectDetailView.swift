@@ -69,21 +69,27 @@ struct ProjectDetailView: View {
     @ViewBuilder
     private func lifecycleButtons(isRunning: Bool) -> some View {
         if store.operationTracker.isPending(projectName) {
-            ProgressView()
-                .controlSize(.small)
+            Button {
+            } label: {
+                ProgressView()
+                    .controlSize(.small)
+            }
+            .disabled(true)
         } else if isRunning {
             Button {
                 Task { await store.stop(for: projectName) }
             } label: {
                 Label("Stop", systemImage: "stop.fill")
             }
+            .tint(Theme.Colors.error)
             .help("Stop")
 
             Button {
                 Task { await store.restart(for: projectName) }
             } label: {
-                Label("Restart", systemImage: "arrow.clockwise")
+                Label("Restart", systemImage: "arrow.triangle.2.circlepath")
             }
+            .tint(Theme.Colors.caution)
             .help("Restart")
         } else {
             Button {
@@ -91,6 +97,7 @@ struct ProjectDetailView: View {
             } label: {
                 Label("Start", systemImage: "play.fill")
             }
+            .tint(Theme.Colors.success)
             .help("Start")
         }
     }

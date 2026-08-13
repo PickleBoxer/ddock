@@ -97,11 +97,19 @@ struct ListMenuBarView: View {
                 openProjectDetail(project)
             } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: project.status.symbolName)
-                        .foregroundStyle(project.status.tint)
-                        .font(.callout)
-                        .frame(width: 16)
-                        .accessibilityLabel(project.status.displayName)
+                    Group {
+                        if store.operationTracker.isPending(project.id) {
+                            ProgressView()
+                                .controlSize(.small)
+                                .accessibilityLabel("Action in progress")
+                        } else {
+                            Image(systemName: project.status.symbolName)
+                                .foregroundStyle(project.status.tint)
+                                .font(.callout)
+                                .accessibilityLabel(project.status.displayName)
+                        }
+                    }
+                    .frame(width: 16)
 
                     Text(project.name)
                         .font(Theme.Typography.body.weight(.medium))
@@ -115,12 +123,6 @@ struct ListMenuBarView: View {
             .buttonStyle(.plain)
             .help("View project details")
             .accessibilityLabel("View details for \(project.name)")
-
-            if store.operationTracker.isPending(project.id) {
-                ProgressView()
-                    .controlSize(.small)
-                    .accessibilityLabel("Action in progress")
-            }
 
             Menu {
                 rowMenu(for: project)
