@@ -5,6 +5,7 @@ import Foundation
 enum FinderAction: String {
     case config
     case info
+    case delete
 
     private static let scheme = "ddock"
     private static let host = "finder-action"

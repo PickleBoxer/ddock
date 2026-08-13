@@ -11,10 +11,12 @@ struct ProjectDetailView: View {
         case urls
     }
 
-    let store: any ProjectListing & ProjectDetailCaching & ProjectLifecycleControlling & DatabaseManaging
+    let store: any ProjectListing & ProjectDetailCaching & ProjectLifecycleControlling & DatabaseManaging & ProjectMaintaining
     let projectName: String
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismiss) private var dismiss
     @State private var openInError: LaunchError?
+    @State private var pendingDelete: DDEVProject.ID?
     /// Separate from `store.isRefreshingDetail(for:)`, which is also true for background fetches -
     /// this spins only for the button's own tap.
     @State private var isManualRefreshing = false
@@ -55,14 +57,46 @@ struct ProjectDetailView: View {
                             lifecycleButtons(isRunning: knownSummary.isRunning)
                         }
                     }
+                    ToolbarItem(placement: .destructiveAction) {
+                        Button(role: .destructive) {
+                            pendingDelete = projectName
+                        } label: {
+                            Label("Delete Project", systemImage: "trash")
+                        }
+                        .tint(Theme.Colors.error)
+                        .help("Delete Project")
+                    }
                 }
         }
         .task(id: projectName) {
             await store.fetchDetail(for: projectName)
         }
+        .task(id: projectName) {
+            if let approot = knownSummary?.approot {
+                await store.fetchXdebugStatus(for: projectName, approot: approot)
+            }
+        }
+        // Covers both a freshly-opened window (flag already set before this view's first
+        // appearance, so only the immediate check fires) and an already-open one Finder Sync's
+        // delete hand-off just brought to the front (the flag flips while `onChange` is watching).
+        .task(id: projectName) { adoptPendingFinderDelete() }
+        .onChange(of: store.pendingFinderDelete) { _, _ in adoptPendingFinderDelete() }
         .refreshOnAppActivation { await store.fetchDetail(for: projectName) }
         .openInErrorAlert($openInError)
         .operationErrorAlert(store.operationTracker, for: projectName)
+        .operationErrorAlert(store.maintenanceOperationTracker)
+        .deleteProjectConfirmation($pendingDelete, store: store)
+        // `deleteProjectConfirmation`'s own action already fires the delete; once the project
+        // drops out of the list, this window has nothing left to show, so it closes itself.
+        .onChange(of: store.projects.contains(where: { $0.id == projectName })) { _, stillExists in
+            if !stillExists { dismiss() }
+        }
+    }
+
+    private func adoptPendingFinderDelete() {
+        guard store.pendingFinderDelete == projectName else { return }
+        store.pendingFinderDelete = nil
+        pendingDelete = projectName
     }
 
     /// Gated by `isRunning` - DDEV tolerates a redundant call, but there's no reason to offer one.
@@ -114,6 +148,16 @@ struct ProjectDetailView: View {
 
                         Section {
                             detailRows(detail: store.detail(for: projectName))
+                        }
+
+                        if let detail = store.detail(for: projectName) {
+                            Section {
+                                xdebugRow(approot: detail.approot)
+                                xhguiRow(detail: detail)
+                                if let mailpitURL = detail.mailpitHTTPSURL ?? detail.mailpitURL {
+                                    mailpitRow(url: mailpitURL)
+                                }
+                            }
                         }
                     }
                     .formStyle(.grouped)
@@ -308,6 +352,70 @@ struct ProjectDetailView: View {
                 .foregroundStyle(.secondary)
                 .font(Theme.Typography.caption)
         }
+    }
+
+    /// `ddev xdebug toggle` always flips regardless of known state, so the toggle's `set` ignores
+    /// the new value it's handed and just fires the toggle - `store.xdebugEnabled` is the only
+    /// source of truth once the status check (or a refetch after toggling) resolves.
+    private func xdebugRow(approot: String) -> some View {
+        let isBusy = store.maintenanceOperationTracker.isPending(MaintenanceOperationID(projectID: projectName, kind: .toggleXdebug))
+            || store.isLoadingXdebugStatus(for: projectName)
+        return HStack {
+            TintedIcon(systemImage: "ladybug.fill", tint: store.xdebugEnabled(for: projectName) ? Theme.Colors.success : .secondary)
+            Text("Xdebug")
+            Spacer()
+            if isBusy {
+                ProgressView().controlSize(.small)
+            } else {
+                Toggle("Xdebug", isOn: Binding(
+                    get: { store.xdebugEnabled(for: projectName) },
+                    set: { _ in Task { await store.toggleXdebug(for: projectName, approot: approot) } }
+                ))
+                .labelsHidden()
+            }
+        }
+    }
+
+    /// Also drives xhprof, which shares this same switch in the default configuration - see
+    /// `DDEV.setXHGui`. Opening XHGui only makes sense once it's enabled.
+    private func xhguiRow(detail: DDEVProjectDetail) -> some View {
+        let isEnabled = detail.xhguiStatus == "enabled"
+        let isBusy = store.maintenanceOperationTracker.isPending(MaintenanceOperationID(projectID: projectName, kind: .setXHGui(!isEnabled)))
+        return HStack {
+            TintedIcon(systemImage: "gauge.with.dots.needle.67percent", tint: isEnabled ? Theme.Colors.success : .secondary)
+            Text("XHGui Profiling")
+            Spacer()
+            if isEnabled, let url = detail.xhguiHTTPSURL ?? detail.xhguiURL {
+                Button("Open") { WorkspaceLauncher.openInBrowser(urlString: url) }
+                    .buttonStyle(.borderless)
+                    .font(Theme.Typography.caption)
+            }
+            if isBusy {
+                ProgressView().controlSize(.small)
+            } else {
+                Toggle("XHGui Profiling", isOn: Binding(
+                    get: { isEnabled },
+                    set: { newValue in Task { await store.setXHGui(enabled: newValue, for: projectName, approot: detail.approot) } }
+                ))
+                .labelsHidden()
+            }
+        }
+    }
+
+    private func mailpitRow(url: String) -> some View {
+        Button {
+            WorkspaceLauncher.openInBrowser(urlString: url)
+        } label: {
+            HStack {
+                TintedIcon(systemImage: "envelope.fill", tint: .pink)
+                Text("Mailpit")
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .foregroundStyle(.secondary)
+                    .font(Theme.Typography.caption)
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
 

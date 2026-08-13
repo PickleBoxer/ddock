@@ -8,15 +8,19 @@ enum OpenInActionSet {
     enum Kind: Identifiable {
         case browser(urlString: String)
         case terminal
+        case sshContainer
         case finder
         case editor
+        case shareTunnel
 
         var id: String {
             switch self {
             case .browser: "browser"
             case .terminal: "terminal"
+            case .sshContainer: "sshContainer"
             case .finder: "finder"
             case .editor: "editor"
+            case .shareTunnel: "shareTunnel"
             }
         }
 
@@ -24,8 +28,10 @@ enum OpenInActionSet {
             switch self {
             case .browser: "safari"
             case .terminal: "terminal"
+            case .sshContainer: "shippingbox"
             case .finder: "folder"
             case .editor: "chevron.left.forwardslash.chevron.right"
+            case .shareTunnel: "personalhotspot"
             }
         }
 
@@ -34,8 +40,10 @@ enum OpenInActionSet {
             switch self {
             case .browser: "Launch in Browser"
             case .terminal: "Open in Terminal"
+            case .sshContainer: "SSH into Web Container"
             case .finder: "Open in Finder"
             case .editor: "Open in Editor"
+            case .shareTunnel: "Share via Tunnel"
             }
         }
 
@@ -44,21 +52,27 @@ enum OpenInActionSet {
             switch self {
             case .browser: "Launch in Browser"
             case .terminal: "Terminal"
+            case .sshContainer: "SSH"
             case .finder: "Finder"
             case .editor: "Editor"
+            case .shareTunnel: "Share"
             }
         }
     }
 
-    /// Browser only offered for a running project with a non-empty `primaryURL`.
+    /// Browser only offered for a running project with a non-empty `primaryURL`. SSH/share are
+    /// offered unconditionally, like the diagnostics commands - ddev itself reports if the
+    /// project isn't running.
     static func kinds(for project: any DDEVProjectSummary) -> [Kind] {
         var kinds: [Kind] = []
         if project.isRunning, let url = project.primaryURL, !url.isEmpty {
             kinds.append(.browser(urlString: url))
         }
         kinds.append(.terminal)
+        kinds.append(.sshContainer)
         kinds.append(.finder)
         kinds.append(.editor)
+        kinds.append(.shareTunnel)
         return kinds
     }
 
@@ -68,10 +82,18 @@ enum OpenInActionSet {
             WorkspaceLauncher.openInBrowser(urlString: urlString)
         case .terminal:
             openInError.capturingError { () throws(LaunchError) in try TerminalLauncher.open(path: approot) }
+        case .sshContainer:
+            openInError.capturingError { () throws(LaunchError) in
+                try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.ssh, at: approot)
+            }
         case .finder:
             WorkspaceLauncher.openInFinder(path: approot)
         case .editor:
             openInError.capturingError { () throws(LaunchError) in try EditorLauncher.open(path: approot) }
+        case .shareTunnel:
+            openInError.capturingError { () throws(LaunchError) in
+                try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.share, at: approot)
+            }
         }
     }
 

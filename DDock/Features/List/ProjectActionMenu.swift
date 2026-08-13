@@ -46,6 +46,20 @@ enum ProjectActionMenu {
         }
     }
 
+    /// Xdebug's toggle needs no known state to act correctly (`ddev xdebug toggle` always flips
+    /// it), so it's offered here without reflecting current status - unlike Project Detail's
+    /// toggle, which has already paid for a `status` check. Delete only stages the confirmation;
+    /// the caller owns `pendingDelete`'s dialog since it needs its own window/view context.
+    @ViewBuilder
+    static func maintenance(for project: DDEVProject, store: any ProjectMaintaining, pendingDelete: Binding<DDEVProject.ID?>) -> some View {
+        Button("Toggle Xdebug", systemImage: "ladybug") {
+            Task { await store.toggleXdebug(for: project.id, approot: project.approot) }
+        }
+        Button("Delete Project…", systemImage: "trash", role: .destructive) {
+            pendingDelete.wrappedValue = project.id
+        }
+    }
+
     /// Copies `location`, not `approot` - the shortened path is what the row actually shows.
     @ViewBuilder
     static func copy(for project: DDEVProject) -> some View {

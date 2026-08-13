@@ -4,7 +4,7 @@ import SwiftUI
 /// Menu-bar panel content. `store` is shared, injected state, so this panel and `ListView` both
 /// read and refresh the same data.
 struct ListMenuBarView: View {
-    let store: any ProjectListing & ProjectLifecycleControlling
+    let store: any ProjectListing & ProjectLifecycleControlling & ProjectMaintaining
     let openProjectList: () -> Void
     let openSettings: () -> Void
     let openAbout: () -> Void
@@ -12,6 +12,7 @@ struct ListMenuBarView: View {
 
     @Environment(\.openWindow) private var openWindow
     @State private var openInError: LaunchError?
+    @State private var pendingDelete: DDEVProject.ID?
     @State private var hovering: DDEVProject.ID?
     @State private var hoveringFooterItem: FooterItem?
 
@@ -50,7 +51,9 @@ struct ListMenuBarView: View {
         .task { await store.fetchProjects() }
         .refreshOnAppActivation { await store.fetchProjects() }
         .operationErrorAlert(store.operationTracker)
+        .operationErrorAlert(store.maintenanceOperationTracker)
         .openInErrorAlert($openInError)
+        .deleteProjectConfirmation($pendingDelete, store: store)
     }
 
     @ViewBuilder
@@ -159,6 +162,8 @@ struct ListMenuBarView: View {
         ProjectActionMenu.openIn(for: project, openInError: $openInError)
         Divider()
         ProjectActionMenu.copy(for: project)
+        Divider()
+        ProjectActionMenu.maintenance(for: project, store: store, pendingDelete: $pendingDelete)
     }
 
     private func openProjectDetail(_ project: DDEVProject) {

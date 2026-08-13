@@ -173,4 +173,55 @@ final class ProjectStore {
         snapshotLoadables[id] = loadable
         return loadable
     }
+
+    // MARK: - Maintenance (Xdebug / XHGui / project deletion)
+
+    private var xdebugStatusLoadables: [DDEVProject.ID: Loadable<Bool>] = [:]
+    /// Kept separate from `operationTracker` - these actions are unrelated to lifecycle state and
+    /// shouldn't make the Start/Stop/Restart buttons spin while one of them is in flight.
+    let maintenanceOperationTracker = OperationTracker<MaintenanceOperationID>()
+    var pendingFinderDelete: DDEVProject.ID?
+
+    func xdebugEnabled(for id: DDEVProject.ID) -> Bool { xdebugStatusLoadable(for: id).value }
+    func isLoadingXdebugStatus(for id: DDEVProject.ID) -> Bool { xdebugStatusLoadable(for: id).isLoading }
+
+    func fetchXdebugStatus(for id: DDEVProject.ID, approot: String) async {
+        await xdebugStatusLoadable(for: id).fetch { () async throws(DDEVError) in
+            try await ddev.xdebugStatus(approot: approot)
+        }
+    }
+
+    func toggleXdebug(for id: DDEVProject.ID, approot: String) async {
+        await maintenanceOperationTracker.performAction(MaintenanceOperationID(projectID: id, kind: .toggleXdebug), action: {
+            () async throws(DDEVError) in try await ddev.toggleXdebug(approot: approot)
+        }, refetch: {
+            await self.fetchXdebugStatus(for: id, approot: approot)
+        })
+    }
+
+    func setXHGui(enabled: Bool, for id: DDEVProject.ID, approot: String) async {
+        await maintenanceOperationTracker.performAction(MaintenanceOperationID(projectID: id, kind: .setXHGui(enabled)), action: {
+            () async throws(DDEVError) in try await ddev.setXHGui(enabled: enabled, approot: approot)
+        }, refetch: {
+            await self.fetchDetail(for: id)
+        })
+    }
+
+    /// Evicts the cached detail regardless of outcome refresh, then refetches the list - a
+    /// deleted project simply stops appearing once `list` no longer reports it.
+    func deleteProject(for id: DDEVProject.ID) async {
+        await maintenanceOperationTracker.performAction(MaintenanceOperationID(projectID: id, kind: .delete), action: {
+            () async throws(DDEVError) in try await ddev.deleteProject(id)
+        }, refetch: {
+            self.evictDetail(for: id)
+            await self.fetchProjects()
+        })
+    }
+
+    private func xdebugStatusLoadable(for id: DDEVProject.ID) -> Loadable<Bool> {
+        if let existing = xdebugStatusLoadables[id] { return existing }
+        let loadable = Loadable<Bool>(emptyValue: false)
+        xdebugStatusLoadables[id] = loadable
+        return loadable
+    }
 }

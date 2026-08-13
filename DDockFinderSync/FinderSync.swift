@@ -39,18 +39,34 @@ final class FinderSync: FIFinderSync {
         FIFinderSyncController.default().directoryURLs = Set(folders.map { URL(fileURLWithPath: $0, isDirectory: true) })
     }
 
-    /// One item, never both: exact-match only, hidden unless exactly one folder is targeted.
+    /// Info/Configure, never both: exact-match only, hidden unless exactly one folder is targeted.
+    /// Delete only makes sense once a project actually exists there.
     override func menu(for menuKind: FIMenuKind) -> NSMenu {
         let menu = NSMenu(title: "")
         guard let targetURL = currentTargetURL(), isDirectory(targetURL) else { return menu }
+        let configured = isConfigured(at: targetURL)
 
         let item = menu.addItem(
-            withTitle: isConfigured(at: targetURL) ? "DDEV Project Info" : "Configure DDEV Project",
+            withTitle: configured ? "DDEV Project Info" : "Configure DDEV Project",
             action: #selector(performAction(_:)),
             keyEquivalent: ""
         )
         item.target = self
         item.image = NSImage(named: "logo-ddev")
+
+        if configured {
+            let deleteItem = menu.addItem(
+                withTitle: "Delete DDEV Project…",
+                action: #selector(performDeleteAction(_:)),
+                keyEquivalent: ""
+            )
+            deleteItem.target = self
+            // Not a template image - those get force-recolored by the menu (e.g. to white on
+            // highlight), which would erase this palette tint.
+            let trashImage = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)
+            trashImage?.isTemplate = false
+            deleteItem.image = trashImage?.withSymbolConfiguration(.init(paletteColors: [.systemRed]))
+        }
 
         return menu
     }
@@ -78,6 +94,17 @@ final class FinderSync: FIFinderSync {
         guard let targetURL = currentTargetURL(), isDirectory(targetURL),
               let url = (isConfigured(at: targetURL) ? FinderAction.info : FinderAction.config)
                   .url(forProjectAt: targetURL.path)
+        else { return }
+        Task { @MainActor in
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    /// The main app hosts its own confirmation dialog once this opens Project Detail - this
+    /// extension never confirms anything itself.
+    @objc private func performDeleteAction(_ sender: NSMenuItem) {
+        guard let targetURL = currentTargetURL(), isDirectory(targetURL),
+              let url = FinderAction.delete.url(forProjectAt: targetURL.path)
         else { return }
         Task { @MainActor in
             NSWorkspace.shared.open(url)

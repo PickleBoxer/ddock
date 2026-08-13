@@ -4,10 +4,11 @@ import SwiftUI
 /// `store` is shared, injected state, so this view and the menu-bar panel both read and refresh
 /// the same data.
 struct ListView: View {
-    let store: any ProjectListing & ProjectLifecycleControlling
+    let store: any ProjectListing & ProjectLifecycleControlling & ProjectMaintaining
     @Environment(\.openWindow) private var openWindow
     @State private var searchText = ""
     @State private var openInError: LaunchError?
+    @State private var pendingDelete: DDEVProject.ID?
     @State private var selection: DDEVProject.ID? = nil
     @State private var sortOrder = [KeyPathComparator(\DDEVProject.name)]
     /// Separate from `store.isRefreshing`, which is also true for background fetches - this spins
@@ -57,6 +58,8 @@ struct ListView: View {
         }
         .openInErrorAlert($openInError)
         .operationErrorAlert(store.operationTracker)
+        .operationErrorAlert(store.maintenanceOperationTracker)
+        .deleteProjectConfirmation($pendingDelete, store: store)
         // Table selection is the only click target spanning a whole row, so navigation hangs off it.
         .onChange(of: selection) { _, newValue in
             guard let newValue, let project = sortedProjects.first(where: { $0.id == newValue }) else { return }
@@ -73,6 +76,8 @@ struct ListView: View {
         ProjectActionMenu.openIn(for: project, openInError: $openInError)
         Divider()
         ProjectActionMenu.copy(for: project)
+        Divider()
+        ProjectActionMenu.maintenance(for: project, store: store, pendingDelete: $pendingDelete)
     }
 
     /// Padding lives inside each label - `.accessoryBar`'s hover background wraps the label's own

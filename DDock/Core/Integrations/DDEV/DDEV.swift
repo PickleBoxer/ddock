@@ -31,6 +31,13 @@ enum DDEVTerminalCommand {
     static let selfUpgrade = "ddev self-upgrade"
     static let poweroff = "ddev poweroff"
 
+    /// Neither takes a project-name argument - both operate on the current directory's project,
+    /// like the `ProjectDiagnostic` commands below. `share` is interactive (streams a live tunnel
+    /// URL until interrupted), `ssh` opens an interactive shell - both belong in the user's own
+    /// terminal, not run through `Shell`.
+    static let ssh = "ddev ssh"
+    static let share = "ddev share"
+
     /// Run with the project's `approot` as the working directory, so `ddev` picks it up as the
     /// current project without needing its name passed explicitly.
     enum ProjectDiagnostic {
@@ -64,6 +71,11 @@ protocol DDEVExecuting: ToolIntegration {
     func importFiles(approot: String, from source: URL) async throws(DDEVError)
     func checkDatabaseMatch(approot: String) async throws(DDEVError) -> String
     func volumeDatabaseVersion(approot: String) async throws(DDEVError) -> String
+
+    func toggleXdebug(approot: String) async throws(DDEVError)
+    func xdebugStatus(approot: String) async throws(DDEVError) -> Bool
+    func setXHGui(enabled: Bool, approot: String) async throws(DDEVError)
+    func deleteProject(_ projectName: String) async throws(DDEVError)
 }
 
 /// Execution and reachability detection for `ddev`, both against the one resolver each holder shares.
@@ -245,6 +257,32 @@ final class DDEV: DDEVExecuting {
 
     func volumeDatabaseVersion(approot: String) async throws(DDEVError) -> String {
         try await runDiagnostic(["utility", "get-volume-db-version"], approot: approot)
+    }
+
+    // MARK: - Xdebug / XHGui / project deletion
+
+    func toggleXdebug(approot: String) async throws(DDEVError) {
+        try await runCommand(["xdebug", "toggle"], currentDirectoryURL: URL(fileURLWithPath: approot, isDirectory: true))
+    }
+
+    /// `describe`'s own `xdebug_enabled` field has been observed stale after toggling (DDEV
+    /// v1.25.2) - `status`'s plain-text output is the only source confirmed to track real state.
+    func xdebugStatus(approot: String) async throws(DDEVError) -> Bool {
+        let text = try await runDiagnostic(["xdebug", "status"], approot: approot)
+        return text.localizedCaseInsensitiveContains("enabled")
+    }
+
+    /// Also drives `xhprof`, which shares the same underlying switch in the default
+    /// `xhprof_mode=xhgui` configuration - there's no independent xhprof on/off to expose.
+    func setXHGui(enabled: Bool, approot: String) async throws(DDEVError) {
+        try await runCommand(["xhgui", enabled ? "on" : "off"], currentDirectoryURL: URL(fileURLWithPath: approot, isDirectory: true))
+    }
+
+    /// `--yes` skips ddev's own interactive confirmation, matching `deleteSnapshot`'s convention -
+    /// DDock's own confirmation dialog already gated this. No `--omit-snapshot`, so ddev keeps its
+    /// default safety net of snapshotting the database first.
+    func deleteProject(_ projectName: String) async throws(DDEVError) {
+        try await runCommand(["delete", projectName, "--yes"], currentDirectoryURL: nil)
     }
 
     /// Shared shape for the fallible database commands: exit code decides success/failure, output

@@ -56,4 +56,24 @@ protocol DatabaseManaging: AnyObject {
     func volumeDatabaseVersion(for id: DDEVProject.ID, approot: String) async
 }
 
-extension ProjectStore: ProjectListing, ProjectDetailCaching, ProjectLifecycleControlling, DatabaseManaging {}
+/// `ProjectStore`'s maintenance slice: Xdebug's toggle-with-known-state, XHGui's toggle (also
+/// driving xhprof, which shares the same switch in the default configuration), and project
+/// deletion. Kept separate from `DatabaseManaging` since none of this is database-specific, and
+/// separate from `ProjectLifecycleControlling`'s `operationTracker` so an Xdebug toggle doesn't
+/// make the Start/Stop/Restart buttons spin.
+@MainActor
+protocol ProjectMaintaining: AnyObject {
+    var maintenanceOperationTracker: OperationTracker<MaintenanceOperationID> { get }
+    /// Set by Finder Sync's "Delete DDEV Project" hand-off right before it opens Project Detail's
+    /// window, since that `ddock://` hand-off has no view of its own to host a confirmation dialog.
+    /// The opened `ProjectDetailView` reads this once, stages its own `pendingDelete`, and clears it.
+    var pendingFinderDelete: DDEVProject.ID? { get set }
+    func xdebugEnabled(for id: DDEVProject.ID) -> Bool
+    func isLoadingXdebugStatus(for id: DDEVProject.ID) -> Bool
+    func fetchXdebugStatus(for id: DDEVProject.ID, approot: String) async
+    func toggleXdebug(for id: DDEVProject.ID, approot: String) async
+    func setXHGui(enabled: Bool, for id: DDEVProject.ID, approot: String) async
+    func deleteProject(for id: DDEVProject.ID) async
+}
+
+extension ProjectStore: ProjectListing, ProjectDetailCaching, ProjectLifecycleControlling, DatabaseManaging, ProjectMaintaining {}

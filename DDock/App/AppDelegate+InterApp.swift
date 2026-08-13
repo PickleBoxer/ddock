@@ -21,6 +21,8 @@ extension AppDelegate {
             }
         case .info:
             Task { await handleInfoAction(path: path) }
+        case .delete:
+            Task { await handleDeleteAction(path: path) }
         }
     }
 
@@ -38,6 +40,21 @@ extension AppDelegate {
         } catch {
             presentError(error)
         }
+    }
+
+    /// `AppDelegate` has no view of its own to host `deleteProjectConfirmation`'s dialog, so this
+    /// opens Project Detail - already the destination `.info` uses - and stages the confirmation
+    /// there via `pendingFinderDelete`, which `ProjectDetailView` picks up once it appears.
+    private func handleDeleteAction(path: String) async {
+        guard let project = await projectStore.project(withApproot: path) else {
+            if let error = projectStore.error {
+                presentError(error)
+            }
+            return
+        }
+        projectStore.pendingFinderDelete = project.id
+        openWindow?(id: WindowID.projectDetail, value: project.id)
+        NSApp.activateAfterOpeningWindow()
     }
 
     private func presentError(_ error: Error) {
