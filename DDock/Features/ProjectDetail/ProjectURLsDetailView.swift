@@ -2,24 +2,11 @@ import SwiftUI
 
 /// A pushed `NavigationStack` destination, not a standalone window.
 struct ProjectURLsDetailView: View {
+    let projectName: String
     let urls: [String]
 
     var body: some View {
         Form {
-            Section {
-                VStack(spacing: 8) {
-                    TintedIcon(systemImage: "network", tint: .blue, size: 60)
-                    Text("URLs")
-                        .font(.title2)
-                        .bold()
-                    Text("\(urls.count) URL\(urls.count == 1 ? "" : "s")")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, Theme.Spacing.sm)
-            }
-
             Section {
                 ForEach(urls, id: \.self) { url in
                     if let linkURL = URL(string: url) {
@@ -32,15 +19,19 @@ struct ProjectURLsDetailView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("URLs")
+        .navigationSubtitle(projectName)
     }
 }
 
 #Preview {
     NavigationStack {
-        ProjectURLsDetailView(urls: [
-            "https://myproject.ddev.site",
-            "https://myproject.ddev.site:8443",
-            "http://myproject.ddev.site:8080"
-        ])
+        ProjectURLsDetailView(
+            projectName: "myproject",
+            urls: [
+                "https://myproject.ddev.site",
+                "https://myproject.ddev.site:8443",
+                "http://myproject.ddev.site:8080"
+            ]
+        )
     }
 }

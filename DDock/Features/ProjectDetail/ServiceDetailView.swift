@@ -62,6 +62,7 @@ struct ServiceDetailView: View {
         }
         .formStyle(.grouped)
         .navigationTitle(name)
+        .navigationSubtitle("\(projectName) › Services")
     }
 }
 

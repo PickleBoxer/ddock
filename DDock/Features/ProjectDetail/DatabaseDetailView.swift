@@ -63,6 +63,7 @@ struct DatabaseDetailView: View {
             .navigationTitle((category ?? .connection).rawValue)
         }
         .navigationTitle("Database")
+        .navigationSubtitle(projectName)
         .task(id: projectName) {
             await store.fetchSnapshots(for: projectName)
         }

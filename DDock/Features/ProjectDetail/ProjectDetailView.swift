@@ -106,18 +106,21 @@ struct ProjectDetailView: View {
     private var content: some View {
         Group {
             if let knownSummary {
-                Form {
-                    Section {
-                        identityCard(for: knownSummary, detail: store.detail(for: projectName))
-                        quickActionsBar(for: knownSummary)
-                            .padding(.top, 4)
-                    }
+                VStack(spacing: 0) {
+                    Form {
+                        Section {
+                            identityCard(for: knownSummary, detail: store.detail(for: projectName))
+                        }
 
-                    Section {
-                        detailRows(detail: store.detail(for: projectName))
+                        Section {
+                            detailRows(detail: store.detail(for: projectName))
+                        }
                     }
+                    .formStyle(.grouped)
+
+                    Divider()
+                    footer(for: knownSummary)
                 }
-                .formStyle(.grouped)
             } else if store.isLoadingDetail(for: projectName) {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -204,7 +207,7 @@ struct ProjectDetailView: View {
                     DatabaseDetailView(db: db, projectName: projectName, approot: detail.approot, store: store)
                 }
             case .urls:
-                ProjectURLsDetailView(urls: detail.urls)
+                ProjectURLsDetailView(projectName: projectName, urls: detail.urls)
             }
         }
     }
@@ -227,11 +230,15 @@ struct ProjectDetailView: View {
         .padding(.vertical, Theme.Spacing.sm)
     }
 
-    @ViewBuilder
-    private func quickActionsBar(for summary: any DDEVProjectSummary) -> some View {
+    /// Quick-connect actions live here, pinned below the form regardless of scroll position -
+    /// mirroring `DatabaseDetailView`'s footer of launcher buttons.
+    private func footer(for summary: any DDEVProjectSummary) -> some View {
         HStack(spacing: 12) {
             OpenInActionSet.labeledButtons(for: summary, openInError: $openInError)
+            Spacer()
         }
+        .padding(.horizontal, Theme.Spacing.md)
+        .padding(.vertical, Theme.Spacing.lg)
     }
 
     private func configurationSummary(for detail: DDEVProjectDetail) -> String {
@@ -254,6 +261,7 @@ struct ProjectDetailView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Services")
+        .navigationSubtitle(projectName)
     }
 
     private func servicesRow(services: [String: DDEVServiceDetail]) -> some View {
