@@ -106,33 +106,8 @@ struct ProjectDetailView: View {
                             .padding(.top, 4)
                     }
 
-                    if let detail = store.detail(for: projectName) {
-                        Section {
-                            NavigationLink(value: DetailDestination.servicesList) {
-                                servicesRow(services: detail.services)
-                            }
-
-                            if let db = detail.databaseInfo {
-                                NavigationLink(value: DetailDestination.database) {
-                                    databaseRow(databaseType: db.databaseType)
-                                }
-                            }
-
-                            if !detail.urls.isEmpty {
-                                NavigationLink(value: DetailDestination.urls) {
-                                    urlsRow(count: detail.urls.count)
-                                }
-                            }
-                        }
-                    } else {
-                        Section {
-                            HStack(spacing: 8) {
-                                ProgressView()
-                                    .controlSize(.small)
-                                Text("Loading details…")
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
+                    Section {
+                        detailRows(detail: store.detail(for: projectName))
                     }
                 }
                 .formStyle(.grouped)
@@ -155,6 +130,50 @@ struct ProjectDetailView: View {
                 .padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+        }
+    }
+
+    /// Every project has all three rows, so the labels render immediately; only the trailing
+    /// value waits on `describe`. Database/URLs can still turn out absent once loaded, in which
+    /// case the row simply drops out rather than resolving to a value.
+    @ViewBuilder
+    private func detailRows(detail: DDEVProjectDetail?) -> some View {
+        if let detail {
+            NavigationLink(value: DetailDestination.servicesList) {
+                servicesRow(services: detail.services)
+            }
+        } else {
+            loadingRow(icon: "square.stack.3d.up.fill", tint: .secondary, title: "Services")
+        }
+
+        if let detail {
+            if let db = detail.databaseInfo {
+                NavigationLink(value: DetailDestination.database) {
+                    databaseRow(databaseType: db.databaseType)
+                }
+            }
+        } else {
+            loadingRow(icon: "cylinder.fill", tint: .orange, title: "Database")
+        }
+
+        if let detail {
+            if !detail.urls.isEmpty {
+                NavigationLink(value: DetailDestination.urls) {
+                    urlsRow(count: detail.urls.count)
+                }
+            }
+        } else {
+            loadingRow(icon: "network", tint: .blue, title: "URLs")
+        }
+    }
+
+    private func loadingRow(icon: String, tint: Color, title: String) -> some View {
+        HStack {
+            TintedIcon(systemImage: icon, tint: tint)
+            Text(title)
+            Spacer()
+            ProgressView()
+                .controlSize(.small)
         }
     }
 
