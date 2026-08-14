@@ -71,8 +71,10 @@ struct ProjectDetailView: View {
         .task(id: projectName) {
             await store.fetchDetail(for: projectName)
         }
+        // `ddev xdebug status` itself silently auto-starts a stopped project, so this must not
+        // fire just because the window opened while it's stopped.
         .task(id: projectName) {
-            if let approot = knownSummary?.approot {
+            if let approot = knownSummary?.approot, knownSummary?.isRunning == true {
                 await store.fetchXdebugStatus(for: projectName, approot: approot)
             }
         }
@@ -152,10 +154,10 @@ struct ProjectDetailView: View {
 
                         if let detail = store.detail(for: projectName) {
                             Section {
-                                xdebugRow(approot: detail.approot)
+                                xdebugRow(detail: detail)
                                 xhguiRow(detail: detail)
                                 if let mailpitURL = detail.mailpitHTTPSURL ?? detail.mailpitURL {
-                                    mailpitRow(url: mailpitURL)
+                                    mailpitRow(url: mailpitURL, isRunning: detail.isRunning)
                                 }
                             }
                         }
@@ -356,10 +358,12 @@ struct ProjectDetailView: View {
 
     /// `ddev xdebug toggle` always flips regardless of known state, so the toggle's `set` ignores
     /// the new value it's handed and just fires the toggle - `store.xdebugEnabled` is the only
-    /// source of truth once the status check (or a refetch after toggling) resolves.
-    private func xdebugRow(approot: String) -> some View {
+    /// source of truth once the status check (or a refetch after toggling) resolves. Disabled
+    /// while stopped, matching the `.task` above that skips the status check in the first place.
+    private func xdebugRow(detail: DDEVProjectDetail) -> some View {
+        let isRunning = detail.isRunning
         let isBusy = store.maintenanceOperationTracker.isPending(MaintenanceOperationID(projectID: projectName, kind: .toggleXdebug))
-            || store.isLoadingXdebugStatus(for: projectName)
+            || (isRunning && store.isLoadingXdebugStatus(for: projectName))
         return HStack {
             TintedIcon(systemImage: "ladybug.fill", tint: store.xdebugEnabled(for: projectName) ? Theme.Colors.success : .secondary)
             VStack(alignment: .leading, spacing: 2) {
@@ -374,17 +378,21 @@ struct ProjectDetailView: View {
             } else {
                 Toggle("Xdebug", isOn: Binding(
                     get: { store.xdebugEnabled(for: projectName) },
-                    set: { _ in Task { await store.toggleXdebug(for: projectName, approot: approot) } }
+                    set: { _ in Task { await store.toggleXdebug(for: projectName, approot: detail.approot) } }
                 ))
                 .labelsHidden()
+                .disabled(!isRunning)
+                .help(isRunning ? "" : RunningRequirement.tooltip)
             }
         }
     }
 
     /// Also drives xhprof, which shares this same switch in the default configuration - see
-    /// `DDEV.setXHGui`. Opening XHGui only makes sense once it's enabled.
+    /// `DDEV.setXHGui`. "Open" stays visible even when disabled/stopped, rather than disappearing,
+    /// so the feature stays discoverable.
     private func xhguiRow(detail: DDEVProjectDetail) -> some View {
         let isEnabled = detail.xhguiStatus == "enabled"
+        let isRunning = detail.isRunning
         let isBusy = store.maintenanceOperationTracker.isPending(MaintenanceOperationID(projectID: projectName, kind: .setXHGui(!isEnabled)))
         return HStack {
             TintedIcon(systemImage: "gauge.with.dots.needle.67percent", tint: isEnabled ? Theme.Colors.success : .secondary)
@@ -395,10 +403,12 @@ struct ProjectDetailView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            if isEnabled, let url = detail.xhguiHTTPSURL ?? detail.xhguiURL {
+            if let url = detail.xhguiHTTPSURL ?? detail.xhguiURL {
                 Button("Open") { WorkspaceLauncher.openInBrowser(urlString: url) }
                     .buttonStyle(.borderless)
                     .font(Theme.Typography.caption)
+                    .disabled(!(isEnabled && isRunning))
+                    .help(isEnabled && isRunning ? "" : RunningRequirement.tooltip)
             }
             if isBusy {
                 ProgressView().controlSize(.small)
@@ -408,11 +418,13 @@ struct ProjectDetailView: View {
                     set: { newValue in Task { await store.setXHGui(enabled: newValue, for: projectName, approot: detail.approot) } }
                 ))
                 .labelsHidden()
+                .disabled(!isRunning)
+                .help(isRunning ? "" : RunningRequirement.tooltip)
             }
         }
     }
 
-    private func mailpitRow(url: String) -> some View {
+    private func mailpitRow(url: String, isRunning: Bool) -> some View {
         Button {
             WorkspaceLauncher.openInBrowser(urlString: url)
         } label: {
@@ -426,6 +438,8 @@ struct ProjectDetailView: View {
             }
         }
         .buttonStyle(.plain)
+        .disabled(!isRunning)
+        .help(isRunning ? "" : RunningRequirement.tooltip)
     }
 }
 
