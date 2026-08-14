@@ -5,6 +5,7 @@ import SwiftUI
 /// project's detail wherever it's shown.
 struct ProjectDetailView: View {
     let store: any ProjectListing & ProjectDetailCaching & ProjectLifecycleControlling & DatabaseManaging & ProjectMaintaining
+    let addonStore: AddonStore
     let projectName: String
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
@@ -238,6 +239,27 @@ struct ProjectDetailView: View {
                 ProgressView().controlSize(.small)
             }
         }
+
+        addonsRow
+    }
+
+    /// A `Button`, not a `NavigationLink` - this opens the separate singleton Add-ons window
+    /// rather than pushing a destination. No add-on state is fetched/cached here; the launcher
+    /// only hands off which project the Add-ons window should pre-select.
+    private var addonsRow: some View {
+        Button {
+            addonStore.pendingSelection = projectName
+            openWindow(id: WindowID.addonManager)
+            NSApp.activateAfterOpeningWindow()
+        } label: {
+            ProjectDetailRow(icon: "puzzlepiece.extension.fill", tint: .purple, title: "Add-ons") {
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(.secondary)
+                    .font(Theme.Typography.caption)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Add-ons")
     }
 
     @ViewBuilder
