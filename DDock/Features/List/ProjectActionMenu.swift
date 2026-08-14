@@ -18,22 +18,53 @@ enum ProjectActionMenu {
         }
     }
 
+    /// Browser/share stay at the parent level (see `OpenInActionSet.Kind.opensInSubmenu`); the
+    /// rest collapse into an "Open In" submenu.
     @ViewBuilder
     static func openIn(for project: DDEVProject, openInError: Binding<LaunchError?>) -> some View {
-        OpenInActionSet.menuItems(for: project, openInError: openInError)
+        let kinds = OpenInActionSet.kinds(for: project)
+        OpenInActionSet.menuItems(for: project, kinds: kinds.filter { !$0.opensInSubmenu }, openInError: openInError)
+        let submenuKinds = kinds.filter(\.opensInSubmenu)
+        if !submenuKinds.isEmpty {
+            Menu("Open In", systemImage: "arrow.up.forward.app") {
+                OpenInActionSet.menuItems(for: project, kinds: submenuKinds, openInError: openInError)
+            }
+        }
     }
 
     /// Each diagnostic just prints text meant to be read, so it's handed to the user's terminal
     /// rather than captured - the same treatment `config`/`describe` already get.
     @ViewBuilder
-    static func debug(for project: DDEVProject, openInError: Binding<LaunchError?>) -> some View {
+    static func debug(for project: DDEVProject, store: any ProjectMaintaining, openInError: Binding<LaunchError?>) -> some View {
         Menu("Debug", systemImage: "stethoscope") {
+            xdebugMenuItem(for: project, store: store)
+            Divider()
             debugButton("Diagnose", command: DDEVTerminalCommand.ProjectDiagnostic.diagnose, project: project, openInError: openInError)
             debugButton("Xdebug Diagnose", command: DDEVTerminalCommand.ProjectDiagnostic.xdebugDiagnose, project: project, openInError: openInError)
             debugButton("Mutagen Diagnose", command: DDEVTerminalCommand.ProjectDiagnostic.mutagenDiagnose, project: project, openInError: openInError)
             debugButton("TLS Diagnose", command: DDEVTerminalCommand.ProjectDiagnostic.tlsDiagnose, project: project, openInError: openInError)
             debugButton("Compose Config", command: DDEVTerminalCommand.ProjectDiagnostic.composeConfig, project: project, openInError: openInError)
         }
+    }
+
+    /// A `Toggle`, not a `Button`, so the menu shows Xdebug's actual state via its checkmark rather
+    /// than acting blind - unlike before, this now pays for a `status` check (`.task` fires it each
+    /// time the Debug submenu opens), same as Project Detail's own toggle. Shows a placeholder only
+    /// on the very first check; `Loadable`'s stale-while-revalidate keeps the last-known checkmark
+    /// visible on every subsequent open while it refreshes in the background.
+    @ViewBuilder
+    private static func xdebugMenuItem(for project: DDEVProject, store: any ProjectMaintaining) -> some View {
+        Group {
+            if store.isLoadingXdebugStatus(for: project.id) {
+                Text("Checking Xdebug Status…")
+            } else {
+                Toggle("Xdebug", isOn: Binding(
+                    get: { store.xdebugEnabled(for: project.id) },
+                    set: { _ in Task { await store.toggleXdebug(for: project.id, approot: project.approot) } }
+                ))
+            }
+        }
+        .task { await store.fetchXdebugStatus(for: project.id, approot: project.approot) }
     }
 
     private static func debugButton(
@@ -46,15 +77,10 @@ enum ProjectActionMenu {
         }
     }
 
-    /// Xdebug's toggle needs no known state to act correctly (`ddev xdebug toggle` always flips
-    /// it), so it's offered here without reflecting current status - unlike Project Detail's
-    /// toggle, which has already paid for a `status` check. Delete only stages the confirmation;
-    /// the caller owns `pendingDelete`'s dialog since it needs its own window/view context.
+    /// Only stages the confirmation - the caller owns `pendingDelete`'s dialog since it needs its
+    /// own window/view context.
     @ViewBuilder
-    static func maintenance(for project: DDEVProject, store: any ProjectMaintaining, pendingDelete: Binding<DDEVProject.ID?>) -> some View {
-        Button("Toggle Xdebug", systemImage: "ladybug") {
-            Task { await store.toggleXdebug(for: project.id, approot: project.approot) }
-        }
+    static func maintenance(for project: DDEVProject, pendingDelete: Binding<DDEVProject.ID?>) -> some View {
         Button("Delete Project…", systemImage: "trash", role: .destructive) {
             pendingDelete.wrappedValue = project.id
         }

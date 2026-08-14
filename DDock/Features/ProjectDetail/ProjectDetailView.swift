@@ -362,7 +362,12 @@ struct ProjectDetailView: View {
             || store.isLoadingXdebugStatus(for: projectName)
         return HStack {
             TintedIcon(systemImage: "ladybug.fill", tint: store.xdebugEnabled(for: projectName) ? Theme.Colors.success : .secondary)
-            Text("Xdebug")
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Xdebug")
+                Text("Step debugging for PHP, connected to your IDE.")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(.secondary)
+            }
             Spacer()
             if isBusy {
                 ProgressView().controlSize(.small)
@@ -383,7 +388,12 @@ struct ProjectDetailView: View {
         let isBusy = store.maintenanceOperationTracker.isPending(MaintenanceOperationID(projectID: projectName, kind: .setXHGui(!isEnabled)))
         return HStack {
             TintedIcon(systemImage: "gauge.with.dots.needle.67percent", tint: isEnabled ? Theme.Colors.success : .secondary)
-            Text("XHGui Profiling")
+            VStack(alignment: .leading, spacing: 2) {
+                Text("XHGui Profiling")
+                Text("Records request performance for review in XHGui's web UI.")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(.secondary)
+            }
             Spacer()
             if isEnabled, let url = detail.xhguiHTTPSURL ?? detail.xhguiURL {
                 Button("Open") { WorkspaceLauncher.openInBrowser(urlString: url) }

@@ -157,13 +157,13 @@ struct ListMenuBarView: View {
     private func rowMenu(for project: DDEVProject) -> some View {
         ProjectActionMenu.lifecycle(for: project, store: store)
         Divider()
-        ProjectActionMenu.debug(for: project, openInError: $openInError)
+        ProjectActionMenu.debug(for: project, store: store, openInError: $openInError)
         Divider()
         ProjectActionMenu.openIn(for: project, openInError: $openInError)
         Divider()
         ProjectActionMenu.copy(for: project)
         Divider()
-        ProjectActionMenu.maintenance(for: project, store: store, pendingDelete: $pendingDelete)
+        ProjectActionMenu.maintenance(for: project, pendingDelete: $pendingDelete)
     }
 
     private func openProjectDetail(_ project: DDEVProject) {

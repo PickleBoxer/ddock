@@ -58,6 +58,15 @@ enum OpenInActionSet {
             case .shareTunnel: "Share"
             }
         }
+
+        /// Browser and share are common enough to stay in a context menu's parent level; the rest
+        /// collapse into an "Open In" submenu so the row's menu doesn't grow unbounded.
+        var opensInSubmenu: Bool {
+            switch self {
+            case .browser, .shareTunnel: false
+            case .terminal, .sshContainer, .finder, .editor: true
+            }
+        }
     }
 
     /// Browser only offered for a running project with a non-empty `primaryURL`. SSH/share are
@@ -97,9 +106,11 @@ enum OpenInActionSet {
         }
     }
 
+    /// Defaults to every kind; callers that split top-level vs. submenu items (see
+    /// `Kind.opensInSubmenu`) pass their own filtered subset instead.
     @ViewBuilder
-    static func menuItems(for project: any DDEVProjectSummary, openInError: Binding<LaunchError?>) -> some View {
-        ForEach(kinds(for: project)) { kind in
+    static func menuItems(for project: any DDEVProjectSummary, kinds: [Kind]? = nil, openInError: Binding<LaunchError?>) -> some View {
+        ForEach(kinds ?? Self.kinds(for: project)) { kind in
             Button(kind.menuTitle, systemImage: kind.systemImage) {
                 perform(kind, approot: project.approot, openInError: openInError)
             }
