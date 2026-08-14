@@ -67,14 +67,24 @@ enum OpenInActionSet {
             case .terminal, .sshContainer, .finder, .editor: true
             }
         }
+
+        /// Browser/SSH/share are dead (or, for SSH/share, silently auto-start the project) unless
+        /// it's already running - disabled rather than hidden, so the action stays discoverable.
+        /// Terminal/Finder/editor are host-side and don't touch `ddev` at all.
+        var requiresRunning: Bool {
+            switch self {
+            case .browser, .sshContainer, .shareTunnel: true
+            case .terminal, .finder, .editor: false
+            }
+        }
     }
 
-    /// Browser only offered for a running project with a non-empty `primaryURL`. SSH/share are
-    /// offered unconditionally, like the diagnostics commands - ddev itself reports if the
-    /// project isn't running.
+    /// `primaryURL` is a static, config-derived address (`<name>.ddev.site`) present even when
+    /// stopped - so browser is only omitted for lack of a configured URL at all, never for the
+    /// project being stopped (that's `Kind.requiresRunning`'s job instead).
     static func kinds(for project: any DDEVProjectSummary) -> [Kind] {
         var kinds: [Kind] = []
-        if project.isRunning, let url = project.primaryURL, !url.isEmpty {
+        if let url = project.primaryURL, !url.isEmpty {
             kinds.append(.browser(urlString: url))
         }
         kinds.append(.terminal)
@@ -107,21 +117,26 @@ enum OpenInActionSet {
     }
 
     /// Defaults to every kind; callers that split top-level vs. submenu items (see
-    /// `Kind.opensInSubmenu`) pass their own filtered subset instead.
+    /// `Kind.opensInSubmenu`) pass their own filtered subset instead. Disabled items keep their
+    /// title suffixed rather than hidden - context-menu items show no hover tooltip on macOS, so
+    /// the reason has to live in the text itself.
     @ViewBuilder
     static func menuItems(for project: any DDEVProjectSummary, kinds: [Kind]? = nil, openInError: Binding<LaunchError?>) -> some View {
         ForEach(kinds ?? Self.kinds(for: project)) { kind in
-            Button(kind.menuTitle, systemImage: kind.systemImage) {
+            let isDisabled = kind.requiresRunning && !project.isRunning
+            Button(kind.menuTitle + (isDisabled ? RunningRequirement.menuTitleSuffix : ""), systemImage: kind.systemImage) {
                 perform(kind, approot: project.approot, openInError: openInError)
             }
+            .disabled(isDisabled)
         }
     }
 
     /// Icon-over-caption buttons, laid out as an `HStack` - the shape Project Detail's quick-actions
-    /// bar uses.
+    /// bar uses. Ordinary buttons, not menu items, so a real `.help()` tooltip works here.
     @ViewBuilder
     static func labeledButtons(for project: any DDEVProjectSummary, openInError: Binding<LaunchError?>) -> some View {
         ForEach(kinds(for: project)) { kind in
+            let isDisabled = kind.requiresRunning && !project.isRunning
             Button {
                 perform(kind, approot: project.approot, openInError: openInError)
             } label: {
@@ -135,6 +150,8 @@ enum OpenInActionSet {
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.plain)
+            .disabled(isDisabled)
+            .help(isDisabled ? RunningRequirement.tooltip : "")
         }
     }
 }
