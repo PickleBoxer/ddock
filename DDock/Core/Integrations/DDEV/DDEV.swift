@@ -81,6 +81,14 @@ protocol DDEVExecuting: ToolIntegration {
     func fetchInstalledAddons(_ projectName: String) async throws(DDEVError) -> [DDEVInstalledAddon]
     func installAddon(_ source: String, for projectName: String) async throws(DDEVError)
     func removeAddon(_ name: String, for projectName: String) async throws(DDEVError)
+
+    func fetchGlobalConfig() async throws(DDEVError) -> DDEVGlobalConfig
+    func setGlobalConfig(flag: String, value: String) async throws(DDEVError)
+    func resetPerformanceMode() async throws(DDEVError)
+
+    func poweroff() async throws(DDEVError)
+    func cleanAll() async throws(DDEVError)
+    func deleteAllImages() async throws(DDEVError)
 }
 
 /// Execution and reachability detection for `ddev`, both against the one resolver each holder shares.
@@ -328,6 +336,46 @@ final class DDEV: DDEVExecuting {
     /// zero translation.
     func removeAddon(_ name: String, for projectName: String) async throws(DDEVError) {
         try await runCommand(["add-on", "remove", name, "--project", projectName], currentDirectoryURL: nil)
+    }
+
+    // MARK: - Global configuration
+
+    func fetchGlobalConfig() async throws(DDEVError) -> DDEVGlobalConfig {
+        guard let path = await pathResolver.resolve() else {
+            throw .notInstalled
+        }
+        let output = try await runJSON(path, ["config", "global", "-j"])
+        do {
+            return try JSONDecoder().decode(DDEVGlobalConfigResponse.self, from: Data(output.stdout.utf8)).raw
+        } catch {
+            throw .invalidOutput(underlying: error)
+        }
+    }
+
+    /// `flag` is a bare `ddev config global` flag name (e.g. `"router-http-port"`), never prefixed
+    /// with `--` by the caller - this is the one place that assembles the actual CLI argument.
+    func setGlobalConfig(flag: String, value: String) async throws(DDEVError) {
+        try await runCommand(["config", "global", "--\(flag)=\(value)"], currentDirectoryURL: nil)
+    }
+
+    func resetPerformanceMode() async throws(DDEVError) {
+        try await runCommand(["config", "global", "--performance-mode-reset"], currentDirectoryURL: nil)
+    }
+
+    // MARK: - Maintenance
+
+    func poweroff() async throws(DDEVError) {
+        try await runCommand(["poweroff"], currentDirectoryURL: nil)
+    }
+
+    /// `--yes` skips ddev's own interactive confirmation, matching `deleteProject`'s convention -
+    /// DDock's own confirmation dialog already gated this.
+    func cleanAll() async throws(DDEVError) {
+        try await runCommand(["clean", "--all", "--yes"], currentDirectoryURL: nil)
+    }
+
+    func deleteAllImages() async throws(DDEVError) {
+        try await runCommand(["delete", "images", "--all", "--yes"], currentDirectoryURL: nil)
     }
 
     /// Shared shape for the fallible database commands: exit code decides success/failure, output

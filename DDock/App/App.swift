@@ -69,9 +69,10 @@ struct DDockApp: App {
         Settings {
             SettingsView(
                 toolchain: appDelegate.container.toolchain,
+                ddev: appDelegate.container.ddev,
                 onRunOnboarding: { openWindow(id: WindowID.onboarding); NSApp.activateAfterOpeningWindow() }
             )
-            .frame(width: 480, height: 380)
+            .frame(width: 560, height: 420)
             .windowResizeBehavior(.disabled)
         }
         .windowResizability(.contentSize)
