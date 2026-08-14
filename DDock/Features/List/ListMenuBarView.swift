@@ -6,6 +6,7 @@ import SwiftUI
 struct ListMenuBarView: View {
     let store: any ProjectListing & ProjectLifecycleControlling & ProjectMaintaining
     let openProjectList: () -> Void
+    let openAddonManager: () -> Void
     let openSettings: () -> Void
     let openAbout: () -> Void
     let quit: () -> Void
@@ -145,6 +146,7 @@ struct ListMenuBarView: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 0) {
             MenuFooterRow(title: "Project List", action: openProjectList)
+            MenuFooterRow(title: "Add-ons", systemImage: "puzzlepiece.extension", action: openAddonManager)
             MenuFooterRow(title: "Settings", action: openSettings)
             MenuFooterRow(title: "About DDock", action: openAbout)
             Divider()

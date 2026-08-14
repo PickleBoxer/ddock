@@ -19,6 +19,7 @@ struct DDockApp: App {
             ListMenuBarView(
                 store: appDelegate.projectStore,
                 openProjectList: { openWindow(id: WindowID.projectList); NSApp.activateAfterOpeningWindow() },
+                openAddonManager: { openWindow(id: WindowID.addonManager); NSApp.activateAfterOpeningWindow() },
                 openSettings: { openSettings(); NSApp.activateAfterOpeningWindow() },
                 openAbout: { openWindow(id: WindowID.about); NSApp.activateAfterOpeningWindow() },
                 quit: { NSApp.terminate(nil) }
@@ -40,6 +41,17 @@ struct DDockApp: App {
         }
         .windowResizability(.contentMinSize)
         .defaultSize(width: 620, height: 420)
+        .defaultLaunchBehavior(.suppressed)
+        .handlesExternalEvents(matching: [])
+
+        // Singleton, not a keyed WindowGroup like Project Detail/Logs - an in-window project
+        // picker lets you switch which project you're managing add-ons for without closing it.
+        Window("Add-ons", id: WindowID.addonManager) {
+            AddonManagerView(projectStore: appDelegate.projectStore, addonStore: appDelegate.addonStore)
+                .dockWorthyWindow(appDelegate)
+        }
+        .windowResizability(.contentMinSize)
+        .defaultSize(width: 600, height: 560)
         .defaultLaunchBehavior(.suppressed)
         .handlesExternalEvents(matching: [])
 

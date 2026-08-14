@@ -11,6 +11,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Shared by every List/Project Detail window so none of them ever show conflicting data.
     lazy var projectStore = ProjectStore(ddev: container.ddev)
 
+    /// The Add-ons window's catalog/installed state - separate from `projectStore` since the
+    /// catalog is global, not per-project.
+    lazy var addonStore = AddonStore(ddev: container.ddev)
+
     /// Captured from `DDockApp`'s environment so the launch-time onboarding check can open a window.
     var openWindow: OpenWindowAction?
 
@@ -41,4 +45,5 @@ enum WindowID {
     static let about = "about"
     static let onboarding = "onboarding"
     static let projectDetail = "projectDetail"
+    static let addonManager = "addonManager"
 }
