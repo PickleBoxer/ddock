@@ -77,7 +77,7 @@ strings). Adding a file there also means adding its `PBXFileSystemSynchronizedRo
 target's `fileSystemSynchronizedGroups` in `project.pbxproj` by hand - it isn't covered by either
 target's default synchronized group.
 
-For cross-feature reuse *within* the `DDock` target, don't use `Shared/` - promote to `Core/`
+For cross-feature reuse _within_ the `DDock` target, don't use `Shared/` - promote to `Core/`
 instead (or leave it in whichever feature owns the concept, if only one other feature needs it).
 
 ## Skills
@@ -89,6 +89,23 @@ Invoke these proactively when working on this project, not just when asked:
 - `swift-concurrency-pro` — reading, writing, or reviewing any Swift concurrency code (actors,
   `async`/`await`, `Task`, isolation).
 - `swiftui-pro` — reading, writing, or reviewing SwiftUI views and view state.
+- `appkit-interop` — bridging SwiftUI into AppKit: representables, `NSWindow`/panels, menus, the
+  responder chain.
+- `build-run-debug` — building, running, and diagnosing build/startup/runtime failures via
+  shell-first Xcode/Swift workflows.
+- `liquid-glass` — adopting system Liquid Glass, removing conflicting custom chrome, building
+  glass surfaces.
+- `packaging-notarization` — archiving, bundle validation, distribution-only failures.
+- `signing-entitlements` — code signing, sandbox, hardened runtime, and Gatekeeper/trust issues.
+- `swiftui-patterns` — shaping windows, commands, toolbars, settings, split views, inspectors.
+- `telemetry` — wiring `Logger` events, inspecting logs for windows/sidebars/menus/actions.
+- `view-refactor` — splitting large views, tightening scene state, narrowing AppKit escapes.
+- `window-management` — window chrome, drag regions, placement, restoration, launch behavior,
+  borderless windows.
+- `swiftpm-macos` — SwiftPM-first (no `.xcodeproj`) build/run/test workflows; not this repo's
+  shape, but relevant if `.scratch/window-sizing-test` (its own `Package.swift`) is ever worked
+  on directly.
+- `test-triage` — narrowing Xcode/SwiftPM test failures; moot until this repo has a test target.
 
 ## Agent skills
 
@@ -132,5 +149,6 @@ with the Xcode MCP above):
 - `build_run_macos` — build and launch the app as a real running process; `BuildProject` (Xcode
   MCP) only compiles, it never launches.
 - `launch_mac_app`/`stop_mac_app` — control an already-built app without rebuilding.
-- No tool here screenshots or drives the real app's UI — use `RenderPreview` on a `#Preview`, or
-  ask the user to look.
+- No tool here screenshots or drives the real app's UI - for that, use the `macos-ui-driver`
+  skill (`osascript`/System Events + scoped `screencapture`, not an MCP tool). Use `RenderPreview`
+  on a `#Preview` instead when a live click-through isn't needed, or ask the user to look.
