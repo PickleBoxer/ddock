@@ -257,6 +257,7 @@ struct ProjectDetailView: View {
                     .foregroundStyle(.secondary)
                     .font(Theme.Typography.caption)
             }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Add-ons")
