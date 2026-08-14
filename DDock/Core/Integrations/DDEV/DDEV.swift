@@ -76,6 +76,11 @@ protocol DDEVExecuting: ToolIntegration {
     func xdebugStatus(approot: String) async throws(DDEVError) -> Bool
     func setXHGui(enabled: Bool, approot: String) async throws(DDEVError)
     func deleteProject(_ projectName: String) async throws(DDEVError)
+
+    func fetchAddonCatalog() async throws(DDEVError) -> [DDEVAddon]
+    func fetchInstalledAddons(_ projectName: String) async throws(DDEVError) -> [DDEVInstalledAddon]
+    func installAddon(_ source: String, for projectName: String) async throws(DDEVError)
+    func removeAddon(_ name: String, for projectName: String) async throws(DDEVError)
 }
 
 /// Execution and reachability detection for `ddev`, both against the one resolver each holder shares.
@@ -283,6 +288,46 @@ final class DDEV: DDEVExecuting {
     /// default safety net of snapshotting the database first.
     func deleteProject(_ projectName: String) async throws(DDEVError) {
         try await runCommand(["delete", projectName, "--yes"], currentDirectoryURL: nil)
+    }
+
+    // MARK: - Add-ons
+
+    func fetchAddonCatalog() async throws(DDEVError) -> [DDEVAddon] {
+        guard let path = await pathResolver.resolve() else {
+            throw .notInstalled
+        }
+        let output = try await runJSON(path, ["add-on", "list", "-j"])
+        do {
+            return try JSONDecoder().decode(DDEVAddonListResponse.self, from: Data(output.stdout.utf8)).raw
+        } catch {
+            throw .invalidOutput(underlying: error)
+        }
+    }
+
+    func fetchInstalledAddons(_ projectName: String) async throws(DDEVError) -> [DDEVInstalledAddon] {
+        guard let path = await pathResolver.resolve() else {
+            throw .notInstalled
+        }
+        let output = try await runJSON(path, ["add-on", "list", "--installed", "--project", projectName, "-j"])
+        do {
+            return try JSONDecoder().decode(DDEVAddonInstalledResponse.self, from: Data(output.stdout.utf8)).raw ?? []
+        } catch {
+            throw .invalidOutput(underlying: error)
+        }
+    }
+
+    /// `source` is either a catalog entry's `"user/repo"` or a bare URL/repo string typed into the
+    /// "Install from URL" sheet - both take the identical `get` call. Re-running this on an
+    /// already-installed add-on is the Update action; `get` performs no diffing (confirmed live),
+    /// so every call pays the full install cost regardless of whether anything actually changed.
+    func installAddon(_ source: String, for projectName: String) async throws(DDEVError) {
+        try await runCommand(["add-on", "get", source, "--project", projectName], currentDirectoryURL: nil)
+    }
+
+    /// `name` is always `DDEVInstalledAddon.name`, confirmed to work as `remove`'s argument with
+    /// zero translation.
+    func removeAddon(_ name: String, for projectName: String) async throws(DDEVError) {
+        try await runCommand(["add-on", "remove", name, "--project", projectName], currentDirectoryURL: nil)
     }
 
     /// Shared shape for the fallible database commands: exit code decides success/failure, output
