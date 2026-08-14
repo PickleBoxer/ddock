@@ -8,15 +8,6 @@ enum DatabaseCategory: String, CaseIterable, Identifiable, Hashable {
     case diagnostics = "Diagnostics"
 
     var id: String { rawValue }
-
-    var systemImage: String {
-        switch self {
-        case .connection: "key.fill"
-        case .snapshots: "clock.arrow.circlepath"
-        case .importExport: "arrow.up.arrow.down"
-        case .diagnostics: "stethoscope"
-        }
-    }
 }
 
 enum DatabaseDestructiveAction {
@@ -259,6 +250,7 @@ struct LabeledActionRow: View {
     let title: String
     let description: String
     let buttonLabel: String
+    var role: ButtonRole? = nil
     let isPending: Bool
     let action: () -> Void
 
@@ -267,7 +259,8 @@ struct LabeledActionRow: View {
             if isPending {
                 ProgressView().controlSize(.small)
             } else {
-                Button(buttonLabel, action: action)
+                Button(buttonLabel, role: role, action: action)
+                    .tint(role == .destructive ? Theme.Colors.error : nil)
             }
         } label: {
             VStack(alignment: .leading, spacing: 2) {

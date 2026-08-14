@@ -77,6 +77,19 @@ enum OpenInActionSet {
             case .terminal, .finder, .editor: false
             }
         }
+
+        /// Priority for Project Detail's adaptive quick-connect toolbar group - lower stays
+        /// visible longest as the window narrows. `nil` means always in the overflow menu,
+        /// regardless of width. Terminal stays longest; Browser drops first among the core four.
+        var toolbarPriority: Int? {
+            switch self {
+            case .terminal: 0
+            case .editor: 1
+            case .finder: 2
+            case .browser: 3
+            case .sshContainer, .shareTunnel: nil
+            }
+        }
     }
 
     /// `primaryURL` is a static, config-derived address (`<name>.ddev.site`) present even when
@@ -128,30 +141,6 @@ enum OpenInActionSet {
                 perform(kind, approot: project.approot, openInError: openInError)
             }
             .disabled(isDisabled)
-        }
-    }
-
-    /// Icon-over-caption buttons, laid out as an `HStack` - the shape Project Detail's quick-actions
-    /// bar uses. Ordinary buttons, not menu items, so a real `.help()` tooltip works here.
-    @ViewBuilder
-    static func labeledButtons(for project: any DDEVProjectSummary, openInError: Binding<LaunchError?>) -> some View {
-        ForEach(kinds(for: project)) { kind in
-            let isDisabled = kind.requiresRunning && !project.isRunning
-            Button {
-                perform(kind, approot: project.approot, openInError: openInError)
-            } label: {
-                VStack(spacing: 4) {
-                    Image(systemName: kind.systemImage)
-                        .font(.title3)
-                    Text(kind.shortTitle)
-                        .font(.caption2)
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.plain)
-            .disabled(isDisabled)
-            .help(isDisabled ? RunningRequirement.tooltip : "")
         }
     }
 }

@@ -9,6 +9,7 @@ struct DatabaseDetailView: View {
     let projectName: String
     let approot: String
     let store: any ProjectLifecycleControlling & DatabaseManaging
+    @Environment(\.dismiss) private var dismiss
 
     @State private var category: DatabaseCategory? = .connection
     @State private var compression: DDEV.ExportCompression = .gzip
@@ -19,7 +20,7 @@ struct DatabaseDetailView: View {
             List(selection: $category) {
                 DatabaseIdentityRow(db: db)
                 ForEach(DatabaseCategory.allCases.filter { $0 != .connection }) { cat in
-                    Label(cat.rawValue, systemImage: cat.systemImage)
+                    Text(cat.rawValue)
                         .tag(cat)
                 }
             }
@@ -57,10 +58,15 @@ struct DatabaseDetailView: View {
 
     /// Quick-connect actions (CLI + whichever GUI clients are installed) live here, always visible
     /// regardless of which sidebar category is selected - not tucked inside the Connection page.
+    /// Back sits opposite them, since this is a pushed `NavigationStack` destination, not a window.
     private var footer: some View {
         HStack {
             DatabaseLauncherButtons(databaseType: db.databaseType, approot: approot, store: store)
             Spacer()
+            Button("Back", systemImage: "chevron.left") { dismiss() }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .buttonBorderShape(.roundedRectangle)
         }
         .padding(.horizontal, Theme.Spacing.md)
         .padding(.vertical, Theme.Spacing.lg)

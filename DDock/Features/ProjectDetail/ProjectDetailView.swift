@@ -13,6 +13,8 @@ struct ProjectDetailView: View {
     /// Separate from `store.isRefreshingDetail(for:)`, which is also true for background fetches -
     /// this spins only for the button's own tap.
     @State private var isManualRefreshing = false
+    /// Drives `ProjectQuickConnectToolbarGroup`'s adaptive icon count as the window resizes.
+    @State private var windowWidth: CGFloat = 0
 
     /// Prefers the full `describe` payload once loaded; falls back to the summary already known
     /// from the list, so this window never has to start on a blank screen.
@@ -50,16 +52,19 @@ struct ProjectDetailView: View {
                             lifecycleButtons(isRunning: knownSummary.isRunning)
                         }
                     }
-                    ToolbarItem(placement: .destructiveAction) {
-                        Button(role: .destructive) {
-                            pendingDelete = projectName
-                        } label: {
-                            Label("Delete Project", systemImage: "trash")
+                    if let knownSummary {
+                        ToolbarItem(placement: .principal) {
+                            ProjectQuickConnectToolbarGroup(
+                                summary: knownSummary, windowWidth: windowWidth, openInError: $openInError
+                            )
                         }
-                        .tint(Theme.Colors.error)
-                        .help("Delete Project")
                     }
                 }
+        }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { newWidth in
+            windowWidth = newWidth
         }
         .task(id: projectName) {
             await store.fetchDetail(for: projectName)
@@ -135,33 +140,41 @@ struct ProjectDetailView: View {
     private var content: some View {
         Group {
             if let knownSummary {
-                VStack(spacing: 0) {
-                    Form {
-                        Section {
-                            ProjectIdentityCard(
-                                projectName: projectName, summary: knownSummary, detail: store.detail(for: projectName)
-                            )
-                        }
+                Form {
+                    Section {
+                        ProjectIdentityCard(
+                            projectName: projectName, summary: knownSummary, detail: store.detail(for: projectName)
+                        )
+                    }
 
-                        Section {
-                            detailRows(detail: store.detail(for: projectName))
-                        }
+                    Section {
+                        detailRows(detail: store.detail(for: projectName))
+                    }
 
-                        if let detail = store.detail(for: projectName) {
-                            Section {
-                                XdebugToggleRow(projectName: projectName, detail: detail, store: store)
-                                XHGuiToggleRow(projectName: projectName, detail: detail, store: store)
-                                if let mailpitURL = detail.mailpitHTTPSURL ?? detail.mailpitURL {
-                                    MailpitLinkRow(url: mailpitURL, isRunning: detail.isRunning)
-                                }
+                    if let detail = store.detail(for: projectName) {
+                        Section {
+                            XdebugToggleRow(projectName: projectName, detail: detail, store: store)
+                            XHGuiToggleRow(projectName: projectName, detail: detail, store: store)
+                            if let mailpitURL = detail.mailpitHTTPSURL ?? detail.mailpitURL {
+                                MailpitLinkRow(url: mailpitURL, isRunning: detail.isRunning)
                             }
                         }
                     }
-                    .formStyle(.grouped)
 
-                    Divider()
-                    ProjectQuickActionsFooter(summary: knownSummary, openInError: $openInError)
+                    // Moved out of the toolbar - rarely used, so it doesn't need permanent
+                    // one-click real estate; a scroll away at the bottom of the page instead.
+                    Section {
+                        LabeledActionRow(
+                            title: "Delete Project",
+                            description: "Removes its containers and configuration. A database snapshot is created first.",
+                            buttonLabel: "Delete",
+                            role: .destructive,
+                            isPending: false,
+                            action: { pendingDelete = projectName }
+                        )
+                    }
                 }
+                .formStyle(.grouped)
             } else if store.isLoadingDetail(for: projectName) {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

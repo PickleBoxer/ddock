@@ -41,19 +41,64 @@ struct ProjectIdentityCard: View {
     }
 }
 
-/// Quick-connect actions, pinned below the form regardless of scroll position - mirroring
-/// `DatabaseDetailView`'s footer of launcher buttons.
-struct ProjectQuickActionsFooter: View {
+/// Adaptive quick-connect toolbar group, centered in the toolbar's `.principal` placement. As
+/// the window narrows, core actions (Terminal/Editor/Finder/Browser, in that priority order)
+/// drop into the overflow menu one at a time instead of the whole toolbar collapsing into `>>`
+/// at once. SSH/Share always live in the overflow menu regardless of width. Breakpoints are
+/// tuned by feel, not measured.
+struct ProjectQuickConnectToolbarGroup: View {
     let summary: any DDEVProjectSummary
+    let windowWidth: CGFloat
     @Binding var openInError: LaunchError?
 
-    var body: some View {
-        HStack(spacing: 12) {
-            OpenInActionSet.labeledButtons(for: summary, openInError: $openInError)
-            Spacer()
+    private var allKinds: [OpenInActionSet.Kind] { OpenInActionSet.kinds(for: summary) }
+
+    private var coreKinds: [OpenInActionSet.Kind] {
+        allKinds
+            .filter { $0.toolbarPriority != nil }
+            .sorted { $0.toolbarPriority! < $1.toolbarPriority! }
+    }
+
+    private var alwaysOverflowKinds: [OpenInActionSet.Kind] {
+        allKinds.filter { $0.toolbarPriority == nil }
+    }
+
+    private var visibleCount: Int {
+        let maxVisible: Int
+        switch windowWidth {
+        case 700...: maxVisible = 4
+        case 600..<700: maxVisible = 3
+        case 500..<600: maxVisible = 2
+        case 400..<500: maxVisible = 1
+        default: maxVisible = 0
         }
-        .padding(.horizontal, Theme.Spacing.md)
-        .padding(.vertical, Theme.Spacing.lg)
+        return min(maxVisible, coreKinds.count)
+    }
+
+    private var visibleKinds: [OpenInActionSet.Kind] { Array(coreKinds.prefix(visibleCount)) }
+    private var overflowKinds: [OpenInActionSet.Kind] { Array(coreKinds.dropFirst(visibleCount)) + alwaysOverflowKinds }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(visibleKinds) { kind in
+                let isDisabled = kind.requiresRunning && !summary.isRunning
+                Button {
+                    OpenInActionSet.perform(kind, approot: summary.approot, openInError: $openInError)
+                } label: {
+                    Label(kind.shortTitle, systemImage: kind.systemImage)
+                }
+                .disabled(isDisabled)
+                .help(isDisabled ? RunningRequirement.tooltip : kind.menuTitle)
+            }
+            if !overflowKinds.isEmpty {
+                Menu {
+                    OpenInActionSet.menuItems(for: summary, kinds: overflowKinds, openInError: $openInError)
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .help("More")
+            }
+        }
     }
 }
 
