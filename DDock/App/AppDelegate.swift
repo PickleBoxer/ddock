@@ -39,7 +39,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 enum WindowID {
     static let projectList = "projectList"
     static let about = "about"
-    static let settings = "settings"
     static let onboarding = "onboarding"
     static let projectDetail = "projectDetail"
 }

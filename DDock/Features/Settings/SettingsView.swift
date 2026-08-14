@@ -1,86 +1,32 @@
 import SwiftUI
 
-private enum SettingsGroup: String, CaseIterable, Identifiable {
-    case general = "General"
-    case apps = "Apps"
-    case projects = "Projects"
-
-    var id: String { rawValue }
-
-    var systemImage: String {
-        switch self {
-        case .general: "gearshape"
-        case .apps: "app"
-        case .projects: "folder"
-        }
-    }
-}
-
+/// A native `Settings` scene, not a `Window` - the Tab API gives the standard macOS Settings
+/// toolbar-tab chrome for free instead of a hand-rolled selection pill.
 struct SettingsView: View {
     let toolchain: Toolchain
     var onRunOnboarding: () -> Void
 
-    @Namespace private var selectionNamespace
-    @State private var selectedGroup: SettingsGroup = .general
-
-    // Matches OnboardingWizardView's fixed, centered content column.
-    private let contentWidth: CGFloat = 380
-
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 4) {
-                ForEach(SettingsGroup.allCases) { group in
-                    tabButton(for: group)
-                }
-            }
-            .padding(.top, Theme.Spacing.md)
-            .padding(.horizontal, Theme.Spacing.md)
-            .padding(.bottom, Theme.Spacing.sm)
-
-            Form {
-                switch selectedGroup {
-                case .general:
+        TabView {
+            Tab("General", systemImage: "gearshape") {
+                Form {
                     GeneralSection(toolchain: toolchain, onRunOnboarding: onRunOnboarding)
-                case .apps:
+                }
+                .formStyle(.grouped)
+            }
+            Tab("Apps", systemImage: "app") {
+                Form {
                     AppsSection()
-                case .projects:
+                }
+                .formStyle(.grouped)
+            }
+            Tab("Projects", systemImage: "folder") {
+                Form {
                     ProjectsSection()
                 }
+                .formStyle(.grouped)
             }
-            .formStyle(.grouped)
-            .scrollDisabled(true)
-            .frame(width: contentWidth)
-            .padding(Theme.Spacing.lg)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-    }
-
-    private func tabButton(for group: SettingsGroup) -> some View {
-        Button {
-            withAnimation(.easeInOut(duration: 0.15)) {
-                selectedGroup = group
-            }
-        } label: {
-            VStack(spacing: 4) {
-                Image(systemName: group.systemImage)
-                    .font(Theme.Typography.title)
-                Text(group.rawValue)
-                    .font(Theme.Typography.caption)
-            }
-            .frame(width: 76, height: 54)
-            .background {
-                if selectedGroup == group {
-                    Color.clear
-                        .themedGlass(.regular.tint(.accentColor), cornerRadius: Theme.Radius.md)
-                        .matchedGeometryEffect(id: "selection", in: selectionNamespace)
-                }
-            }
-            // Without this only the rendered glyphs catch clicks, not the transparent background.
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        // Otherwise the window's initial key view lands here, leaving a permanent focus ring.
-        .focusEffectDisabled()
     }
 }
 

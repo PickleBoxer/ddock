@@ -6,6 +6,7 @@ struct DDockApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.openSettings) private var openSettings
 
     var body: some Scene {
         // Hands the environment's openWindow action to AppDelegate for its launch-time onboarding check.
@@ -18,7 +19,7 @@ struct DDockApp: App {
             ListMenuBarView(
                 store: appDelegate.projectStore,
                 openProjectList: { openWindow(id: WindowID.projectList); NSApp.activateAfterOpeningWindow() },
-                openSettings: { openWindow(id: WindowID.settings); NSApp.activateAfterOpeningWindow() },
+                openSettings: { openSettings(); NSApp.activateAfterOpeningWindow() },
                 openAbout: { openWindow(id: WindowID.about); NSApp.activateAfterOpeningWindow() },
                 quit: { NSApp.terminate(nil) }
             )
@@ -51,7 +52,9 @@ struct DDockApp: App {
         .defaultLaunchBehavior(.suppressed)
         .handlesExternalEvents(matching: [])
 
-        Window("DDock Settings", id: WindowID.settings) {
+        // A native Settings scene, not a Window - gets the ⌘, shortcut and app-menu item for free
+        // once the app switches to `.regular` activation policy for a Dock-worthy window.
+        Settings {
             SettingsView(
                 toolchain: appDelegate.container.toolchain,
                 onRunOnboarding: { openWindow(id: WindowID.onboarding); NSApp.activateAfterOpeningWindow() }
@@ -60,8 +63,6 @@ struct DDockApp: App {
             .windowResizeBehavior(.disabled)
         }
         .windowResizability(.contentSize)
-        .defaultLaunchBehavior(.suppressed)
-        .handlesExternalEvents(matching: [])
 
         Window("Welcome to DDock", id: WindowID.onboarding) {
             OnboardingWizardView(
