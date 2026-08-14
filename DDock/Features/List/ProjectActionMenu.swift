@@ -33,48 +33,56 @@ enum ProjectActionMenu {
     }
 
     /// Each diagnostic just prints text meant to be read, so it's handed to the user's terminal
-    /// rather than captured - the same treatment `config`/`describe` already get.
+    /// rather than captured - the same treatment `config`/`describe` already get. Diagnose and
+    /// Compose Config were confirmed live not to need the project running; the other three
+    /// diagnostics silently auto-start it if it isn't, so they're gated instead.
     @ViewBuilder
     static func debug(for project: DDEVProject, store: any ProjectMaintaining, openInError: Binding<LaunchError?>) -> some View {
         Menu("Debug", systemImage: "stethoscope") {
             xdebugMenuItem(for: project, store: store)
             Divider()
             debugButton("Diagnose", command: DDEVTerminalCommand.ProjectDiagnostic.diagnose, project: project, openInError: openInError)
-            debugButton("Xdebug Diagnose", command: DDEVTerminalCommand.ProjectDiagnostic.xdebugDiagnose, project: project, openInError: openInError)
-            debugButton("Mutagen Diagnose", command: DDEVTerminalCommand.ProjectDiagnostic.mutagenDiagnose, project: project, openInError: openInError)
-            debugButton("TLS Diagnose", command: DDEVTerminalCommand.ProjectDiagnostic.tlsDiagnose, project: project, openInError: openInError)
+            debugButton("Xdebug Diagnose", command: DDEVTerminalCommand.ProjectDiagnostic.xdebugDiagnose, project: project, requiresRunning: true, openInError: openInError)
+            debugButton("Mutagen Diagnose", command: DDEVTerminalCommand.ProjectDiagnostic.mutagenDiagnose, project: project, requiresRunning: true, openInError: openInError)
+            debugButton("TLS Diagnose", command: DDEVTerminalCommand.ProjectDiagnostic.tlsDiagnose, project: project, requiresRunning: true, openInError: openInError)
             debugButton("Compose Config", command: DDEVTerminalCommand.ProjectDiagnostic.composeConfig, project: project, openInError: openInError)
         }
     }
 
     /// A `Toggle`, not a `Button`, so the menu shows Xdebug's actual state via its checkmark rather
-    /// than acting blind - unlike before, this now pays for a `status` check (`.task` fires it each
-    /// time the Debug submenu opens), same as Project Detail's own toggle. Shows a placeholder only
-    /// on the very first check; `Loadable`'s stale-while-revalidate keeps the last-known checkmark
-    /// visible on every subsequent open while it refreshes in the background.
+    /// than acting blind - this pays for a `status` check (`.task` fires it each time the Debug
+    /// submenu opens), same as Project Detail's own toggle. Skipped entirely while stopped: `ddev
+    /// xdebug status` itself silently auto-starts the project, so merely opening this menu must not
+    /// trigger it - the toggle just shows disabled/unchecked instead.
     @ViewBuilder
     private static func xdebugMenuItem(for project: DDEVProject, store: any ProjectMaintaining) -> some View {
         Group {
-            if store.isLoadingXdebugStatus(for: project.id) {
+            if project.isRunning && store.isLoadingXdebugStatus(for: project.id) {
                 Text("Checking Xdebug Status…")
             } else {
-                Toggle("Xdebug", isOn: Binding(
+                Toggle("Xdebug" + (project.isRunning ? "" : RunningRequirement.menuTitleSuffix), isOn: Binding(
                     get: { store.xdebugEnabled(for: project.id) },
                     set: { _ in Task { await store.toggleXdebug(for: project.id, approot: project.approot) } }
                 ))
+                .disabled(!project.isRunning)
             }
         }
-        .task { await store.fetchXdebugStatus(for: project.id, approot: project.approot) }
+        .task {
+            guard project.isRunning else { return }
+            await store.fetchXdebugStatus(for: project.id, approot: project.approot)
+        }
     }
 
     private static func debugButton(
-        _ title: String, command: String, project: DDEVProject, openInError: Binding<LaunchError?>
+        _ title: String, command: String, project: DDEVProject, requiresRunning: Bool = false, openInError: Binding<LaunchError?>
     ) -> some View {
-        Button(title) {
+        let isDisabled = requiresRunning && !project.isRunning
+        return Button(title + (isDisabled ? RunningRequirement.menuTitleSuffix : "")) {
             openInError.capturingError { () throws(LaunchError) in
                 try TerminalLauncher.open(runningCommand: command, at: project.approot)
             }
         }
+        .disabled(isDisabled)
     }
 
     /// Only stages the confirmation - the caller owns `pendingDelete`'s dialog since it needs its
