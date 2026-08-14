@@ -58,6 +58,11 @@ struct ServiceDetailView: View {
                 } label: {
                     Label("View Logs", systemImage: "doc.text.magnifyingglass")
                 }
+                // `ddev logs` fails outright against a stopped service rather than auto-starting
+                // it (unlike Xdebug/XHGui/SSH/share) - gated per-service, not per-project, since a
+                // project can be running overall with one container crashed or stopped.
+                .disabled(!isRunning)
+                .help(isRunning ? "" : RunningRequirement.tooltip)
             }
         }
         .formStyle(.grouped)
