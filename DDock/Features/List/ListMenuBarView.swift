@@ -131,15 +131,21 @@ struct ListMenuBarView: View {
     }
 
     private var tools: some View {
-        MenuFooterMenu(title: "DDEV Tools", systemImage: "terminal", items: [
-            MenuFooterMenuItem(title: "TUI Dashboard", systemImage: "square.grid.2x2", action: openTUI),
-            MenuFooterMenuItem(
+        VStack(alignment: .leading, spacing: 0) {
+            Text("DDEV Tools")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, Theme.Spacing.md)
+                .padding(.bottom, Theme.Spacing.sm)
+
+            MenuFooterRow(title: "TUI Dashboard", systemImage: "square.grid.2x2", action: openTUI)
+            MenuFooterRow(
                 title: "Self-Upgrade DDEV", systemImage: "arrow.triangle.2.circlepath", action: openSelfUpgrade
-            ),
-            MenuFooterMenuItem(
+            )
+            MenuFooterRow(
                 title: "Port Diagnose", systemImage: "network.badge.shield.half.filled", action: openPortDiagnose
             )
-        ])
+        }
         .font(.callout)
     }
 

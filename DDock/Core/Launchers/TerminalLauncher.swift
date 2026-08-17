@@ -9,7 +9,7 @@ enum TerminalLauncher {
             KnownApp(bundleIdentifier: "com.apple.Terminal", name: "Terminal"),
             KnownApp(bundleIdentifier: "com.googlecode.iterm2", name: "iTerm2"),
             KnownApp(bundleIdentifier: "com.mitchellh.ghostty", name: "Ghostty"),
-            KnownApp(bundleIdentifier: "dev.warp.Warp-Stable", name: "Warp")
+            KnownApp(bundleIdentifier: "dev.warp.Warp-Stable", name: "Warp"),
         ],
         // Key kept as `OpenInService.*` - renaming the type shouldn't reset a user's saved choice.
         defaultsKey: "OpenInService.selectedTerminalBundleID"
@@ -42,7 +42,8 @@ enum TerminalLauncher {
         let terminalURL = try resolveTerminalURL()
         switch Bundle(url: terminalURL)?.bundleIdentifier {
         case "dev.warp.Warp-Stable":
-            try openInWarp(runningCommand: command, at: path, fileWriter: fileWriter, appOpener: appOpener)
+            try openInWarp(
+                runningCommand: command, at: path, fileWriter: fileWriter, appOpener: appOpener)
         case "com.googlecode.iterm2":
             openInITerm(runningCommand: command, at: path, appOpener: appOpener)
         case "com.mitchellh.ghostty":
@@ -50,11 +51,13 @@ enum TerminalLauncher {
         default:
             // Terminal.app has no CLI/URL-scheme hook; a temp script is the only permission-free option.
             try openInTerminalAppWithScript(
-                runningCommand: command, at: path, terminalURL: terminalURL, fileWriter: fileWriter, appOpener: appOpener
+                runningCommand: command, at: path, terminalURL: terminalURL, fileWriter: fileWriter,
+                appOpener: appOpener
             )
         }
     }
 
+    // TODO: Maybe do not open in terminal but as shell script in the background
     private static func openInTerminalAppWithScript(
         runningCommand command: String, at path: String, terminalURL: URL,
         fileWriter: FileWriting, appOpener: AppOpening
@@ -73,11 +76,13 @@ enum TerminalLauncher {
     }
 
     /// iTerm2's URL scheme prompts for confirmation before running.
-    private static func openInITerm(runningCommand command: String, at path: String, appOpener: AppOpening) {
+    private static func openInITerm(
+        runningCommand command: String, at path: String, appOpener: AppOpening
+    ) {
         var components = URLComponents(string: "iterm2://command")!
         components.queryItems = [
             URLQueryItem(name: "c", value: command),
-            URLQueryItem(name: "d", value: path)
+            URLQueryItem(name: "d", value: path),
         ]
         guard let url = components.url else { return }
         _ = appOpener.open(url)
@@ -89,10 +94,12 @@ enum TerminalLauncher {
     ) throws(LaunchError) {
         // -l: without a login shell, PATH additions (e.g. Homebrew) are missing.
         do {
-            try Shell.launch("/usr/bin/open", [
-                "-na", ghosttyURL.path, "--args", "-e", "/bin/zsh", "-l", "-c",
-                "cd \(shellQuoted(path)) && \(command); exec /bin/zsh -l"
-            ])
+            try Shell.launch(
+                "/usr/bin/open",
+                [
+                    "-na", ghosttyURL.path, "--args", "-e", "/bin/zsh", "-l", "-c",
+                    "cd \(shellQuoted(path)) && \(command); exec /bin/zsh -l",
+                ])
         } catch {
             throw .terminalLaunchFailed(underlying: error)
         }
@@ -100,20 +107,22 @@ enum TerminalLauncher {
 
     /// Warp Launch Configs live in `~/.warp/launch_configurations/`, opened via `warp://launch/<name>`.
     private static func openInWarp(
-        runningCommand command: String, at path: String, fileWriter: FileWriting, appOpener: AppOpening
+        runningCommand command: String, at path: String, fileWriter: FileWriting,
+        appOpener: AppOpening
     ) throws(LaunchError) {
         let name = "ddock-\(UUID().uuidString)"
         let yaml = """
-        name: \(name)
-        windows:
-          - tabs:
-              - layout:
-                  cwd: \(yamlQuoted(path))
-                  commands:
-                    - exec: \(command)
+            name: \(name)
+            windows:
+              - tabs:
+                  - layout:
+                      cwd: \(yamlQuoted(path))
+                      commands:
+                        - exec: \(command)
 
-        """
-        let configsDirectory = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".warp/launch_configurations")
+            """
+        let configsDirectory = FileManager.default.homeDirectoryForCurrentUser.appending(
+            path: ".warp/launch_configurations")
         let configURL = configsDirectory.appending(path: "\(name).yaml")
         do {
             try fileWriter.createDirectory(at: configsDirectory)
@@ -126,7 +135,9 @@ enum TerminalLauncher {
         _ = appOpener.open(launchURL)
     }
 
-    private static func writeExecutable(_ script: String, to url: URL, fileWriter: FileWriting) throws(LaunchError) {
+    private static func writeExecutable(_ script: String, to url: URL, fileWriter: FileWriting)
+        throws(LaunchError)
+    {
         do {
             try fileWriter.write(script, to: url)
             try fileWriter.setPosixPermissions(0o755, ofItemAt: url)
@@ -142,7 +153,8 @@ enum TerminalLauncher {
 
     /// Escapes for YAML to block key injection.
     private static func yamlQuoted(_ path: String) -> String {
-        let escaped = path
+        let escaped =
+            path
             .replacing("\\", with: "\\\\")
             .replacing("\"", with: "\\\"")
             .replacing("\n", with: "\\n")
@@ -151,7 +163,8 @@ enum TerminalLauncher {
 
     private static func resolveTerminalURL() throws(LaunchError) -> URL {
         if let bundleID = selectedTerminalBundleID {
-            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
+            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+            else {
                 let name = apps.name(forBundleID: bundleID) ?? "The selected terminal"
                 throw .selectedTerminalNotFound(name: name)
             }
@@ -160,11 +173,15 @@ enum TerminalLauncher {
 
         // Falls back to Terminal.app unless LaunchServices' default is itself a known terminal.
         if let detectedURL = NSWorkspace.shared.urlForApplication(toOpen: .shellScript),
-           let detectedBundleID = Bundle(url: detectedURL)?.bundleIdentifier,
-           apps.isKnown(bundleIdentifier: detectedBundleID) {
+            let detectedBundleID = Bundle(url: detectedURL)?.bundleIdentifier,
+            apps.isKnown(bundleIdentifier: detectedBundleID)
+        {
             return detectedURL
         }
-        guard let fallbackURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else {
+        guard
+            let fallbackURL = NSWorkspace.shared.urlForApplication(
+                withBundleIdentifier: "com.apple.Terminal")
+        else {
             throw .terminalNotFound
         }
         return fallbackURL
