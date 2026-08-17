@@ -19,13 +19,24 @@ struct ListMenuBarView: View {
     /// container, so every line's text starts at the same x.
     var body: some View {
         VStack(spacing: 0) {
-            Text("DDEV Projects")
-                .font(.caption.weight(.semibold))
+            HStack {
+                Text("DDEV Projects")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+
+                Spacer()
+
+                Button(action: confirmPoweroffAll) {
+                    Image(systemName: "power.circle")
+                }
+                .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Theme.Spacing.md)
-                .padding(.top, Theme.Spacing.md)
-                .padding(.bottom, Theme.Spacing.sm)
+                .help("Power Off All Projects")
+                .accessibilityLabel("Power Off All Projects")
+            }
+            .padding(.horizontal, Theme.Spacing.md)
+            .padding(.top, Theme.Spacing.md)
+            .padding(.bottom, Theme.Spacing.sm)
 
             content
 
@@ -49,6 +60,22 @@ struct ListMenuBarView: View {
         .operationErrorAlert(store.maintenanceOperationTracker)
         .openInErrorAlert($openInError)
         .deleteProjectConfirmation($pendingDelete, store: store)
+    }
+
+    /// A real `NSAlert`, not `.confirmationDialog` - this panel is a `MenuBarExtra` popover, not a
+    /// normal window, and a SwiftUI sheet/dialog attached to it renders squeezed into its small
+    /// bounds and can destabilize the popover's own open state when dismissed. `runModal()` shows
+    /// a genuinely independent, on-screen alert instead.
+    private func confirmPoweroffAll() {
+        let alert = NSAlert()
+        alert.messageText = "Power Off All Projects"
+        alert.informativeText = "This stops every running DDEV project on this machine."
+        alert.addButton(withTitle: "Power Off All")
+        alert.addButton(withTitle: "Cancel")
+        alert.buttons.first?.hasDestructiveAction = true
+        if alert.runModal() == .alertFirstButtonReturn {
+            openPoweroff()
+        }
     }
 
     @ViewBuilder
@@ -78,8 +105,11 @@ struct ListMenuBarView: View {
             .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
+            let threshold = MenuBarListPreferences.projectListCollapseThreshold
+            let visibleProjects = store.projects.prefix(threshold)
+            let remainingCount = store.projects.count - visibleProjects.count
             VStack(spacing: 2) {
-                ForEach(store.projects) { project in
+                ForEach(visibleProjects) { project in
                     ProjectRow(
                         project: project,
                         store: store,
@@ -87,6 +117,9 @@ struct ListMenuBarView: View {
                         pendingDelete: $pendingDelete,
                         onSelect: { openProjectDetail(project) }
                     )
+                }
+                if remainingCount > 0 {
+                    MenuFooterRow(title: "List Projects", trailingSystemImage: "chevron.right", action: openProjectList)
                 }
             }
         }
@@ -98,25 +131,16 @@ struct ListMenuBarView: View {
     }
 
     private var tools: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Tools")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Theme.Spacing.md)
-                .padding(.bottom, Theme.Spacing.xs)
-
-            MenuFooterRow(title: "TUI Dashboard", systemImage: "square.grid.2x2", action: openTUI)
-            MenuFooterRow(
+        MenuFooterMenu(title: "DDEV Tools", systemImage: "terminal", items: [
+            MenuFooterMenuItem(title: "TUI Dashboard", systemImage: "square.grid.2x2", action: openTUI),
+            MenuFooterMenuItem(
                 title: "Self-Upgrade DDEV", systemImage: "arrow.triangle.2.circlepath", action: openSelfUpgrade
-            )
-            MenuFooterRow(
+            ),
+            MenuFooterMenuItem(
                 title: "Port Diagnose", systemImage: "network.badge.shield.half.filled", action: openPortDiagnose
             )
-            MenuFooterRow(title: "Power Off All Projects", systemImage: "power.circle", action: openPoweroff)
-        }
+        ])
         .font(.callout)
-        .buttonStyle(.plain)
     }
 
     private func openTUI() {

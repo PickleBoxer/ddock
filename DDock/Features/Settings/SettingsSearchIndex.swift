@@ -14,6 +14,7 @@ let settingsSearchIndex: [SettingsSearchEntry] = [
     .init(id: "general.ddevStatus", label: "DDEV Status", category: .general),
     .init(id: "general.checkEnvironment", label: "Check Environment", category: .general),
     .init(id: "general.launchAtLogin", label: "Launch DDock at Login", category: .general),
+    .init(id: "general.projectListCollapseThreshold", label: "Projects Shown Before Collapsing", category: .general),
     .init(id: "apps.defaultEditor", label: "Default Editor", category: .apps),
     .init(id: "apps.preferredTerminal", label: "Preferred Terminal", category: .apps),
     .init(id: "projects.addFolder", label: "Project Folders", category: .projects),

@@ -8,6 +8,7 @@ struct GeneralSettingsSection: View {
     @State private var ddevStatus: ToolStatus?
     @State private var isLaunchAtLoginEnabled = LaunchAtLoginService.isEnabled
     @State private var launchAtLoginError: String?
+    @State private var projectListCollapseThreshold = MenuBarListPreferences.projectListCollapseThreshold
 
     var body: some View {
         Group {
@@ -35,6 +36,13 @@ struct GeneralSettingsSection: View {
                     .font(Theme.Typography.caption)
                     .foregroundStyle(Theme.Colors.error)
             }
+
+            Stepper(
+                "Projects shown before collapsing: \(projectListCollapseThreshold)",
+                value: projectListCollapseThresholdBinding, in: 1...10
+            )
+            .id("general.projectListCollapseThreshold")
+            .listRowBackground(searchHighlightBackground("general.projectListCollapseThreshold", highlightedID: highlightedID))
         }
         .task {
             ddevStatus = await toolchain.status(.ddev)
@@ -52,6 +60,16 @@ struct GeneralSettingsSection: View {
                 } catch {
                     launchAtLoginError = error.localizedDescription
                 }
+            }
+        )
+    }
+
+    private var projectListCollapseThresholdBinding: Binding<Int> {
+        Binding(
+            get: { projectListCollapseThreshold },
+            set: { newValue in
+                projectListCollapseThreshold = newValue
+                MenuBarListPreferences.projectListCollapseThreshold = newValue
             }
         )
     }
