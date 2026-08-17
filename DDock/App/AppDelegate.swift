@@ -46,4 +46,5 @@ enum WindowID {
     static let onboarding = "onboarding"
     static let projectDetail = "projectDetail"
     static let addonManager = "addonManager"
+    static let settings = "settings"
 }

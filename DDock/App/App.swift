@@ -6,7 +6,6 @@ struct DDockApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
-    @Environment(\.openSettings) private var openSettings
 
     var body: some Scene {
         // Hands the environment's openWindow action to AppDelegate for its launch-time onboarding check.
@@ -20,7 +19,7 @@ struct DDockApp: App {
                 store: appDelegate.projectStore,
                 openProjectList: { openWindow(id: WindowID.projectList); NSApp.activateAfterOpeningWindow() },
                 openAddonManager: { openWindow(id: WindowID.addonManager); NSApp.activateAfterOpeningWindow() },
-                openSettings: { openSettings(); NSApp.activateAfterOpeningWindow() },
+                openSettings: { openWindow(id: WindowID.settings); NSApp.activateAfterOpeningWindow() },
                 openAbout: { openWindow(id: WindowID.about); NSApp.activateAfterOpeningWindow() },
                 quit: { NSApp.terminate(nil) }
             )
@@ -64,18 +63,31 @@ struct DDockApp: App {
         .defaultLaunchBehavior(.suppressed)
         .handlesExternalEvents(matching: [])
 
-        // A native Settings scene, not a Window - gets the ⌘, shortcut and app-menu item for free
-        // once the app switches to `.regular` activation policy for a Dock-worthy window.
-        Settings {
+        // A plain Window, not a Settings scene - confirmed live (screenshots by exact window ID)
+        // that SwiftUI's Settings scene applies a more restrictive window style on this OS: no
+        // working minimize/zoom (only close), and .searchable renders as a full-width row below
+        // a centered title instead of inline with it. A Window gets the standard title bar Apple's
+        // own "Adding a search interface to your app" doc shows: title left, search field inline
+        // top-right, all three traffic lights functional - matching System Settings.app. The ⌘,
+        // shortcut and app-menu item Settings gave for free are replicated below via
+        // `CommandGroup(replacing: .appSettings)`.
+        Window("Settings", id: WindowID.settings) {
             SettingsView(
                 toolchain: appDelegate.container.toolchain,
                 ddev: appDelegate.container.ddev,
                 onRunOnboarding: { openWindow(id: WindowID.onboarding); NSApp.activateAfterOpeningWindow() }
             )
-            .frame(width: 560, height: 420)
-            .windowResizeBehavior(.disabled)
+            .frame(minWidth: 560, idealWidth: 560, maxWidth: 900, minHeight: 420, idealHeight: 420, maxHeight: 700)
         }
         .windowResizability(.contentSize)
+        .defaultLaunchBehavior(.suppressed)
+        .handlesExternalEvents(matching: [])
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { openWindow(id: WindowID.settings) }
+                    .keyboardShortcut(",", modifiers: .command)
+            }
+        }
 
         Window("Welcome to DDock", id: WindowID.onboarding) {
             OnboardingWizardView(

@@ -1,0 +1,66 @@
+import SwiftUI
+
+struct GeneralSettingsSection: View {
+    let toolchain: Toolchain
+    var onRunOnboarding: () -> Void
+    var highlightedID: String?
+
+    @State private var ddevStatus: ToolStatus?
+    @State private var isLaunchAtLoginEnabled = LaunchAtLoginService.isEnabled
+    @State private var launchAtLoginError: String?
+
+    var body: some View {
+        Group {
+            LabeledContent("DDEV") {
+                if let ddevStatus {
+                    Label(ddevStatus.caption, systemImage: ddevStatus.symbolName)
+                        .foregroundStyle(ddevStatus.tint)
+                } else {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+            }
+            .id("general.ddevStatus")
+            .listRowBackground(searchHighlightBackground("general.ddevStatus", highlightedID: highlightedID))
+
+            Button("Check Environment…") { onRunOnboarding() }
+                .id("general.checkEnvironment")
+                .listRowBackground(searchHighlightBackground("general.checkEnvironment", highlightedID: highlightedID))
+
+            Toggle("Launch DDock at login", isOn: launchAtLoginBinding)
+                .id("general.launchAtLogin")
+                .listRowBackground(searchHighlightBackground("general.launchAtLogin", highlightedID: highlightedID))
+            if let launchAtLoginError {
+                Label(launchAtLoginError, systemImage: "exclamationmark.triangle.fill")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.error)
+            }
+        }
+        .task {
+            ddevStatus = await toolchain.status(.ddev)
+        }
+    }
+
+    private var launchAtLoginBinding: Binding<Bool> {
+        Binding(
+            get: { isLaunchAtLoginEnabled },
+            set: { newValue in
+                do {
+                    try LaunchAtLoginService.setEnabled(newValue)
+                    isLaunchAtLoginEnabled = newValue
+                    launchAtLoginError = nil
+                } catch {
+                    launchAtLoginError = error.localizedDescription
+                }
+            }
+        )
+    }
+}
+
+#Preview {
+    Form {
+        GeneralSettingsSection(toolchain: Container().toolchain, onRunOnboarding: {})
+    }
+    .formStyle(.grouped)
+    .frame(width: 380)
+}

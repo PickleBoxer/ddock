@@ -35,8 +35,10 @@ each `Window(_:id:)`/`WindowGroup` shows natively in the titlebar again.
 controls only (selection pills, badges) — it wraps `.glassEffect(_:in:)` with a `Theme.Radius`
 corner by default. `glassEffect` renders a shape anchored *behind* a view with foreground vibrancy
 on top, built for compact controls that sit above content, not for skinning a whole window.
-Settings' selected-tab pill (`.themedGlass(.regular.tint(.accentColor))`) is the one place that
-uses it.
+`OnboardingWizardView` is the one place that uses it today — Settings moved to a sidebar
+`NavigationSplitView` (no more tab-pill selector) and puts no manual glass on its content, matching
+this file's "toolbar/chrome only" rule; its sidebar and search field already get native materials
+for free from `List(.sidebar)` and `.searchable`.
 
 ## Verifying changes
 
