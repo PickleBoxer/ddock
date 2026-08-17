@@ -182,8 +182,14 @@ final class ProjectStore {
     let maintenanceOperationTracker = OperationTracker<MaintenanceOperationID>()
     var pendingFinderDelete: DDEVProject.ID?
 
-    func xdebugEnabled(for id: DDEVProject.ID) -> Bool { xdebugStatusLoadable(for: id).value }
-    func isLoadingXdebugStatus(for id: DDEVProject.ID) -> Bool { xdebugStatusLoadable(for: id).isLoading }
+    // Pure reads - `xdebugStatusLoadable(for:)`'s lazy-insert must never run from here. Both are
+    // called directly from view bodies/`Binding` getters (`ProjectActionMenu.xdebugMenuItem`),
+    // which SwiftUI evaluates mid view-graph-update; mutating `xdebugStatusLoadables` (an
+    // `@Observable` property) from there is an AttributeGraph "setting value during update"
+    // crash, not just a style nit. `fetchXdebugStatus` below is the only place that may insert -
+    // it only ever runs from a `.task`, never synchronously during a view update.
+    func xdebugEnabled(for id: DDEVProject.ID) -> Bool { xdebugStatusLoadables[id]?.value ?? false }
+    func isLoadingXdebugStatus(for id: DDEVProject.ID) -> Bool { xdebugStatusLoadables[id]?.isLoading ?? true }
 
     func fetchXdebugStatus(for id: DDEVProject.ID, approot: String) async {
         await xdebugStatusLoadable(for: id).fetch { () async throws(DDEVError) in
