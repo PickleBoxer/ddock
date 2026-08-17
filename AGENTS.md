@@ -111,7 +111,7 @@ Invoke these proactively when working on this project, not just when asked:
 
 ### Issue tracker
 
-Issues live in GitHub Issues (github.com/PickleBoxer/ddock), using the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues and specs live as local markdown files under `.scratch/`. See `docs/agents/issue-tracker.md`.
 
 ### Domain docs
 
