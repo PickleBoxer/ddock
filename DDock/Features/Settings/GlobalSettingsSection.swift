@@ -15,11 +15,11 @@ struct GlobalSettingsSection: View {
 
     var body: some View {
         Group {
-            if state.isLoading {
-                ProgressView()
-            } else {
-                Section("Performance") {
-                    LabeledContent("Performance Mode") {
+            // Section headers and field labels are static - known at compile time, not fetched -
+            // so they render immediately. Only the value side of each row waits on `state.load()`.
+            Section("Performance") {
+                LabeledContent("Performance Mode") {
+                    loadableValue {
                         HStack {
                             Picker("", selection: performanceModeBinding) {
                                 Text("None").tag("none")
@@ -31,77 +31,102 @@ struct GlobalSettingsSection: View {
                             }
                         }
                     }
-                    .id("global.performanceMode")
-                    .listRowBackground(searchHighlightBackground("global.performanceMode", highlightedID: highlightedID))
                 }
+                .id("global.performanceMode")
+                .listRowBackground(searchHighlightBackground("global.performanceMode", highlightedID: highlightedID))
+            }
 
-                Section("Router") {
-                    LabeledContent("Router HTTP Port") {
+            Section("Router") {
+                LabeledContent("Router HTTP Port") {
+                    loadableValue {
                         TextField("", text: $state.routerHTTPPort)
                             .labelsHidden()
                             .frame(width: 80)
                             .focused($focusedField, equals: .routerHTTPPort)
                             .onSubmit { Task { await state.commit(.routerHTTPPort) } }
                     }
-                    .id("global.routerHTTPPort")
-                    .listRowBackground(searchHighlightBackground("global.routerHTTPPort", highlightedID: highlightedID))
+                }
+                .id("global.routerHTTPPort")
+                .listRowBackground(searchHighlightBackground("global.routerHTTPPort", highlightedID: highlightedID))
 
-                    LabeledContent("Router HTTPS Port") {
+                LabeledContent("Router HTTPS Port") {
+                    loadableValue {
                         TextField("", text: $state.routerHTTPSPort)
                             .labelsHidden()
                             .frame(width: 80)
                             .focused($focusedField, equals: .routerHTTPSPort)
                             .onSubmit { Task { await state.commit(.routerHTTPSPort) } }
                     }
-                    .id("global.routerHTTPSPort")
-                    .listRowBackground(searchHighlightBackground("global.routerHTTPSPort", highlightedID: highlightedID))
-
-                    Toggle("Bind All Interfaces", isOn: routerBindAllInterfacesBinding)
-                        .id("global.bindAllInterfaces")
-                        .listRowBackground(searchHighlightBackground("global.bindAllInterfaces", highlightedID: highlightedID))
                 }
+                .id("global.routerHTTPSPort")
+                .listRowBackground(searchHighlightBackground("global.routerHTTPSPort", highlightedID: highlightedID))
 
-                Section("Mailpit") {
-                    LabeledContent("Mailpit HTTP Port") {
+                LabeledContent("Bind All Interfaces") {
+                    loadableValue {
+                        Toggle("", isOn: routerBindAllInterfacesBinding)
+                            .labelsHidden()
+                    }
+                }
+                .id("global.bindAllInterfaces")
+                .listRowBackground(searchHighlightBackground("global.bindAllInterfaces", highlightedID: highlightedID))
+            }
+
+            Section("Mailpit") {
+                LabeledContent("Mailpit HTTP Port") {
+                    loadableValue {
                         TextField("", text: $state.mailpitHTTPPort)
                             .labelsHidden()
                             .frame(width: 80)
                             .focused($focusedField, equals: .mailpitHTTPPort)
                             .onSubmit { Task { await state.commit(.mailpitHTTPPort) } }
                     }
-                    .id("global.mailpitHTTPPort")
-                    .listRowBackground(searchHighlightBackground("global.mailpitHTTPPort", highlightedID: highlightedID))
+                }
+                .id("global.mailpitHTTPPort")
+                .listRowBackground(searchHighlightBackground("global.mailpitHTTPPort", highlightedID: highlightedID))
 
-                    LabeledContent("Mailpit HTTPS Port") {
+                LabeledContent("Mailpit HTTPS Port") {
+                    loadableValue {
                         TextField("", text: $state.mailpitHTTPSPort)
                             .labelsHidden()
                             .frame(width: 80)
                             .focused($focusedField, equals: .mailpitHTTPSPort)
                             .onSubmit { Task { await state.commit(.mailpitHTTPSPort) } }
                     }
-                    .id("global.mailpitHTTPSPort")
-                    .listRowBackground(searchHighlightBackground("global.mailpitHTTPSPort", highlightedID: highlightedID))
                 }
+                .id("global.mailpitHTTPSPort")
+                .listRowBackground(searchHighlightBackground("global.mailpitHTTPSPort", highlightedID: highlightedID))
+            }
 
-                Section("Other") {
-                    Toggle("Instrumentation Opt-In", isOn: instrumentationOptInBinding)
-                        .id("global.instrumentation")
-                        .listRowBackground(searchHighlightBackground("global.instrumentation", highlightedID: highlightedID))
+            Section("Other") {
+                LabeledContent("Instrumentation Opt-In") {
+                    loadableValue {
+                        Toggle("", isOn: instrumentationOptInBinding)
+                            .labelsHidden()
+                    }
+                }
+                .id("global.instrumentation")
+                .listRowBackground(searchHighlightBackground("global.instrumentation", highlightedID: highlightedID))
 
-                    LabeledContent("Project TLD") {
+                LabeledContent("Project TLD") {
+                    loadableValue {
                         TextField("", text: $state.projectTLD)
                             .labelsHidden()
                             .frame(width: 120)
                             .focused($focusedField, equals: .projectTLD)
                             .onSubmit { Task { await state.commit(.projectTLD) } }
                     }
-                    .id("global.projectTLD")
-                    .listRowBackground(searchHighlightBackground("global.projectTLD", highlightedID: highlightedID))
-
-                    Toggle("Use Hardened Images", isOn: useHardenedImagesBinding)
-                        .id("global.hardenedImages")
-                        .listRowBackground(searchHighlightBackground("global.hardenedImages", highlightedID: highlightedID))
                 }
+                .id("global.projectTLD")
+                .listRowBackground(searchHighlightBackground("global.projectTLD", highlightedID: highlightedID))
+
+                LabeledContent("Use Hardened Images") {
+                    loadableValue {
+                        Toggle("", isOn: useHardenedImagesBinding)
+                            .labelsHidden()
+                    }
+                }
+                .id("global.hardenedImages")
+                .listRowBackground(searchHighlightBackground("global.hardenedImages", highlightedID: highlightedID))
             }
 
             if let errorMessage = state.errorMessage {
@@ -117,6 +142,16 @@ struct GlobalSettingsSection: View {
             if let oldValue {
                 Task { await state.commit(oldValue) }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func loadableValue<Value: View>(@ViewBuilder _ value: () -> Value) -> some View {
+        if state.isLoading {
+            ProgressView()
+                .controlSize(.small)
+        } else {
+            value()
         }
     }
 

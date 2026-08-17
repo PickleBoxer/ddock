@@ -1,15 +1,30 @@
 import SwiftUI
 
+/// Which sidebar section a category belongs to - DDock's own preferences vs. settings that
+/// actually configure the underlying `ddev` CLI, kept visually separate so it's clear Global and
+/// Maintenance affect DDEV itself, not just this app.
+enum SettingsCategoryGroup: String {
+    case ddock = "DDock"
+    case ddev = "DDEV"
+}
+
 enum SettingsCategory: String, CaseIterable, Identifiable, Hashable {
     case general, apps, projects, global, maintenance
 
     var id: String { rawValue }
 
+    var group: SettingsCategoryGroup {
+        switch self {
+        case .general, .apps, .projects: .ddock
+        case .global, .maintenance: .ddev
+        }
+    }
+
     var title: String {
         switch self {
         case .general: "General"
-        case .apps: "Apps"
-        case .projects: "Projects"
+        case .apps: "Editor & Terminal"
+        case .projects: "Project Folders"
         case .global: "Global"
         case .maintenance: "Maintenance"
         }

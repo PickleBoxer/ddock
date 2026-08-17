@@ -57,19 +57,34 @@ struct SettingsView: View {
         }
     }
 
+    /// Split into two sections rather than one flat list: Global and Maintenance configure the
+    /// underlying `ddev` CLI itself, not just this app, and grouping them under their own "DDEV"
+    /// header makes that distinction obvious at a glance instead of reading like more DDock
+    /// preferences alongside General/Editor & Terminal/Project Folders.
     private var sidebar: some View {
         List(selection: $category) {
-            ForEach(SettingsCategory.allCases) { category in
-                Label {
-                    Text(category.title)
-                } icon: {
-                    TintedIcon(systemImage: category.symbolName, tint: category.tint, size: 20)
+            Section(SettingsCategoryGroup.ddock.rawValue) {
+                ForEach(SettingsCategory.allCases.filter { $0.group == .ddock }) { category in
+                    categoryRow(category)
                 }
-                .tag(category)
+            }
+            Section(SettingsCategoryGroup.ddev.rawValue) {
+                ForEach(SettingsCategory.allCases.filter { $0.group == .ddev }) { category in
+                    categoryRow(category)
+                }
             }
         }
         .listStyle(.sidebar)
         .navigationSplitViewColumnWidth(min: 150, ideal: 170)
+    }
+
+    private func categoryRow(_ category: SettingsCategory) -> some View {
+        Label {
+            Text(category.title)
+        } icon: {
+            TintedIcon(systemImage: category.symbolName, tint: category.tint, size: 20)
+        }
+        .tag(category)
     }
 
     private func jump(to entry: SettingsSearchEntry) {
