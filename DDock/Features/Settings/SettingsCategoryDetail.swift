@@ -8,7 +8,7 @@ struct SettingsCategoryDetail: View {
     let category: SettingsCategory
     let toolchain: Toolchain
     let ddev: DDEVExecuting
-    let cloudflared: any ToolIntegration
+    let shareProviderAvailability: ShareProviderAvailability
     var onRunOnboarding: () -> Void
     @Binding var pendingScrollID: String?
     @Binding var highlightedID: String?
@@ -40,7 +40,7 @@ struct SettingsCategoryDetail: View {
             ProjectsSettingsSection(highlightedID: highlightedID)
                 .onAppear { scrollToPendingIfNeeded(proxy: proxy) }
         case .global:
-            GlobalSettingsSection(ddev: ddev, cloudflared: cloudflared, highlightedID: highlightedID)
+            GlobalSettingsSection(ddev: ddev, shareProviderAvailability: shareProviderAvailability, highlightedID: highlightedID)
                 .onAppear { scrollToPendingIfNeeded(proxy: proxy) }
         case .maintenance:
             MaintenanceSettingsSection(ddev: ddev, highlightedID: highlightedID)

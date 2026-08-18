@@ -75,7 +75,7 @@ struct DDockApp: App {
             SettingsView(
                 toolchain: appDelegate.container.toolchain,
                 ddev: appDelegate.container.ddev,
-                cloudflared: appDelegate.container.cloudflared,
+                shareProviderAvailability: appDelegate.container.shareProviderAvailability,
                 onRunOnboarding: { openWindow(id: WindowID.onboarding); NSApp.activateAfterOpeningWindow() }
             )
             .frame(minWidth: 560, idealWidth: 560, maxWidth: 900, minHeight: 420, idealHeight: 420, maxHeight: 700)

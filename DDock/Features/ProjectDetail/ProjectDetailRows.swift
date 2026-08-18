@@ -93,7 +93,9 @@ struct ProjectQuickConnectToolbarGroup: View {
             }
             if !overflowKinds.isEmpty {
                 Menu {
-                    OpenInActionSet.menuItems(for: summary, kinds: overflowKinds, cloudflaredAvailable: store.cloudflaredAvailable, openInError: $openInError)
+                    OpenInActionSet.menuItems(
+                        for: summary, kinds: overflowKinds, shareProviderAvailability: store.shareProviderAvailability, openInError: $openInError
+                    )
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
@@ -302,9 +304,10 @@ struct ShareProviderRow: View {
             } else {
                 Picker("", selection: selection) {
                     Text("Use Global Default").tag(Self.useGlobalDefaultTag)
-                    Text("ngrok").tag(DDEVTerminalCommand.ShareProvider.ngrok.rawValue)
-                    Text("Cloudflared").tag(DDEVTerminalCommand.ShareProvider.cloudflared.rawValue)
-                        .disabled(!store.cloudflaredAvailable)
+                    ForEach(DDEVTerminalCommand.ShareProvider.allCases, id: \.self) { provider in
+                        Text(provider.displayName).tag(provider.rawValue)
+                            .disabled(!store.shareProviderAvailability.isAvailable(provider))
+                    }
                 }
                 .labelsHidden()
             }

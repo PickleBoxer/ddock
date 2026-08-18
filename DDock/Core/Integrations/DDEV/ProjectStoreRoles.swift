@@ -75,9 +75,10 @@ protocol ProjectMaintaining: AnyObject {
     func setXHGui(enabled: Bool, for id: DDEVProject.ID, approot: String) async
     func deleteProject(for id: DDEVProject.ID) async
 
-    /// Whether `cloudflared` was detected on this machine - gates the Cloudflared choice
-    /// everywhere it's offered. Feature-scoped, not part of `Toolchain`/`AllToolStatuses`.
-    var cloudflaredAvailable: Bool { get }
+    /// Detection/install state for the optional share-provider binaries - gates the ngrok/
+    /// Cloudflared choices everywhere they're offered. Feature-scoped, not part of `Toolchain`/
+    /// `AllToolStatuses`.
+    var shareProviderAvailability: ShareProviderAvailability { get }
 
     /// This project's own `share_default_provider` override, read directly from
     /// `.ddev/config.yaml` since no ddev command exposes it as data - `nil` means no override

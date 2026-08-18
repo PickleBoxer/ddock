@@ -198,7 +198,7 @@ struct DatabaseDetailView: View {
             ),
             projectName: "preview-project",
             approot: "/Users/preview/myproject",
-            store: ProjectStore(ddev: Container().ddev, cloudflared: Container().cloudflared)
+            store: ProjectStore(ddev: Container().ddev, shareProviderAvailability: Container().shareProviderAvailability)
         )
     }
 }

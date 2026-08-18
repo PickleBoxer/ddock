@@ -17,11 +17,11 @@ final class ProjectStore {
     /// every window showing that project, so a pending action is never invisible to one of them.
     let operationTracker = OperationTracker<DDEVProject.ID>()
     private let ddev: any DDEVExecuting
-    private let cloudflared: any ToolIntegration
+    let shareProviderAvailability: ShareProviderAvailability
 
-    init(ddev: any DDEVExecuting, cloudflared: any ToolIntegration) {
+    init(ddev: any DDEVExecuting, shareProviderAvailability: ShareProviderAvailability) {
         self.ddev = ddev
-        self.cloudflared = cloudflared
+        self.shareProviderAvailability = shareProviderAvailability
     }
 
     func fetchProjects() async {
@@ -234,15 +234,6 @@ final class ProjectStore {
     }
 
     // MARK: - Share providers
-
-    private(set) var cloudflaredAvailable = false
-
-    /// Fired once from `AppDelegate.applicationDidFinishLaunching`, mirroring `fetchProjects`'s
-    /// own launch-time call - not from `init`, matching this codebase's convention of loading
-    /// state from a `.task`/launch hook rather than as an init side effect.
-    func refreshCloudflaredAvailability() async {
-        cloudflaredAvailable = await cloudflared.status() == .ready
-    }
 
     private var shareDefaultProviderLoadables: [DDEVProject.ID: Loadable<String?>] = [:]
 

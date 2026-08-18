@@ -24,12 +24,14 @@ enum ProjectActionMenu {
     static func openIn(for project: DDEVProject, store: any ProjectMaintaining, openInError: Binding<LaunchError?>) -> some View {
         let kinds = OpenInActionSet.kinds(for: project)
         OpenInActionSet.menuItems(
-            for: project, kinds: kinds.filter { !$0.opensInSubmenu }, cloudflaredAvailable: store.cloudflaredAvailable, openInError: openInError
+            for: project, kinds: kinds.filter { !$0.opensInSubmenu }, shareProviderAvailability: store.shareProviderAvailability, openInError: openInError
         )
         let submenuKinds = kinds.filter(\.opensInSubmenu)
         if !submenuKinds.isEmpty {
             Menu("Open In", systemImage: "arrow.up.forward.app") {
-                OpenInActionSet.menuItems(for: project, kinds: submenuKinds, cloudflaredAvailable: store.cloudflaredAvailable, openInError: openInError)
+                OpenInActionSet.menuItems(
+                    for: project, kinds: submenuKinds, shareProviderAvailability: store.shareProviderAvailability, openInError: openInError
+                )
             }
         }
     }

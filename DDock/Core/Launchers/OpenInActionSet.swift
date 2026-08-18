@@ -143,11 +143,11 @@ enum OpenInActionSet {
     /// the reason has to live in the text itself.
     @ViewBuilder
     static func menuItems(
-        for project: any DDEVProjectSummary, kinds: [Kind]? = nil, cloudflaredAvailable: Bool, openInError: Binding<LaunchError?>
+        for project: any DDEVProjectSummary, kinds: [Kind]? = nil, shareProviderAvailability: ShareProviderAvailability, openInError: Binding<LaunchError?>
     ) -> some View {
         ForEach(kinds ?? Self.kinds(for: project)) { kind in
             if kind == .shareTunnel {
-                shareTunnelMenu(for: project, cloudflaredAvailable: cloudflaredAvailable, openInError: openInError)
+                shareTunnelMenu(for: project, shareProviderAvailability: shareProviderAvailability, openInError: openInError)
             } else {
                 let isDisabled = kind.requiresRunning && !project.isRunning
                 Button(kind.menuTitle + (isDisabled ? RunningRequirement.menuTitleSuffix : ""), systemImage: kind.systemImage) {
@@ -163,19 +163,21 @@ enum OpenInActionSet {
     /// generic - never showing the resolved provider - since the true resolution can depend on a
     /// per-project override this menu doesn't read.
     @ViewBuilder
-    private static func shareTunnelMenu(for project: any DDEVProjectSummary, cloudflaredAvailable: Bool, openInError: Binding<LaunchError?>) -> some View {
+    private static func shareTunnelMenu(
+        for project: any DDEVProjectSummary, shareProviderAvailability: ShareProviderAvailability, openInError: Binding<LaunchError?>
+    ) -> some View {
         let isDisabled = !project.isRunning
         Menu(Kind.shareTunnel.menuTitle + (isDisabled ? RunningRequirement.menuTitleSuffix : ""), systemImage: Kind.shareTunnel.systemImage) {
             Button(Kind.shareTunnel.menuTitle) {
                 perform(.shareTunnel, approot: project.approot, openInError: openInError)
             }
-            Button(DDEVTerminalCommand.ShareProvider.ngrok.menuTitle) {
-                performShareTunnel(provider: .ngrok, approot: project.approot, openInError: openInError)
+            ForEach(DDEVTerminalCommand.ShareProvider.allCases, id: \.self) { provider in
+                let isAvailable = shareProviderAvailability.isAvailable(provider)
+                Button(provider.menuTitle + (isAvailable ? "" : " (not installed)")) {
+                    performShareTunnel(provider: provider, approot: project.approot, openInError: openInError)
+                }
+                .disabled(!isAvailable)
             }
-            Button(DDEVTerminalCommand.ShareProvider.cloudflared.menuTitle + (cloudflaredAvailable ? "" : " (cloudflared not found)")) {
-                performShareTunnel(provider: .cloudflared, approot: project.approot, openInError: openInError)
-            }
-            .disabled(!cloudflaredAvailable)
         }
         .disabled(isDisabled)
     }

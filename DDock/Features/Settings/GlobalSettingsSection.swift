@@ -2,16 +2,15 @@ import SwiftUI
 
 struct GlobalSettingsSection: View {
     let ddev: DDEVExecuting
-    let cloudflared: any ToolIntegration
+    let shareProviderAvailability: ShareProviderAvailability
     var highlightedID: String?
 
     @State private var state: GlobalConfigState
-    @State private var cloudflaredAvailable = true
     @FocusState private var focusedField: GlobalConfigState.TextField?
 
-    init(ddev: DDEVExecuting, cloudflared: any ToolIntegration, highlightedID: String? = nil) {
+    init(ddev: DDEVExecuting, shareProviderAvailability: ShareProviderAvailability, highlightedID: String? = nil) {
         self.ddev = ddev
-        self.cloudflared = cloudflared
+        self.shareProviderAvailability = shareProviderAvailability
         self.highlightedID = highlightedID
         _state = State(initialValue: GlobalConfigState(ddev: ddev))
     }
@@ -104,15 +103,34 @@ struct GlobalSettingsSection: View {
                 LabeledContent("Default Share Provider") {
                     loadableValue {
                         Picker("", selection: shareDefaultProviderBinding) {
-                            Text("ngrok").tag(DDEVTerminalCommand.ShareProvider.ngrok.rawValue)
-                            Text("Cloudflared").tag(DDEVTerminalCommand.ShareProvider.cloudflared.rawValue)
-                                .disabled(!cloudflaredAvailable)
+                            ForEach(DDEVTerminalCommand.ShareProvider.allCases, id: \.self) { provider in
+                                Text(provider.displayName).tag(provider.rawValue)
+                                    .disabled(!shareProviderAvailability.isAvailable(provider))
+                            }
                         }
                         .labelsHidden()
                     }
                 }
                 .id("global.shareDefaultProvider")
                 .listRowBackground(searchHighlightBackground("global.shareDefaultProvider", highlightedID: highlightedID))
+
+                ForEach(DDEVTerminalCommand.ShareProvider.allCases, id: \.self) { provider in
+                    shareProviderInstallRow(provider)
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(selectedShareProvider.setupHint)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(.secondary)
+                    Link("Learn more about sharing", destination: DDEVTerminalCommand.ShareProvider.setupDocsURL)
+                        .font(Theme.Typography.caption)
+                }
+
+                if let installError = shareProviderAvailability.installError {
+                    Label(installError, systemImage: "exclamationmark.triangle.fill")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.error)
+                }
             }
 
             Section("Other") {
@@ -154,7 +172,7 @@ struct GlobalSettingsSection: View {
             }
         }
         .task { await state.load() }
-        .task { cloudflaredAvailable = await cloudflared.status() == .ready }
+        .task { await shareProviderAvailability.refresh() }
         // Commits whichever text field just lost focus (the "blur" half of "apply on blur/Enter" -
         // `.onSubmit` above covers Enter, which doesn't itself change focus).
         .onChange(of: focusedField) { oldValue, _ in
@@ -172,6 +190,35 @@ struct GlobalSettingsSection: View {
         } else {
             value()
         }
+    }
+
+    /// Resolves an empty stored value to ngrok, matching `shareDefaultProviderBinding`'s own
+    /// display logic - used to pick which provider's setup hint to show.
+    private var selectedShareProvider: DDEVTerminalCommand.ShareProvider {
+        DDEVTerminalCommand.ShareProvider(rawValue: shareDefaultProviderBinding.wrappedValue) ?? .ngrok
+    }
+
+    /// One row per share provider showing its install state - shown regardless of which provider
+    /// is currently selected above, since the picker's own `.disabled` tag means an uninstalled
+    /// provider can never actually be selected to trigger this from there.
+    @ViewBuilder
+    private func shareProviderInstallRow(_ provider: DDEVTerminalCommand.ShareProvider) -> some View {
+        HStack {
+            Image(systemName: shareProviderAvailability.isAvailable(provider) ? "checkmark.circle.fill" : "xmark.circle")
+                .foregroundStyle(shareProviderAvailability.isAvailable(provider) ? Theme.Colors.success : .secondary)
+            Text(provider.displayName)
+                .foregroundStyle(.secondary)
+            Spacer()
+            if shareProviderAvailability.installingProvider == provider {
+                ProgressView().controlSize(.small)
+            } else if !shareProviderAvailability.isAvailable(provider) {
+                Button("Install via Homebrew") {
+                    Task { await shareProviderAvailability.install(provider) }
+                }
+                .disabled(shareProviderAvailability.installingProvider != nil)
+            }
+        }
+        .font(Theme.Typography.caption)
     }
 
     // Toggles/picker commit immediately via a custom `Binding`, not `.onChange(of:)` - see

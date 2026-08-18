@@ -44,14 +44,37 @@ enum DDEVTerminalCommand {
     enum ShareProvider: String, CaseIterable, Sendable {
         case ngrok, cloudflared
 
-        var menuTitle: String {
+        var displayName: String {
             switch self {
-            case .ngrok: "Share via ngrok"
-            case .cloudflared: "Share via Cloudflared"
+            case .ngrok: "ngrok"
+            case .cloudflared: "Cloudflared"
             }
         }
 
+        var menuTitle: String { "Share via \(displayName)" }
+
         var command: String { "ddev share --provider=\(rawValue)" }
+
+        /// `ngrok` ships only as a Homebrew cask, not a formula - `cloudflared` is a regular
+        /// formula. Confirmed live: `brew install ngrok` fails with no matching formula, while
+        /// `brew install --cask ngrok` resolves correctly.
+        var isHomebrewCask: Bool {
+            switch self {
+            case .ngrok: true
+            case .cloudflared: false
+            }
+        }
+
+        /// Neither ddev nor DDock has any config surface for these credentials - both are set up
+        /// entirely through the provider's own CLI, outside both.
+        var setupHint: String {
+            switch self {
+            case .ngrok: "Requires an ngrok.com account - run \"ngrok config add-authtoken <token>\" once in Terminal."
+            case .cloudflared: "No login needed for a quick tunnel. For a custom domain, run \"cloudflared tunnel login\" first."
+            }
+        }
+
+        static let setupDocsURL = URL(string: "https://docs.ddev.com/en/stable/users/topics/sharing/")!
     }
 
     /// Run with the project's `approot` as the working directory, so `ddev` picks it up as the
