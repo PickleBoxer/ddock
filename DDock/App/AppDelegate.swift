@@ -9,7 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let container = Container()
 
     /// Shared by every List/Project Detail window so none of them ever show conflicting data.
-    lazy var projectStore = ProjectStore(ddev: container.ddev)
+    lazy var projectStore = ProjectStore(ddev: container.ddev, cloudflared: container.cloudflared)
 
     /// The Add-ons window's catalog/installed state - separate from `projectStore` since the
     /// catalog is global, not per-project.
@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ProcessInfo.processInfo.disableAutomaticTermination("DDock is a menu-bar utility; closing windows must not quit it")
 
         Task { await projectStore.fetchProjects() }
+        Task { await projectStore.refreshCloudflaredAvailability() }
 
         Task {
             if await OnboardingLaunchPolicy.shouldShowWizard(container: container) {

@@ -13,6 +13,7 @@ nonisolated struct DDEVGlobalConfig: Sendable, Decodable {
     let projectTLD: String
     let routerBindAllInterfaces: String
     let useHardenedImages: String
+    let shareDefaultProvider: String
 
     enum CodingKeys: String, CodingKey {
         case performanceMode = "performance-mode"
@@ -24,6 +25,7 @@ nonisolated struct DDEVGlobalConfig: Sendable, Decodable {
         case projectTLD = "project-tld"
         case routerBindAllInterfaces = "router-bind-all-interfaces"
         case useHardenedImages = "use-hardened-images"
+        case shareDefaultProvider = "share-default-provider"
     }
 
     var instrumentationOptInEnabled: Bool { instrumentationOptIn == "true" }

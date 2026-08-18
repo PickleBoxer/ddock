@@ -56,7 +56,7 @@ struct ProjectDetailView: View {
                     if let knownSummary {
                         ToolbarItem(placement: .principal) {
                             ProjectQuickConnectToolbarGroup(
-                                summary: knownSummary, windowWidth: windowWidth, openInError: $openInError
+                                summary: knownSummary, windowWidth: windowWidth, store: store, openInError: $openInError
                             )
                         }
                     }
@@ -156,6 +156,7 @@ struct ProjectDetailView: View {
                         Section {
                             XdebugToggleRow(projectName: projectName, detail: detail, store: store)
                             XHGuiToggleRow(projectName: projectName, detail: detail, store: store)
+                            ShareProviderRow(projectName: projectName, approot: detail.approot, store: store)
                             if let mailpitURL = detail.mailpitHTTPSURL ?? detail.mailpitURL {
                                 MailpitLinkRow(url: mailpitURL, isRunning: detail.isRunning)
                             }

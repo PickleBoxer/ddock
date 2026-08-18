@@ -5,7 +5,7 @@ import SwiftUI
 /// quick-actions bar. Each caller renders `kinds(for:)` in its own shape; the gate and the launcher
 /// calls behind each kind live here once.
 enum OpenInActionSet {
-    enum Kind: Identifiable {
+    enum Kind: Identifiable, Equatable {
         case browser(urlString: String)
         case terminal
         case sshContainer
@@ -129,18 +129,54 @@ enum OpenInActionSet {
         }
     }
 
+    /// The submenu's explicit ngrok/Cloudflared overrides - `perform(.shareTunnel...)` above stays
+    /// the bare, provider-less default.
+    static func performShareTunnel(provider: DDEVTerminalCommand.ShareProvider, approot: String, openInError: Binding<LaunchError?>) {
+        openInError.capturingError { () throws(LaunchError) in
+            try TerminalLauncher.open(runningCommand: provider.command, at: approot)
+        }
+    }
+
     /// Defaults to every kind; callers that split top-level vs. submenu items (see
     /// `Kind.opensInSubmenu`) pass their own filtered subset instead. Disabled items keep their
     /// title suffixed rather than hidden - context-menu items show no hover tooltip on macOS, so
     /// the reason has to live in the text itself.
     @ViewBuilder
-    static func menuItems(for project: any DDEVProjectSummary, kinds: [Kind]? = nil, openInError: Binding<LaunchError?>) -> some View {
+    static func menuItems(
+        for project: any DDEVProjectSummary, kinds: [Kind]? = nil, cloudflaredAvailable: Bool, openInError: Binding<LaunchError?>
+    ) -> some View {
         ForEach(kinds ?? Self.kinds(for: project)) { kind in
-            let isDisabled = kind.requiresRunning && !project.isRunning
-            Button(kind.menuTitle + (isDisabled ? RunningRequirement.menuTitleSuffix : ""), systemImage: kind.systemImage) {
-                perform(kind, approot: project.approot, openInError: openInError)
+            if kind == .shareTunnel {
+                shareTunnelMenu(for: project, cloudflaredAvailable: cloudflaredAvailable, openInError: openInError)
+            } else {
+                let isDisabled = kind.requiresRunning && !project.isRunning
+                Button(kind.menuTitle + (isDisabled ? RunningRequirement.menuTitleSuffix : ""), systemImage: kind.systemImage) {
+                    perform(kind, approot: project.approot, openInError: openInError)
+                }
+                .disabled(isDisabled)
             }
-            .disabled(isDisabled)
         }
+    }
+
+    /// A nested submenu instead of `.shareTunnel`'s single flat item, so the default action and its
+    /// two explicit provider overrides all live under one entry. The default item's label stays
+    /// generic - never showing the resolved provider - since the true resolution can depend on a
+    /// per-project override this menu doesn't read.
+    @ViewBuilder
+    private static func shareTunnelMenu(for project: any DDEVProjectSummary, cloudflaredAvailable: Bool, openInError: Binding<LaunchError?>) -> some View {
+        let isDisabled = !project.isRunning
+        Menu(Kind.shareTunnel.menuTitle + (isDisabled ? RunningRequirement.menuTitleSuffix : ""), systemImage: Kind.shareTunnel.systemImage) {
+            Button(Kind.shareTunnel.menuTitle) {
+                perform(.shareTunnel, approot: project.approot, openInError: openInError)
+            }
+            Button(DDEVTerminalCommand.ShareProvider.ngrok.menuTitle) {
+                performShareTunnel(provider: .ngrok, approot: project.approot, openInError: openInError)
+            }
+            Button(DDEVTerminalCommand.ShareProvider.cloudflared.menuTitle + (cloudflaredAvailable ? "" : " (cloudflared not found)")) {
+                performShareTunnel(provider: .cloudflared, approot: project.approot, openInError: openInError)
+            }
+            .disabled(!cloudflaredAvailable)
+        }
+        .disabled(isDisabled)
     }
 }

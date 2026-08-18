@@ -19,6 +19,7 @@ final class GlobalConfigState {
     var projectTLD = ""
     var routerBindAllInterfaces = false
     var useHardenedImages = false
+    var shareDefaultProvider = ""
 
     var isLoading = true
     var errorMessage: String?
@@ -57,6 +58,7 @@ final class GlobalConfigState {
             projectTLD = config.projectTLD
             routerBindAllInterfaces = config.routerBindAllInterfacesEnabled
             useHardenedImages = config.useHardenedImagesEnabled
+            shareDefaultProvider = config.shareDefaultProvider
         } catch {
             errorMessage = error.localizedDescription
         }

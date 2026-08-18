@@ -38,6 +38,22 @@ enum DDEVTerminalCommand {
     static let ssh = "ddev ssh"
     static let share = "ddev share"
 
+    /// `ddev share --provider=<name>`, for the submenu's explicit ngrok/Cloudflared overrides -
+    /// `share` above stays the bare, provider-less default, deferring to ddev's own precedence
+    /// (per-project override, then global default, then ngrok).
+    enum ShareProvider: String, CaseIterable, Sendable {
+        case ngrok, cloudflared
+
+        var menuTitle: String {
+            switch self {
+            case .ngrok: "Share via ngrok"
+            case .cloudflared: "Share via Cloudflared"
+            }
+        }
+
+        var command: String { "ddev share --provider=\(rawValue)" }
+    }
+
     /// Run with the project's `approot` as the working directory, so `ddev` picks it up as the
     /// current project without needing its name passed explicitly.
     enum ProjectDiagnostic {
@@ -85,6 +101,9 @@ protocol DDEVExecuting: ToolIntegration {
     func fetchGlobalConfig() async throws(DDEVError) -> DDEVGlobalConfig
     func setGlobalConfig(flag: String, value: String) async throws(DDEVError)
     func resetPerformanceMode() async throws(DDEVError)
+
+    func setProjectConfig(flag: String, value: String, approot: String) async throws(DDEVError)
+    func projectShareDefaultProvider(approot: String) -> String?
 
     func poweroff() async throws(DDEVError)
     func cleanAll() async throws(DDEVError)
@@ -360,6 +379,35 @@ final class DDEV: DDEVExecuting {
 
     func resetPerformanceMode() async throws(DDEVError) {
         try await runCommand(["config", "global", "--performance-mode-reset"], currentDirectoryURL: nil)
+    }
+
+    /// Per-project counterpart to `setGlobalConfig` - confirmed live that this is a surgical
+    /// single-line write to `.ddev/config.yaml` despite ddev's own "reconfiguring the project"
+    /// banner. An empty `value` clears a previously-set override back to inheriting the global
+    /// default.
+    func setProjectConfig(flag: String, value: String, approot: String) async throws(DDEVError) {
+        try await runCommand(["config", "--\(flag)=\(value)"], currentDirectoryURL: URL(fileURLWithPath: approot, isDirectory: true))
+    }
+
+    /// No ddev command exposes a project's own `share_default_provider` override as data -
+    /// `describe -j` omits it, and `ddev config -j` performs a full reconfigure rather than a read.
+    /// This is a narrow, deliberate exception to reading only through ddev's own commands: a
+    /// read-only scan of the one `share_default_provider:` line in `.ddev/config.yaml`, purely for
+    /// display - every write still goes through `setProjectConfig` above. Returns `nil` for "no
+    /// override set" (including a missing/unreadable file), never throws.
+    nonisolated func projectShareDefaultProvider(approot: String) -> String? {
+        let configURL = URL(fileURLWithPath: approot, isDirectory: true)
+            .appending(path: ".ddev/config.yaml")
+        guard let contents = try? String(contentsOf: configURL, encoding: .utf8) else { return nil }
+        for line in contents.split(separator: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard trimmed.hasPrefix("share_default_provider:") else { continue }
+            let value = trimmed
+                .dropFirst("share_default_provider:".count)
+                .trimmingCharacters(in: .whitespaces)
+            return value.isEmpty ? nil : value
+        }
+        return nil
     }
 
     // MARK: - Maintenance

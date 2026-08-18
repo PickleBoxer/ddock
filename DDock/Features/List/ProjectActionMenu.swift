@@ -21,13 +21,15 @@ enum ProjectActionMenu {
     /// Browser/share stay at the parent level (see `OpenInActionSet.Kind.opensInSubmenu`); the
     /// rest collapse into an "Open In" submenu.
     @ViewBuilder
-    static func openIn(for project: DDEVProject, openInError: Binding<LaunchError?>) -> some View {
+    static func openIn(for project: DDEVProject, store: any ProjectMaintaining, openInError: Binding<LaunchError?>) -> some View {
         let kinds = OpenInActionSet.kinds(for: project)
-        OpenInActionSet.menuItems(for: project, kinds: kinds.filter { !$0.opensInSubmenu }, openInError: openInError)
+        OpenInActionSet.menuItems(
+            for: project, kinds: kinds.filter { !$0.opensInSubmenu }, cloudflaredAvailable: store.cloudflaredAvailable, openInError: openInError
+        )
         let submenuKinds = kinds.filter(\.opensInSubmenu)
         if !submenuKinds.isEmpty {
             Menu("Open In", systemImage: "arrow.up.forward.app") {
-                OpenInActionSet.menuItems(for: project, kinds: submenuKinds, openInError: openInError)
+                OpenInActionSet.menuItems(for: project, kinds: submenuKinds, cloudflaredAvailable: store.cloudflaredAvailable, openInError: openInError)
             }
         }
     }

@@ -149,6 +149,3 @@ with the Xcode MCP above):
 - `build_run_macos` — build and launch the app as a real running process; `BuildProject` (Xcode
   MCP) only compiles, it never launches.
 - `launch_mac_app`/`stop_mac_app` — control an already-built app without rebuilding.
-- No tool here screenshots or drives the real app's UI - for that, use the `macos-ui-driver`
-  skill (`osascript`/System Events + scoped `screencapture`, not an MCP tool). Use `RenderPreview`
-  on a `#Preview` instead when a live click-through isn't needed, or ask the user to look.

@@ -7,6 +7,7 @@ struct MaintenanceOperationID: Hashable {
     enum Kind: Hashable {
         case toggleXdebug
         case setXHGui(Bool)
+        case setShareDefaultProvider(DDEVTerminalCommand.ShareProvider?)
         case delete
     }
 

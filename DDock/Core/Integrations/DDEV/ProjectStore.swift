@@ -17,9 +17,11 @@ final class ProjectStore {
     /// every window showing that project, so a pending action is never invisible to one of them.
     let operationTracker = OperationTracker<DDEVProject.ID>()
     private let ddev: any DDEVExecuting
+    private let cloudflared: any ToolIntegration
 
-    init(ddev: any DDEVExecuting) {
+    init(ddev: any DDEVExecuting, cloudflared: any ToolIntegration) {
         self.ddev = ddev
+        self.cloudflared = cloudflared
     }
 
     func fetchProjects() async {
@@ -228,6 +230,43 @@ final class ProjectStore {
         if let existing = xdebugStatusLoadables[id] { return existing }
         let loadable = Loadable<Bool>(emptyValue: false)
         xdebugStatusLoadables[id] = loadable
+        return loadable
+    }
+
+    // MARK: - Share providers
+
+    private(set) var cloudflaredAvailable = false
+
+    /// Fired once from `AppDelegate.applicationDidFinishLaunching`, mirroring `fetchProjects`'s
+    /// own launch-time call - not from `init`, matching this codebase's convention of loading
+    /// state from a `.task`/launch hook rather than as an init side effect.
+    func refreshCloudflaredAvailability() async {
+        cloudflaredAvailable = await cloudflared.status() == .ready
+    }
+
+    private var shareDefaultProviderLoadables: [DDEVProject.ID: Loadable<String?>] = [:]
+
+    func shareDefaultProvider(for id: DDEVProject.ID) -> String? { shareDefaultProviderLoadable(for: id).value }
+    func isLoadingShareDefaultProvider(for id: DDEVProject.ID) -> Bool { shareDefaultProviderLoadable(for: id).isLoading }
+
+    func fetchShareDefaultProvider(for id: DDEVProject.ID, approot: String) async {
+        await shareDefaultProviderLoadable(for: id).fetch { () async throws(DDEVError) in
+            ddev.projectShareDefaultProvider(approot: approot)
+        }
+    }
+
+    func setShareDefaultProvider(_ provider: DDEVTerminalCommand.ShareProvider?, for id: DDEVProject.ID, approot: String) async {
+        await maintenanceOperationTracker.performAction(MaintenanceOperationID(projectID: id, kind: .setShareDefaultProvider(provider)), action: {
+            () async throws(DDEVError) in try await ddev.setProjectConfig(flag: "share-default-provider", value: provider?.rawValue ?? "", approot: approot)
+        }, refetch: {
+            await self.fetchShareDefaultProvider(for: id, approot: approot)
+        })
+    }
+
+    private func shareDefaultProviderLoadable(for id: DDEVProject.ID) -> Loadable<String?> {
+        if let existing = shareDefaultProviderLoadables[id] { return existing }
+        let loadable = Loadable<String?>(emptyValue: nil)
+        shareDefaultProviderLoadables[id] = loadable
         return loadable
     }
 }

@@ -78,7 +78,7 @@ struct ProjectRow: View {
         Divider()
         ProjectActionMenu.debug(for: project, store: store, openInError: $openInError)
         Divider()
-        ProjectActionMenu.openIn(for: project, openInError: $openInError)
+        ProjectActionMenu.openIn(for: project, store: store, openInError: $openInError)
         Divider()
         ProjectActionMenu.copy(for: project)
         Divider()

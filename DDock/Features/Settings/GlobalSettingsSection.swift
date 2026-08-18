@@ -2,13 +2,16 @@ import SwiftUI
 
 struct GlobalSettingsSection: View {
     let ddev: DDEVExecuting
+    let cloudflared: any ToolIntegration
     var highlightedID: String?
 
     @State private var state: GlobalConfigState
+    @State private var cloudflaredAvailable = true
     @FocusState private var focusedField: GlobalConfigState.TextField?
 
-    init(ddev: DDEVExecuting, highlightedID: String? = nil) {
+    init(ddev: DDEVExecuting, cloudflared: any ToolIntegration, highlightedID: String? = nil) {
         self.ddev = ddev
+        self.cloudflared = cloudflared
         self.highlightedID = highlightedID
         _state = State(initialValue: GlobalConfigState(ddev: ddev))
     }
@@ -97,6 +100,21 @@ struct GlobalSettingsSection: View {
                 .listRowBackground(searchHighlightBackground("global.mailpitHTTPSPort", highlightedID: highlightedID))
             }
 
+            Section("Sharing") {
+                LabeledContent("Default Share Provider") {
+                    loadableValue {
+                        Picker("", selection: shareDefaultProviderBinding) {
+                            Text("ngrok").tag(DDEVTerminalCommand.ShareProvider.ngrok.rawValue)
+                            Text("Cloudflared").tag(DDEVTerminalCommand.ShareProvider.cloudflared.rawValue)
+                                .disabled(!cloudflaredAvailable)
+                        }
+                        .labelsHidden()
+                    }
+                }
+                .id("global.shareDefaultProvider")
+                .listRowBackground(searchHighlightBackground("global.shareDefaultProvider", highlightedID: highlightedID))
+            }
+
             Section("Other") {
                 LabeledContent("Instrumentation Opt-In") {
                     loadableValue {
@@ -136,6 +154,7 @@ struct GlobalSettingsSection: View {
             }
         }
         .task { await state.load() }
+        .task { cloudflaredAvailable = await cloudflared.status() == .ready }
         // Commits whichever text field just lost focus (the "blur" half of "apply on blur/Enter" -
         // `.onSubmit` above covers Enter, which doesn't itself change focus).
         .onChange(of: focusedField) { oldValue, _ in
@@ -184,6 +203,19 @@ struct GlobalSettingsSection: View {
             set: { newValue in
                 state.instrumentationOptIn = newValue
                 Task { await state.apply(flag: "instrumentation-opt-in", value: newValue ? "true" : "false") }
+            }
+        )
+    }
+
+    /// An empty stored value means "never explicitly set" - ddev itself falls back to ngrok in
+    /// that case, so the picker displays ngrok as selected without writing it explicitly until the
+    /// user actually picks something.
+    private var shareDefaultProviderBinding: Binding<String> {
+        Binding(
+            get: { state.shareDefaultProvider.isEmpty ? DDEVTerminalCommand.ShareProvider.ngrok.rawValue : state.shareDefaultProvider },
+            set: { newValue in
+                state.shareDefaultProvider = newValue
+                Task { await state.apply(flag: "share-default-provider", value: newValue) }
             }
         )
     }

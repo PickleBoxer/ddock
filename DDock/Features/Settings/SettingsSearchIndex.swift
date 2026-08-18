@@ -27,6 +27,7 @@ let settingsSearchIndex: [SettingsSearchEntry] = [
     .init(id: "global.instrumentation", label: "Instrumentation Opt-In", category: .global),
     .init(id: "global.projectTLD", label: "Project TLD", category: .global),
     .init(id: "global.hardenedImages", label: "Use Hardened Images", category: .global),
+    .init(id: "global.shareDefaultProvider", label: "Default Share Provider", category: .global),
     .init(id: "maintenance.poweroff", label: "Poweroff", category: .maintenance),
     .init(id: "maintenance.cleanAll", label: "Clean All", category: .maintenance),
     .init(id: "maintenance.deleteImages", label: "Delete All Images", category: .maintenance),

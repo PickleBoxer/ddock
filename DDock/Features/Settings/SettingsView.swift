@@ -10,6 +10,7 @@ import SwiftUI
 struct SettingsView: View {
     let toolchain: Toolchain
     let ddev: DDEVExecuting
+    let cloudflared: any ToolIntegration
     var onRunOnboarding: () -> Void
 
     @State private var category: SettingsCategory? = .general
@@ -31,6 +32,7 @@ struct SettingsView: View {
                 category: category ?? .general,
                 toolchain: toolchain,
                 ddev: ddev,
+                cloudflared: cloudflared,
                 onRunOnboarding: onRunOnboarding,
                 pendingScrollID: $pendingScrollID,
                 highlightedID: $highlightedID,

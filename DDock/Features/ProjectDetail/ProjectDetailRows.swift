@@ -49,6 +49,7 @@ struct ProjectIdentityCard: View {
 struct ProjectQuickConnectToolbarGroup: View {
     let summary: any DDEVProjectSummary
     let windowWidth: CGFloat
+    let store: any ProjectMaintaining
     @Binding var openInError: LaunchError?
 
     private var allKinds: [OpenInActionSet.Kind] { OpenInActionSet.kinds(for: summary) }
@@ -92,7 +93,7 @@ struct ProjectQuickConnectToolbarGroup: View {
             }
             if !overflowKinds.isEmpty {
                 Menu {
-                    OpenInActionSet.menuItems(for: summary, kinds: overflowKinds, openInError: $openInError)
+                    OpenInActionSet.menuItems(for: summary, kinds: overflowKinds, cloudflaredAvailable: store.cloudflaredAvailable, openInError: $openInError)
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
@@ -259,6 +260,56 @@ struct XHGuiToggleRow: View {
                 .help(isRunning ? "" : RunningRequirement.tooltip)
             }
         }
+    }
+}
+
+/// This project's own `share_default_provider` override - a stateful 3-way picker (ngrok /
+/// Cloudflared / Use Global Default), not a write-only action set, so the current override is
+/// visible at a glance. Unlike Xdebug/XHGui, available whether or not the project is running -
+/// `ddev config` doesn't require it.
+struct ShareProviderRow: View {
+    let projectName: String
+    let approot: String
+    let store: any ProjectMaintaining
+
+    private static let useGlobalDefaultTag = "useGlobalDefault"
+
+    private var selection: Binding<String> {
+        Binding(
+            get: { store.shareDefaultProvider(for: projectName) ?? Self.useGlobalDefaultTag },
+            set: { newValue in
+                let provider = DDEVTerminalCommand.ShareProvider(rawValue: newValue)
+                Task { await store.setShareDefaultProvider(provider, for: projectName, approot: approot) }
+            }
+        )
+    }
+
+    var body: some View {
+        let isBusy = DDEVTerminalCommand.ShareProvider.allCases.map { MaintenanceOperationID(projectID: projectName, kind: .setShareDefaultProvider($0)) }
+            .contains { store.maintenanceOperationTracker.isPending($0) }
+            || store.maintenanceOperationTracker.isPending(MaintenanceOperationID(projectID: projectName, kind: .setShareDefaultProvider(nil)))
+        HStack {
+            TintedIcon(systemImage: "personalhotspot", tint: .secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Default Share Provider")
+                Text("Which tunnel provider \"Share via Tunnel\" uses for this project.")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if isBusy || store.isLoadingShareDefaultProvider(for: projectName) {
+                ProgressView().controlSize(.small)
+            } else {
+                Picker("", selection: selection) {
+                    Text("Use Global Default").tag(Self.useGlobalDefaultTag)
+                    Text("ngrok").tag(DDEVTerminalCommand.ShareProvider.ngrok.rawValue)
+                    Text("Cloudflared").tag(DDEVTerminalCommand.ShareProvider.cloudflared.rawValue)
+                        .disabled(!store.cloudflaredAvailable)
+                }
+                .labelsHidden()
+            }
+        }
+        .task { await store.fetchShareDefaultProvider(for: projectName, approot: approot) }
     }
 }
 

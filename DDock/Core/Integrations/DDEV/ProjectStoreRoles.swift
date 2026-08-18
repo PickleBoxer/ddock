@@ -74,6 +74,19 @@ protocol ProjectMaintaining: AnyObject {
     func toggleXdebug(for id: DDEVProject.ID, approot: String) async
     func setXHGui(enabled: Bool, for id: DDEVProject.ID, approot: String) async
     func deleteProject(for id: DDEVProject.ID) async
+
+    /// Whether `cloudflared` was detected on this machine - gates the Cloudflared choice
+    /// everywhere it's offered. Feature-scoped, not part of `Toolchain`/`AllToolStatuses`.
+    var cloudflaredAvailable: Bool { get }
+
+    /// This project's own `share_default_provider` override, read directly from
+    /// `.ddev/config.yaml` since no ddev command exposes it as data - `nil` means no override
+    /// (inherits the global default).
+    func shareDefaultProvider(for id: DDEVProject.ID) -> String?
+    func isLoadingShareDefaultProvider(for id: DDEVProject.ID) -> Bool
+    func fetchShareDefaultProvider(for id: DDEVProject.ID, approot: String) async
+    /// `nil` clears the override (writes an empty value, reverting to inheriting global).
+    func setShareDefaultProvider(_ provider: DDEVTerminalCommand.ShareProvider?, for id: DDEVProject.ID, approot: String) async
 }
 
 extension ProjectStore: ProjectListing, ProjectDetailCaching, ProjectLifecycleControlling, DatabaseManaging, ProjectMaintaining {}
