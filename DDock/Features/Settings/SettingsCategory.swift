@@ -9,14 +9,14 @@ enum SettingsCategoryGroup: String {
 }
 
 enum SettingsCategory: String, CaseIterable, Identifiable, Hashable {
-    case general, apps, projects, global, maintenance
+    case general, apps, projects, global, sharing, maintenance
 
     var id: String { rawValue }
 
     var group: SettingsCategoryGroup {
         switch self {
         case .general, .apps, .projects: .ddock
-        case .global, .maintenance: .ddev
+        case .global, .sharing, .maintenance: .ddev
         }
     }
 
@@ -26,6 +26,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable, Hashable {
         case .apps: "Editor & Terminal"
         case .projects: "Project Folders"
         case .global: "Global"
+        case .sharing: "Sharing"
         case .maintenance: "Maintenance"
         }
     }
@@ -36,6 +37,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable, Hashable {
         case .apps: "app.badge.fill"
         case .projects: "folder.fill"
         case .global: "globe"
+        case .sharing: "personalhotspot"
         case .maintenance: "wrench.and.screwdriver.fill"
         }
     }
@@ -49,6 +51,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable, Hashable {
         case .apps: .blue
         case .projects: .orange
         case .global: .teal
+        case .sharing: .cyan
         case .maintenance: .red
         }
     }

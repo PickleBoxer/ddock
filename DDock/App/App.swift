@@ -93,6 +93,7 @@ struct DDockApp: App {
         Window("Welcome to DDock", id: WindowID.onboarding) {
             OnboardingWizardView(
                 toolchain: appDelegate.container.toolchain,
+                shareProviderAvailability: appDelegate.container.shareProviderAvailability,
                 onDismiss: { dismissWindow(id: WindowID.onboarding) }
             )
             .windowResizeBehavior(.disabled)

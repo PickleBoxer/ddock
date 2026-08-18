@@ -40,7 +40,10 @@ struct SettingsCategoryDetail: View {
             ProjectsSettingsSection(highlightedID: highlightedID)
                 .onAppear { scrollToPendingIfNeeded(proxy: proxy) }
         case .global:
-            GlobalSettingsSection(ddev: ddev, shareProviderAvailability: shareProviderAvailability, highlightedID: highlightedID)
+            GlobalSettingsSection(ddev: ddev, highlightedID: highlightedID)
+                .onAppear { scrollToPendingIfNeeded(proxy: proxy) }
+        case .sharing:
+            ShareSettingsSection(ddev: ddev, shareProviderAvailability: shareProviderAvailability, highlightedID: highlightedID)
                 .onAppear { scrollToPendingIfNeeded(proxy: proxy) }
         case .maintenance:
             MaintenanceSettingsSection(ddev: ddev, highlightedID: highlightedID)

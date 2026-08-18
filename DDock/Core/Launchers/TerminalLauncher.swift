@@ -88,17 +88,21 @@ enum TerminalLauncher {
         _ = appOpener.open(url)
     }
 
-    /// Ghostty's `-e` needs `open -na` to target a new instance.
+    /// Ghostty's `-e <command>` CLI shortcut only works running the `ghostty` binary directly - on
+    /// macOS, `open -na Ghostty.app --args` only recognizes `--key=value` config overrides, so
+    /// `-e` there is silently ignored. `--initial-command=<program> <args>` is the form that works
+    /// through `open --args`. `-l`: without a login shell, PATH additions (e.g. Homebrew) are
+    /// missing. `-n` targets a new instance, since `initial-command` only applies to the first
+    /// surface of a freshly launched instance.
     private static func openInGhostty(
         runningCommand command: String, at path: String, ghosttyURL: URL
     ) throws(LaunchError) {
-        // -l: without a login shell, PATH additions (e.g. Homebrew) are missing.
         do {
             try Shell.launch(
                 "/usr/bin/open",
                 [
-                    "-na", ghosttyURL.path, "--args", "-e", "/bin/zsh", "-l", "-c",
-                    "cd \(shellQuoted(path)) && \(command); exec /bin/zsh -l",
+                    "-na", ghosttyURL.path, "--args",
+                    "--initial-command=/bin/zsh -l -c \"cd \(shellQuoted(path)) && \(command); exec /bin/zsh -l\"",
                 ])
         } catch {
             throw .terminalLaunchFailed(underlying: error)
