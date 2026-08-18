@@ -13,7 +13,8 @@ enum Shell {
     nonisolated static func run(
         _ executable: String, _ arguments: [String], currentDirectoryURL: URL? = nil
     ) async throws -> Output {
-        let process = makeProcess(executable, arguments, currentDirectoryURL: currentDirectoryURL)
+        let path = await UserEnvironment.shared.resolvedPATH()
+        let process = makeProcess(executable, arguments, currentDirectoryURL: currentDirectoryURL, path: path)
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()
         process.standardOutput = stdoutPipe
@@ -38,7 +39,8 @@ enum Shell {
     nonisolated static func runProbing(
         _ executable: String, _ arguments: [String], timeout: Duration
     ) async throws -> (exitCode: Int32?, stdout: String, stderr: String) {
-        let process = makeProcess(executable, arguments, currentDirectoryURL: nil)
+        let path = await UserEnvironment.shared.resolvedPATH()
+        let process = makeProcess(executable, arguments, currentDirectoryURL: nil, path: path)
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()
         process.standardOutput = stdoutPipe
@@ -84,7 +86,9 @@ enum Shell {
         try process.run()
     }
 
-    nonisolated private static func makeProcess(_ executable: String, _ arguments: [String], currentDirectoryURL: URL?) -> Process {
+    nonisolated private static func makeProcess(
+        _ executable: String, _ arguments: [String], currentDirectoryURL: URL?, path: String
+    ) -> Process {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
@@ -92,8 +96,20 @@ enum Shell {
             process.currentDirectoryURL = currentDirectoryURL
         }
         var environment = ProcessInfo.processInfo.environment
-        environment["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/opt/local/bin:" + (environment["PATH"] ?? "")
+        // Appended after the user's real PATH as a safety net, not the primary source - covers
+        // the rare case where resolving it via the login shell comes back empty.
+        environment["PATH"] = path + ":/opt/homebrew/bin:/usr/local/bin:/opt/local/bin"
         process.environment = environment
         return process
+    }
+
+    /// The user's login shell, as set via `chsh` - read from the account record rather than the
+    /// `$SHELL` environment variable, since GUI apps launched through LaunchServices don't
+    /// reliably inherit login-shell environment variables.
+    static var userShellPath: String {
+        guard let passwd = getpwuid(getuid()), let shell = passwd.pointee.pw_shell else {
+            return "/bin/zsh"
+        }
+        return String(cString: shell)
     }
 }

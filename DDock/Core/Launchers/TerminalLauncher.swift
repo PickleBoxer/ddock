@@ -63,7 +63,7 @@ enum TerminalLauncher {
         fileWriter: FileWriting, appOpener: AppOpening
     ) throws(LaunchError) {
         // Self-deleting: `rm` on an open file unlinks it without disturbing the running shell.
-        let script = "#!/bin/zsh\nrm -- \"$0\"\ncd \(shellQuoted(path))\n\(command)\nexec $SHELL\n"
+        let script = "#!\(Shell.userShellPath)\nrm -- \"$0\"\ncd \(shellQuoted(path))\n\(command)\nexec \(Shell.userShellPath)\n"
         let scriptURL = URL(fileURLWithPath: path, isDirectory: true)
             .appending(path: ".ddock-\(UUID().uuidString).command")
         try writeExecutable(script, to: scriptURL, fileWriter: fileWriter)
@@ -102,7 +102,7 @@ enum TerminalLauncher {
                 "/usr/bin/open",
                 [
                     "-na", ghosttyURL.path, "--args",
-                    "--initial-command=/bin/zsh -l -c \"cd \(shellQuoted(path)) && \(command); exec /bin/zsh -l\"",
+                    "--initial-command=\(Shell.userShellPath) -l -c \"cd \(shellQuoted(path)) && \(command); exec \(Shell.userShellPath) -l\"",
                 ])
         } catch {
             throw .terminalLaunchFailed(underlying: error)
