@@ -3,14 +3,42 @@ import UniformTypeIdentifiers
 
 /// Launches a project's `approot` in the user's chosen terminal, optionally running a command.
 enum TerminalLauncher {
-    /// Only terminals confirmed to open a folder document already `cd`'d into it.
+    /// Terminals confirmed to open a folder document already `cd`'d into it - owns each one's
+    /// bundle ID and display name, so `apps.knownApps` and the launch-strategy `switch` in
+    /// `open(runningCommand:at:)` can't drift apart the way two independently-hand-kept lists did.
+    enum KnownTerminal: CaseIterable {
+        case appleTerminal
+        case iTerm
+        case ghostty
+        case warp
+
+        var bundleIdentifier: String {
+            switch self {
+            case .appleTerminal: "com.apple.Terminal"
+            case .iTerm: "com.googlecode.iterm2"
+            case .ghostty: "com.mitchellh.ghostty"
+            case .warp: "dev.warp.Warp-Stable"
+            }
+        }
+
+        var name: String {
+            switch self {
+            case .appleTerminal: "Terminal"
+            case .iTerm: "iTerm2"
+            case .ghostty: "Ghostty"
+            case .warp: "Warp"
+            }
+        }
+
+        init?(bundleIdentifier: String?) {
+            guard let bundleIdentifier, let match = Self.allCases.first(where: { $0.bundleIdentifier == bundleIdentifier })
+            else { return nil }
+            self = match
+        }
+    }
+
     static let apps = SelectableExternalApp(
-        knownApps: [
-            KnownApp(bundleIdentifier: "com.apple.Terminal", name: "Terminal"),
-            KnownApp(bundleIdentifier: "com.googlecode.iterm2", name: "iTerm2"),
-            KnownApp(bundleIdentifier: "com.mitchellh.ghostty", name: "Ghostty"),
-            KnownApp(bundleIdentifier: "dev.warp.Warp-Stable", name: "Warp"),
-        ],
+        knownApps: KnownTerminal.allCases.map { KnownApp(bundleIdentifier: $0.bundleIdentifier, name: $0.name) },
         // Key kept as `OpenInService.*` - renaming the type shouldn't reset a user's saved choice.
         defaultsKey: "OpenInService.selectedTerminalBundleID"
     )
@@ -44,16 +72,18 @@ enum TerminalLauncher {
         fileWriter: FileWriting = LiveFileWriter(), appOpener: AppOpening = LiveAppOpener()
     ) async throws(LaunchError) {
         let terminalURL = try resolveTerminalURL()
-        switch Bundle(url: terminalURL)?.bundleIdentifier {
-        case "dev.warp.Warp-Stable":
+        switch KnownTerminal(bundleIdentifier: Bundle(url: terminalURL)?.bundleIdentifier) {
+        case .warp:
             try await openInWarp(
                 runningCommand: command, at: path, fileWriter: fileWriter, appOpener: appOpener)
-        case "com.googlecode.iterm2":
+        case .iTerm:
             try await openInITerm(runningCommand: command, at: path, appOpener: appOpener)
-        case "com.mitchellh.ghostty":
+        case .ghostty:
             try openInGhostty(runningCommand: command, at: path, ghosttyURL: terminalURL)
-        default:
-            // Terminal.app has no CLI/URL-scheme hook; a temp script is the only permission-free option.
+        case .appleTerminal, nil:
+            // Terminal.app has no CLI/URL-scheme hook; a temp script is the only permission-free
+            // option. Also the fallback for any custom/unrecognized terminal the user picked via
+            // `chooseCustomApp()`.
             try await openInTerminalAppWithScript(
                 runningCommand: command, at: path, terminalURL: terminalURL, fileWriter: fileWriter,
                 appOpener: appOpener
@@ -200,7 +230,7 @@ enum TerminalLauncher {
         }
         guard
             let fallbackURL = NSWorkspace.shared.urlForApplication(
-                withBundleIdentifier: "com.apple.Terminal")
+                withBundleIdentifier: KnownTerminal.appleTerminal.bundleIdentifier)
         else {
             throw .terminalNotFound
         }
