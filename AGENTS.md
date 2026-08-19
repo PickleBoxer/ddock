@@ -85,9 +85,11 @@ only returns the page title, no guideline text — so look up HIG guidance via t
 `Shared/` exists for exactly one reason: code that must physically compile into more than one
 Xcode target (e.g. `Shared/FinderAction.swift`, compiled into both `DDock` and `DDockFinderSync`
 so the `ddock://` URL contract between them is a compile-time-checked enum, not duplicated
-strings). Adding a file there also means adding its `PBXFileSystemSynchronizedRootGroup` to every
-target's `fileSystemSynchronizedGroups` in `project.pbxproj` by hand - it isn't covered by either
-target's default synchronized group.
+strings). `Shared/` itself is already registered as a `PBXFileSystemSynchronizedRootGroup` in both
+the `DDock` and `DDockFinderSync` targets' `fileSystemSynchronizedGroups` - a *new* file added
+inside `Shared/` is auto-included for both without touching `project.pbxproj`. A manual
+`fileSystemSynchronizedGroups` edit is only needed the first time a target that doesn't yet consume
+`Shared/` needs to.
 
 For cross-feature reuse _within_ the `DDock` target, don't use `Shared/` - promote to `Core/`
 instead (or leave it in whichever feature owns the concept, if only one other feature needs it).
