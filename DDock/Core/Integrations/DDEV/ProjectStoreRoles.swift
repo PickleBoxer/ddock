@@ -90,4 +90,27 @@ protocol ProjectMaintaining: AnyObject {
     func setShareDefaultProvider(_ provider: DDEVTerminalCommand.ShareProvider?, for id: DDEVProject.ID, approot: String) async
 }
 
+/// Named busy-state queries over `maintenanceOperationTracker`, so callers (row views) don't
+/// construct `MaintenanceOperationID` values themselves to ask "is this row's action pending?".
+extension ProjectMaintaining {
+    func isTogglingXdebug(for id: DDEVProject.ID) -> Bool {
+        maintenanceOperationTracker.isPending(MaintenanceOperationID(projectID: id, kind: .toggleXdebug))
+    }
+
+    /// `currentlyEnabled` is the value *before* toggling - the pending operation targets the
+    /// opposite state, matching `XHGuiToggleRow`'s `Toggle` semantics.
+    func isTogglingXHGui(currentlyEnabled: Bool, for id: DDEVProject.ID) -> Bool {
+        maintenanceOperationTracker.isPending(MaintenanceOperationID(projectID: id, kind: .setXHGui(!currentlyEnabled)))
+    }
+
+    /// True if any provider choice - including "Use Global Default" (`nil`) - is mid-write for
+    /// this project.
+    func isSettingShareDefaultProvider(for id: DDEVProject.ID) -> Bool {
+        DDEVTerminalCommand.ShareProvider.allCases
+            .map { MaintenanceOperationID(projectID: id, kind: .setShareDefaultProvider($0)) }
+            .contains { maintenanceOperationTracker.isPending($0) }
+            || maintenanceOperationTracker.isPending(MaintenanceOperationID(projectID: id, kind: .setShareDefaultProvider(nil)))
+    }
+}
+
 extension ProjectStore: ProjectListing, ProjectDetailCaching, ProjectLifecycleControlling, DatabaseManaging, ProjectMaintaining {}

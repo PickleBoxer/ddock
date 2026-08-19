@@ -196,7 +196,7 @@ struct XdebugToggleRow: View {
 
     var body: some View {
         let isRunning = detail.isRunning
-        let isBusy = store.maintenanceOperationTracker.isPending(MaintenanceOperationID(projectID: projectName, kind: .toggleXdebug))
+        let isBusy = store.isTogglingXdebug(for: projectName)
             || (isRunning && store.isLoadingXdebugStatus(for: projectName))
         HStack {
             TintedIcon(systemImage: "ladybug.fill", tint: store.xdebugEnabled(for: projectName) ? Theme.Colors.success : .secondary)
@@ -233,7 +233,7 @@ struct XHGuiToggleRow: View {
     var body: some View {
         let isEnabled = detail.xhguiStatus == "enabled"
         let isRunning = detail.isRunning
-        let isBusy = store.maintenanceOperationTracker.isPending(MaintenanceOperationID(projectID: projectName, kind: .setXHGui(!isEnabled)))
+        let isBusy = store.isTogglingXHGui(currentlyEnabled: isEnabled, for: projectName)
         HStack {
             TintedIcon(systemImage: "gauge.with.dots.needle.67percent", tint: isEnabled ? Theme.Colors.success : .secondary)
             VStack(alignment: .leading, spacing: 2) {
@@ -287,9 +287,7 @@ struct ShareProviderRow: View {
     }
 
     var body: some View {
-        let isBusy = DDEVTerminalCommand.ShareProvider.allCases.map { MaintenanceOperationID(projectID: projectName, kind: .setShareDefaultProvider($0)) }
-            .contains { store.maintenanceOperationTracker.isPending($0) }
-            || store.maintenanceOperationTracker.isPending(MaintenanceOperationID(projectID: projectName, kind: .setShareDefaultProvider(nil)))
+        let isBusy = store.isSettingShareDefaultProvider(for: projectName)
         HStack {
             TintedIcon(systemImage: "personalhotspot", tint: .secondary)
             VStack(alignment: .leading, spacing: 2) {
