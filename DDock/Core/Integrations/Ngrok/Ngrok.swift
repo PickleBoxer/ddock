@@ -58,15 +58,10 @@ struct Ngrok: ToolIntegration {
     /// `ngrok config add-authtoken <token>` - overwrites `configURL`'s `authtoken:` key.
     func setAuthtoken(_ token: String) async throws(NgrokError) {
         guard let path = await pathResolver.resolve() else { throw .notInstalled }
-        let output: Shell.Output
         do {
-            output = try await Shell.run(path, ["config", "add-authtoken", token])
+            _ = try await Shell.runToolCommand(path, ["config", "add-authtoken", token], commandDescription: "ngrok config add-authtoken")
         } catch {
-            throw .commandFailed(message: error.localizedDescription)
-        }
-        guard output.exitCode == 0 else {
-            let message = output.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            throw .commandFailed(message: message.isEmpty ? "ngrok config add-authtoken exited with status \(output.exitCode)." : message)
+            throw .commandFailed(message: error.message)
         }
     }
 

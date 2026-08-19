@@ -38,17 +38,12 @@ struct Cloudflared: ToolIntegration {
         guard let path = await pathResolver.resolve() else {
             return .invalid(message: "cloudflared could not be found.")
         }
-        let output: Shell.Output
         do {
-            output = try await Shell.run(path, ["tunnel", "list"])
+            _ = try await Shell.runToolCommand(path, ["tunnel", "list"], commandDescription: "cloudflared tunnel list")
+            return .valid
         } catch {
-            return .invalid(message: error.localizedDescription)
+            return .invalid(message: error.message)
         }
-        guard output.exitCode == 0 else {
-            let message = output.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            return .invalid(message: message.isEmpty ? "cloudflared tunnel list exited with status \(output.exitCode)." : message)
-        }
-        return .valid
     }
 
     private static let certPath = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".cloudflared/cert.pem").path

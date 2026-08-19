@@ -78,6 +78,37 @@ enum Shell {
         )
     }
 
+    /// A `run` failure - either the process itself couldn't be spawned, or it exited non-zero.
+    /// Callers catch this and wrap `message` into their own domain error, since each tool
+    /// integration owns its error type.
+    struct CommandError: Error {
+        let message: String
+    }
+
+    /// Runs `executable`, turning a spawn failure or non-zero exit code into one `CommandError` -
+    /// the "run, check the exit code, trim stderr into a fallback message" shape repeated
+    /// near-identically across the simpler tool integrations (`Homebrew.install`,
+    /// `Ngrok.setAuthtoken`, `Cloudflared.verifyLogin`). `commandDescription` names the command in
+    /// the fallback message used only when stderr is empty (e.g. "brew install ngrok exited with
+    /// status 1."), and is passed explicitly rather than reconstructed from `arguments` since some
+    /// callers' arguments carry a secret (e.g. an authtoken) that must never end up in a message.
+    @concurrent
+    nonisolated static func runToolCommand(
+        _ executable: String, _ arguments: [String], commandDescription: String
+    ) async throws(CommandError) -> Output {
+        let output: Output
+        do {
+            output = try await run(executable, arguments)
+        } catch {
+            throw CommandError(message: error.localizedDescription)
+        }
+        guard output.exitCode == 0 else {
+            let trimmed = output.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+            throw CommandError(message: trimmed.isEmpty ? "\(commandDescription) exited with status \(output.exitCode)." : trimmed)
+        }
+        return output
+    }
+
     /// Fire-and-forget: spawns without waiting for exit, for callers that hand off immediately (e.g. `open -na`).
     static func launch(_ executable: String, _ arguments: [String]) throws {
         let process = Process()

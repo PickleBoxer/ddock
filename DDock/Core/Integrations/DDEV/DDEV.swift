@@ -157,10 +157,7 @@ final class DDEV: DDEVExecuting {
     }
 
     func fetchProjects() async throws(DDEVError) -> [DDEVProject] {
-        guard let path = await pathResolver.resolve() else {
-            throw .notInstalled
-        }
-        let output = try await runJSON(path, ["list", "-j"])
+        let output = try await runDDEV(["list", "-j"], currentDirectoryURL: nil)
         do {
             return try JSONDecoder().decode(DDEVListResponse.self, from: Data(output.stdout.utf8)).raw
         } catch {
@@ -169,29 +166,12 @@ final class DDEV: DDEVExecuting {
     }
 
     func describe(_ projectName: String) async throws(DDEVError) -> DDEVProjectDetail {
-        guard let path = await pathResolver.resolve() else {
-            throw .notInstalled
-        }
-        let output = try await runJSON(path, ["describe", projectName, "-j"])
+        let output = try await runDDEV(["describe", projectName, "-j"], currentDirectoryURL: nil)
         do {
             return try JSONDecoder().decode(DDEVDescribeResponse.self, from: Data(output.stdout.utf8)).raw
         } catch {
             throw .invalidOutput(underlying: error)
         }
-    }
-
-    /// Checks the exit code before decoding, so a pre-execution failure surfaces ddev's own message.
-    private func runJSON(_ path: String, _ arguments: [String]) async throws(DDEVError) -> Shell.Output {
-        let output: Shell.Output
-        do {
-            output = try await Shell.run(path, arguments)
-        } catch {
-            throw .commandFailed(message: error.localizedDescription)
-        }
-        guard output.exitCode == 0 else {
-            throw .commandFailed(message: Self.failureMessage(from: output))
-        }
-        return output
     }
 
     // MARK: - Lifecycle actions
@@ -221,16 +201,7 @@ final class DDEV: DDEVExecuting {
 
     /// `ddev logs` has no JSON mode, so this is never decoded.
     func logs(_ projectName: String, service: String, tail: Int) async throws(DDEVError) -> String {
-        guard let path = await pathResolver.resolve() else { throw .notInstalled }
-        let output: Shell.Output
-        do {
-            output = try await Shell.run(path, ["logs", projectName, "-s", service, "--tail", String(tail)])
-        } catch {
-            throw .commandFailed(message: error.localizedDescription)
-        }
-        guard output.exitCode == 0 else {
-            throw .commandFailed(message: Self.failureMessage(from: output))
-        }
+        let output = try await runDDEV(["logs", projectName, "-s", service, "--tail", String(tail)], currentDirectoryURL: nil)
         return output.stdout
     }
 
@@ -241,16 +212,7 @@ final class DDEV: DDEVExecuting {
     }
 
     private func runLifecycleCommand(_ projectName: String, _ command: String) async throws(DDEVError) {
-        guard let path = await pathResolver.resolve() else { throw .notInstalled }
-        let output: Shell.Output
-        do {
-            output = try await Shell.run(path, [command, projectName])
-        } catch {
-            throw .commandFailed(message: error.localizedDescription)
-        }
-        guard output.exitCode == 0 else {
-            throw .commandFailed(message: Self.failureMessage(from: output))
-        }
+        _ = try await runDDEV([command, projectName], currentDirectoryURL: nil)
     }
 
     // MARK: - Database management
@@ -258,10 +220,7 @@ final class DDEV: DDEVExecuting {
     /// `--list -j` is the one snapshot command with a structured `raw` payload, keyed by project
     /// name; a project with no snapshots decodes that key to `nil` rather than an empty array.
     func listSnapshots(_ projectName: String) async throws(DDEVError) -> [DDEVSnapshot] {
-        guard let path = await pathResolver.resolve() else {
-            throw .notInstalled
-        }
-        let output = try await runJSON(path, ["snapshot", projectName, "--list", "-j"])
+        let output = try await runDDEV(["snapshot", projectName, "--list", "-j"], currentDirectoryURL: nil)
         do {
             let response = try JSONDecoder().decode(DDEVSnapshotListResponse.self, from: Data(output.stdout.utf8))
             return response.raw[projectName].flatMap { $0 } ?? []
@@ -343,10 +302,7 @@ final class DDEV: DDEVExecuting {
     // MARK: - Add-ons
 
     func fetchAddonCatalog() async throws(DDEVError) -> [DDEVAddon] {
-        guard let path = await pathResolver.resolve() else {
-            throw .notInstalled
-        }
-        let output = try await runJSON(path, ["add-on", "list", "-j"])
+        let output = try await runDDEV(["add-on", "list", "-j"], currentDirectoryURL: nil)
         do {
             return try JSONDecoder().decode(DDEVAddonListResponse.self, from: Data(output.stdout.utf8)).raw
         } catch {
@@ -355,10 +311,7 @@ final class DDEV: DDEVExecuting {
     }
 
     func fetchInstalledAddons(_ projectName: String) async throws(DDEVError) -> [DDEVInstalledAddon] {
-        guard let path = await pathResolver.resolve() else {
-            throw .notInstalled
-        }
-        let output = try await runJSON(path, ["add-on", "list", "--installed", "--project", projectName, "-j"])
+        let output = try await runDDEV(["add-on", "list", "--installed", "--project", projectName, "-j"], currentDirectoryURL: nil)
         do {
             return try JSONDecoder().decode(DDEVAddonInstalledResponse.self, from: Data(output.stdout.utf8)).raw ?? []
         } catch {
@@ -383,10 +336,7 @@ final class DDEV: DDEVExecuting {
     // MARK: - Global configuration
 
     func fetchGlobalConfig() async throws(DDEVError) -> DDEVGlobalConfig {
-        guard let path = await pathResolver.resolve() else {
-            throw .notInstalled
-        }
-        let output = try await runJSON(path, ["config", "global", "-j"])
+        let output = try await runDDEV(["config", "global", "-j"], currentDirectoryURL: nil)
         do {
             return try JSONDecoder().decode(DDEVGlobalConfigResponse.self, from: Data(output.stdout.utf8)).raw
         } catch {
@@ -449,9 +399,10 @@ final class DDEV: DDEVExecuting {
         try await runCommand(["delete", "images", "--all", "--yes"], currentDirectoryURL: nil)
     }
 
-    /// Shared shape for the fallible database commands: exit code decides success/failure, output
-    /// is otherwise discarded - matches `runLifecycleCommand`'s convention.
-    private func runCommand(_ arguments: [String], currentDirectoryURL: URL?) async throws(DDEVError) {
+    /// Shared shape for every `ddev` invocation: resolve the binary, run it, and turn a spawn
+    /// failure or non-zero exit code into one `DDEVError` - what `fetchProjects`/`describe`/
+    /// `logs`/`runLifecycleCommand`/`runCommand`/`runDiagnostic` all used to duplicate individually.
+    private func runDDEV(_ arguments: [String], currentDirectoryURL: URL?) async throws(DDEVError) -> Shell.Output {
         guard let path = await pathResolver.resolve() else { throw .notInstalled }
         let output: Shell.Output
         do {
@@ -462,22 +413,20 @@ final class DDEV: DDEVExecuting {
         guard output.exitCode == 0 else {
             throw .commandFailed(message: Self.failureMessage(from: output))
         }
+        return output
+    }
+
+    /// Shared shape for the fallible database/config commands: exit code decides success/failure,
+    /// output is otherwise discarded.
+    private func runCommand(_ arguments: [String], currentDirectoryURL: URL?) async throws(DDEVError) {
+        _ = try await runDDEV(arguments, currentDirectoryURL: currentDirectoryURL)
     }
 
     /// `check-db-match`/`get-volume-db-version` have no useful JSON mode for a single plain
     /// sentence - run without `-j` and return the ANSI-stripped stdout text itself, matching
     /// `logs`'s plain-text convention.
     private func runDiagnostic(_ arguments: [String], approot: String) async throws(DDEVError) -> String {
-        guard let path = await pathResolver.resolve() else { throw .notInstalled }
-        let output: Shell.Output
-        do {
-            output = try await Shell.run(path, arguments, currentDirectoryURL: URL(fileURLWithPath: approot, isDirectory: true))
-        } catch {
-            throw .commandFailed(message: error.localizedDescription)
-        }
-        guard output.exitCode == 0 else {
-            throw .commandFailed(message: Self.failureMessage(from: output))
-        }
+        let output = try await runDDEV(arguments, currentDirectoryURL: URL(fileURLWithPath: approot, isDirectory: true))
         return Self.stripANSIEscapeCodes(output.stdout).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

@@ -49,15 +49,10 @@ struct Homebrew: ToolIntegration {
     func install(_ name: String, cask: Bool) async throws(HomebrewError) {
         guard let path = await pathResolver.resolve() else { throw .notInstalled }
         let arguments = cask ? ["install", "--cask", name] : ["install", name]
-        let output: Shell.Output
         do {
-            output = try await Shell.run(path, arguments)
+            _ = try await Shell.runToolCommand(path, arguments, commandDescription: "brew \(arguments.joined(separator: " "))")
         } catch {
-            throw .installFailed(message: error.localizedDescription)
-        }
-        guard output.exitCode == 0 else {
-            let message = output.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            throw .installFailed(message: message.isEmpty ? "brew \(arguments.joined(separator: " ")) exited with status \(output.exitCode)." : message)
+            throw .installFailed(message: error.message)
         }
     }
 }
