@@ -8,11 +8,6 @@ import FinderSync
 /// Not `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` - `FIFinderSync` callbacks can run off the main
 /// thread, so only `performAction(_:)` is explicitly `@MainActor`.
 final class FinderSync: FIFinderSync {
-    /// Duplicated from `ProjectsPreferences` - no shared framework exists between the two targets.
-    private static let appGroupID = "group.com.DDock"
-    private static let projectFoldersDefaultsKey = "ProjectsPreferences.projectFolders"
-    private static let projectFoldersChangedNotification = "com.DDock.projectFoldersChanged"
-
     override init() {
         super.init()
         updateWatchedDirectories()
@@ -26,7 +21,7 @@ final class FinderSync: FIFinderSync {
                 guard let observer else { return }
                 Unmanaged<FinderSync>.fromOpaque(observer).takeUnretainedValue().updateWatchedDirectories()
             },
-            Self.projectFoldersChangedNotification as CFString,
+            AppGroup.projectFoldersChangedNotification as CFString,
             nil,
             .deliverImmediately
         )
@@ -35,7 +30,7 @@ final class FinderSync: FIFinderSync {
     /// Reassigning `directoryURLs` works live, confirmed against a real shipped extension - no
     /// restart needed.
     private func updateWatchedDirectories() {
-        let folders = UserDefaults(suiteName: Self.appGroupID)?.stringArray(forKey: Self.projectFoldersDefaultsKey) ?? []
+        let folders = UserDefaults(suiteName: AppGroup.id)?.stringArray(forKey: AppGroup.projectFoldersDefaultsKey) ?? []
         FIFinderSyncController.default().directoryURLs = Set(folders.map { URL(fileURLWithPath: $0, isDirectory: true) })
     }
 

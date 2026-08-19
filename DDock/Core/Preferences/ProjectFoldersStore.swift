@@ -2,24 +2,18 @@ import AppKit
 
 /// Folders DDock treats as project locations, watched by the Finder Sync Extension.
 enum ProjectFoldersStore {
-    /// Duplicated in `DDockFinderSync` - no shared framework between the two targets.
-    private static let appGroupID = "group.com.DDock"
-    /// Kept as its pre-rename literal - changing it would drop existing installs' folders.
-    private static let projectFoldersDefaultsKey = "ProjectsPreferences.projectFolders"
-    private static let projectFoldersChangedNotification = "com.DDock.projectFoldersChanged"
-
     static let suggestedFolderPaths: [String] = ["Sites", "Projects", "dev"].map {
         FileManager.default.homeDirectoryForCurrentUser.appending(path: $0).path
     }
 
     /// Posts a Darwin notification on change so `FinderSync.swift` can live-update.
     static var projectFolders: [String] {
-        get { defaults.stringArray(forKey: projectFoldersDefaultsKey) ?? [] }
+        get { defaults.stringArray(forKey: AppGroup.projectFoldersDefaultsKey) ?? [] }
         set {
-            defaults.set(newValue, forKey: projectFoldersDefaultsKey)
+            defaults.set(newValue, forKey: AppGroup.projectFoldersDefaultsKey)
             CFNotificationCenterPostNotification(
                 CFNotificationCenterGetDarwinNotifyCenter(),
-                CFNotificationName(projectFoldersChangedNotification as CFString),
+                CFNotificationName(AppGroup.projectFoldersChangedNotification as CFString),
                 nil, nil, true
             )
         }
@@ -27,7 +21,7 @@ enum ProjectFoldersStore {
 
     /// A missing App Group suite means the entitlement is misconfigured - fail loudly.
     private static var defaults: UserDefaults {
-        UserDefaults(suiteName: appGroupID)!
+        UserDefaults(suiteName: AppGroup.id)!
     }
 
     static var availableSuggestions: [String] {
