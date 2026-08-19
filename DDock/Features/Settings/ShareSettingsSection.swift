@@ -3,6 +3,15 @@ import SwiftUI
 /// DDEV's sharing config (`ddev config global --share-default-provider`) plus detecting/
 /// installing the `ngrok`/`cloudflared` binaries and their credentials.
 struct ShareSettingsSection: View {
+    /// Kept in sync by hand with this section's `.id(_:)` anchors below - see `SettingsSearchIndex.swift`.
+    static let searchEntries: [SettingsSearchEntry] = [
+        .init(id: "sharing.shareDefaultProvider", label: "Default Share Provider", category: .sharing),
+        .init(id: "sharing.ngrokInstall", label: "ngrok Installed", category: .sharing),
+        .init(id: "sharing.ngrokAuthtoken", label: "ngrok Authtoken", category: .sharing),
+        .init(id: "sharing.cloudflaredInstall", label: "Cloudflared Installed", category: .sharing),
+        .init(id: "sharing.cloudflaredLogin", label: "Cloudflared Login", category: .sharing),
+    ]
+
     let ddev: any GlobalConfigExecuting
     let shareProviderAvailability: ShareProviderAvailability
     var highlightedID: String?

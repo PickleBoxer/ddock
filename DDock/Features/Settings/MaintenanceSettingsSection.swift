@@ -50,6 +50,13 @@ enum MaintenanceSettingsAction: String, CaseIterable, Identifiable {
 /// description on the leading edge, a small red destructive button on the trailing edge - not the
 /// earlier whole-row-is-a-button style.
 struct MaintenanceSettingsSection: View {
+    /// Derived, not hand-written - `MaintenanceSettingsAction` already owns `searchID`/`title`, so
+    /// this can't drift the way the other sections' hand-written entries can. See
+    /// `SettingsSearchIndex.swift`.
+    static let searchEntries: [SettingsSearchEntry] = MaintenanceSettingsAction.allCases.map {
+        .init(id: $0.searchID, label: $0.title, category: .maintenance)
+    }
+
     let ddev: any MaintenanceExecuting
     var highlightedID: String?
 

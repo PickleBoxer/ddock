@@ -1,6 +1,14 @@
 import SwiftUI
 
 struct GeneralSettingsSection: View {
+    /// Kept in sync by hand with this section's `.id(_:)` anchors below - see `SettingsSearchIndex.swift`.
+    static let searchEntries: [SettingsSearchEntry] = [
+        .init(id: "general.ddevStatus", label: "DDEV Status", category: .general),
+        .init(id: "general.checkEnvironment", label: "Check Environment", category: .general),
+        .init(id: "general.launchAtLogin", label: "Launch DDock at Login", category: .general),
+        .init(id: "general.projectListCollapseThreshold", label: "Projects Shown Before Collapsing", category: .general),
+    ]
+
     let toolchain: Toolchain
     var onRunOnboarding: () -> Void
     var highlightedID: String?

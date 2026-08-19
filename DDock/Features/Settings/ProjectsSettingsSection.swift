@@ -1,6 +1,11 @@
 import SwiftUI
 
 struct ProjectsSettingsSection: View {
+    /// Kept in sync by hand with this section's `.id(_:)` anchors below - see `SettingsSearchIndex.swift`.
+    static let searchEntries: [SettingsSearchEntry] = [
+        .init(id: "projects.addFolder", label: "Project Folders", category: .projects),
+    ]
+
     var highlightedID: String?
 
     @State private var preference = ProjectFoldersState()

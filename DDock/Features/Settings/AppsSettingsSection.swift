@@ -1,6 +1,12 @@
 import SwiftUI
 
 struct AppsSettingsSection: View {
+    /// Kept in sync by hand with this section's `.id(_:)` anchors below - see `SettingsSearchIndex.swift`.
+    static let searchEntries: [SettingsSearchEntry] = [
+        .init(id: "apps.defaultEditor", label: "Default Editor", category: .apps),
+        .init(id: "apps.preferredTerminal", label: "Preferred Terminal", category: .apps),
+    ]
+
     var highlightedID: String?
 
     @State private var preference = EditorTerminalState()

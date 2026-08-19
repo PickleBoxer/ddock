@@ -1,6 +1,19 @@
 import SwiftUI
 
 struct GlobalSettingsSection: View {
+    /// Kept in sync by hand with this section's `.id(_:)` anchors below - see `SettingsSearchIndex.swift`.
+    static let searchEntries: [SettingsSearchEntry] = [
+        .init(id: "global.performanceMode", label: "Performance Mode", category: .global),
+        .init(id: "global.routerHTTPPort", label: "Router HTTP Port", category: .global),
+        .init(id: "global.routerHTTPSPort", label: "Router HTTPS Port", category: .global),
+        .init(id: "global.bindAllInterfaces", label: "Router Bind All Interfaces", category: .global),
+        .init(id: "global.mailpitHTTPPort", label: "Mailpit HTTP Port", category: .global),
+        .init(id: "global.mailpitHTTPSPort", label: "Mailpit HTTPS Port", category: .global),
+        .init(id: "global.instrumentation", label: "Instrumentation Opt-In", category: .global),
+        .init(id: "global.projectTLD", label: "Project TLD", category: .global),
+        .init(id: "global.hardenedImages", label: "Use Hardened Images", category: .global),
+    ]
+
     let ddev: any GlobalConfigExecuting
     var highlightedID: String?
 
