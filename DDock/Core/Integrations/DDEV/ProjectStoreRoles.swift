@@ -133,6 +133,14 @@ extension DatabaseManaging {
         databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .exportDatabase))
     }
 
+    func isImportingDatabase(for id: DDEVProject.ID) -> Bool {
+        databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .importDatabase))
+    }
+
+    func isImportingFiles(for id: DDEVProject.ID) -> Bool {
+        databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .importFiles))
+    }
+
     func isRunningDiagnostic(_ kind: DatabaseOperationID.Kind, for id: DDEVProject.ID) -> Bool {
         databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: kind))
     }

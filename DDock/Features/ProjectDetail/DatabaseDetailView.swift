@@ -88,7 +88,7 @@ struct DatabaseDetailView: View {
                 DatabaseExportSection(projectName: projectName, store: store, compression: $compression)
             }
             Section("Import") {
-                DatabaseImportSection(projectName: projectName, pendingAction: $pendingAction)
+                DatabaseImportSection(projectName: projectName, store: store, pendingAction: $pendingAction)
             }
         case .diagnostics:
             Section {

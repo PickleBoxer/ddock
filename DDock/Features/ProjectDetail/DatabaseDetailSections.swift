@@ -203,6 +203,7 @@ struct DatabaseExportSection: View {
 
 struct DatabaseImportSection: View {
     let projectName: String
+    let store: any DatabaseManaging
     @Binding var pendingAction: DatabaseDestructiveAction?
 
     var body: some View {
@@ -210,14 +211,14 @@ struct DatabaseImportSection: View {
             title: "Import Database",
             description: "Replace the live database with a SQL dump.",
             buttonLabel: "Import…",
-            isPending: false,
+            isPending: store.isImportingDatabase(for: projectName),
             action: presentImportDatabasePanel
         )
         LabeledActionRow(
             title: "Import Files",
             description: "Replace the project's upload directory.",
             buttonLabel: "Import…",
-            isPending: false,
+            isPending: store.isImportingFiles(for: projectName),
             action: presentImportFilesPanel
         )
     }
