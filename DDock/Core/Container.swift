@@ -1,4 +1,5 @@
-/// Composition root: constructed once in `AppDelegate`, injected explicitly. No `.shared`.
+/// Composition root: constructed once in `AppDelegate`, injected explicitly rather than through a
+/// `.shared` singleton.
 struct Container {
     let ddev: DDEV
     let toolchain: Toolchain
