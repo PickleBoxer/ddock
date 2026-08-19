@@ -3,11 +3,13 @@ import SwiftUI
 /// Shared error-alert wiring for the launchers (`EditorLauncher`/`TerminalLauncher`) and DDEV
 /// lifecycle-action failures.
 extension View {
-    func openInErrorAlert(_ error: Binding<LaunchError?>) -> some View {
+    /// The "Couldn't Complete Action" alert shell shared by every DDEV/launcher error surface -
+    /// shows `error`'s description behind a single OK button.
+    private func actionFailedAlert<E: Error>(_ error: E?, isPresented: Binding<Bool>) -> some View {
         alert(
             "Couldn't Complete Action",
-            isPresented: Binding(get: { error.wrappedValue != nil }, set: { if !$0 { error.wrappedValue = nil } }),
-            presenting: error.wrappedValue
+            isPresented: isPresented,
+            presenting: error
         ) { _ in
             Button("OK", role: .cancel) {}
         } message: { error in
@@ -15,16 +17,12 @@ extension View {
         }
     }
 
+    func openInErrorAlert(_ error: Binding<LaunchError?>) -> some View {
+        actionFailedAlert(error.wrappedValue, isPresented: error.isPresented())
+    }
+
     func ddevErrorAlert(_ error: DDEVError?, onDismiss: @escaping () -> Void) -> some View {
-        alert(
-            "Couldn't Complete Action",
-            isPresented: Binding(get: { error != nil }, set: { if !$0 { onDismiss() } }),
-            presenting: error
-        ) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { error in
-            Text(error.localizedDescription)
-        }
+        actionFailedAlert(error, isPresented: Binding(get: { error != nil }, set: { if !$0 { onDismiss() } }))
     }
 
     /// Shows a tracker's most recent failure and clears it on dismiss - one accessor in place of

@@ -8,7 +8,7 @@ extension View {
     func deleteProjectConfirmation(_ pendingDeleteID: Binding<DDEVProject.ID?>, store: any ProjectMaintaining) -> some View {
         confirmationDialog(
             "Delete Project",
-            isPresented: Binding(get: { pendingDeleteID.wrappedValue != nil }, set: { if !$0 { pendingDeleteID.wrappedValue = nil } }),
+            isPresented: pendingDeleteID.isPresented(),
             presenting: pendingDeleteID.wrappedValue
         ) { id in
             Button("Delete", role: .destructive) {

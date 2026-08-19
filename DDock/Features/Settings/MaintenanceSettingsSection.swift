@@ -94,7 +94,7 @@ struct MaintenanceSettingsSection: View {
         }
         .confirmationDialog(
             pendingAction?.title ?? "",
-            isPresented: Binding(get: { pendingAction != nil }, set: { if !$0 { pendingAction = nil } }),
+            isPresented: $pendingAction.isPresented(),
             titleVisibility: .visible,
             presenting: pendingAction
         ) { action in

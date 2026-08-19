@@ -46,7 +46,7 @@ struct DatabaseDetailView: View {
         .operationErrorAlert(store.databaseOperationTracker)
         .confirmationDialog(
             title,
-            isPresented: Binding(get: { pendingAction != nil }, set: { if !$0 { pendingAction = nil } }),
+            isPresented: $pendingAction.isPresented(),
             titleVisibility: .visible,
             presenting: pendingAction
         ) { action in
