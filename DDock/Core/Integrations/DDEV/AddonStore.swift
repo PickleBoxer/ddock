@@ -33,7 +33,7 @@ final class AddonStore {
     var isLoadingCatalog: Bool { catalogLoadable.isLoading }
     var catalogError: DDEVError? { catalogLoadable.error }
 
-    private var installedLoadables: [DDEVProject.ID: Loadable<[DDEVInstalledAddon]>] = [:]
+    private let installedLoadables = KeyedLoadable<DDEVProject.ID, [DDEVInstalledAddon]>(emptyValue: [])
     let operationTracker = OperationTracker<AddonOperationID>()
 
     /// Set by a launcher (e.g. Project Detail's "Add-ons" row) right before `openWindow(id:
@@ -54,12 +54,12 @@ final class AddonStore {
         }
     }
 
-    func installed(for id: DDEVProject.ID) -> [DDEVInstalledAddon] { installedLoadable(for: id).value }
-    func isLoadingInstalled(for id: DDEVProject.ID) -> Bool { installedLoadable(for: id).isLoading }
-    func installedError(for id: DDEVProject.ID) -> DDEVError? { installedLoadable(for: id).error }
+    func installed(for id: DDEVProject.ID) -> [DDEVInstalledAddon] { installedLoadables.value(for: id) }
+    func isLoadingInstalled(for id: DDEVProject.ID) -> Bool { installedLoadables.isLoading(for: id) }
+    func installedError(for id: DDEVProject.ID) -> DDEVError? { installedLoadables.error(for: id) }
 
     func fetchInstalled(for id: DDEVProject.ID) async {
-        await installedLoadable(for: id).fetch { () async throws(DDEVError) in
+        await installedLoadables.fetch(for: id) { () async throws(DDEVError) in
             try await ddev.fetchInstalledAddons(id)
         }
     }
@@ -102,12 +102,5 @@ final class AddonStore {
         await operationTracker.performAction(AddonOperationID(projectID: id, source: source), action: action, refetch: {
             await self.fetchInstalled(for: id)
         })
-    }
-
-    private func installedLoadable(for id: DDEVProject.ID) -> Loadable<[DDEVInstalledAddon]> {
-        if let existing = installedLoadables[id] { return existing }
-        let loadable = Loadable<[DDEVInstalledAddon]>(emptyValue: [])
-        installedLoadables[id] = loadable
-        return loadable
     }
 }

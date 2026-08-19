@@ -12,7 +12,7 @@ final class ProjectStore {
     var error: DDEVError? { projectsLoadable.error }
     var isRefreshing: Bool { projectsLoadable.isRefreshing }
 
-    private var detailLoadables: [DDEVProject.ID: Loadable<DDEVProjectDetail?>] = [:]
+    private let detailLoadables = KeyedLoadable<DDEVProject.ID, DDEVProjectDetail?>(emptyValue: nil)
     /// Tracks in-flight start/stop/restart calls and their errors, keyed by project - shared across
     /// every window showing that project, so a pending action is never invisible to one of them.
     let operationTracker = OperationTracker<DDEVProject.ID>()
@@ -30,13 +30,13 @@ final class ProjectStore {
         }
     }
 
-    func detail(for id: DDEVProject.ID) -> DDEVProjectDetail? { detailLoadable(for: id).value }
-    func isLoadingDetail(for id: DDEVProject.ID) -> Bool { detailLoadable(for: id).isLoading }
-    func detailError(for id: DDEVProject.ID) -> DDEVError? { detailLoadable(for: id).error }
-    func isRefreshingDetail(for id: DDEVProject.ID) -> Bool { detailLoadable(for: id).isRefreshing }
+    func detail(for id: DDEVProject.ID) -> DDEVProjectDetail? { detailLoadables.value(for: id) }
+    func isLoadingDetail(for id: DDEVProject.ID) -> Bool { detailLoadables.isLoading(for: id) }
+    func detailError(for id: DDEVProject.ID) -> DDEVError? { detailLoadables.error(for: id) }
+    func isRefreshingDetail(for id: DDEVProject.ID) -> Bool { detailLoadables.isRefreshing(for: id) }
 
     func fetchDetail(for id: DDEVProject.ID) async {
-        await detailLoadable(for: id).fetch { () async throws(DDEVError) in
+        await detailLoadables.fetch(for: id) { () async throws(DDEVError) in
             try await ddev.describe(id)
         }
     }
@@ -44,7 +44,7 @@ final class ProjectStore {
     /// Called when a Project Detail window closes, so its cache doesn't grow unbounded as the user
     /// browses many projects over the app's lifetime.
     func evictDetail(for id: DDEVProject.ID) {
-        detailLoadables.removeValue(forKey: id)
+        detailLoadables.evict(id)
     }
 
     func start(for id: DDEVProject.ID) async { await perform(.start, for: id) }
@@ -66,31 +66,24 @@ final class ProjectStore {
             () async throws(DDEVError) in try await ddev.perform(command, for: id)
         }, refetch: {
             await self.fetchProjects()
-            if self.detailLoadables[id] != nil { await self.fetchDetail(for: id) }
+            if self.detailLoadables.hasLoadable(for: id) { await self.fetchDetail(for: id) }
         })
-    }
-
-    private func detailLoadable(for id: DDEVProject.ID) -> Loadable<DDEVProjectDetail?> {
-        if let existing = detailLoadables[id] { return existing }
-        let loadable = Loadable<DDEVProjectDetail?>(emptyValue: nil)
-        detailLoadables[id] = loadable
-        return loadable
     }
 
     // MARK: - Database management
 
-    private var snapshotLoadables: [DDEVProject.ID: Loadable<[DDEVSnapshot]>] = [:]
+    private let snapshotLoadables = KeyedLoadable<DDEVProject.ID, [DDEVSnapshot]>(emptyValue: [])
     /// Keyed per project *and* per action (`DatabaseOperationID`), unlike lifecycle's project-only
     /// tracker - these actions are independent of each other.
     let databaseOperationTracker = OperationTracker<DatabaseOperationID>()
     private var diagnosticsMessages: [DatabaseOperationID: String] = [:]
 
-    func snapshots(for id: DDEVProject.ID) -> [DDEVSnapshot] { snapshotLoadable(for: id).value }
-    func isLoadingSnapshots(for id: DDEVProject.ID) -> Bool { snapshotLoadable(for: id).isLoading }
-    func snapshotsError(for id: DDEVProject.ID) -> DDEVError? { snapshotLoadable(for: id).error }
+    func snapshots(for id: DDEVProject.ID) -> [DDEVSnapshot] { snapshotLoadables.value(for: id) }
+    func isLoadingSnapshots(for id: DDEVProject.ID) -> Bool { snapshotLoadables.isLoading(for: id) }
+    func snapshotsError(for id: DDEVProject.ID) -> DDEVError? { snapshotLoadables.error(for: id) }
 
     func fetchSnapshots(for id: DDEVProject.ID) async {
-        await snapshotLoadable(for: id).fetch { () async throws(DDEVError) in
+        await snapshotLoadables.fetch(for: id) { () async throws(DDEVError) in
             try await ddev.listSnapshots(id)
         }
     }
@@ -169,32 +162,25 @@ final class ProjectStore {
         await databaseOperationTracker.performAction(DatabaseOperationID(projectID: id, kind: kind), action: action, refetch: refetch)
     }
 
-    private func snapshotLoadable(for id: DDEVProject.ID) -> Loadable<[DDEVSnapshot]> {
-        if let existing = snapshotLoadables[id] { return existing }
-        let loadable = Loadable<[DDEVSnapshot]>(emptyValue: [])
-        snapshotLoadables[id] = loadable
-        return loadable
-    }
-
     // MARK: - Maintenance (Xdebug / XHGui / project deletion)
 
-    private var xdebugStatusLoadables: [DDEVProject.ID: Loadable<Bool>] = [:]
+    private let xdebugStatusLoadables = KeyedLoadable<DDEVProject.ID, Bool>(emptyValue: false)
     /// Kept separate from `operationTracker` - these actions are unrelated to lifecycle state and
     /// shouldn't make the Start/Stop/Restart buttons spin while one of them is in flight.
     let maintenanceOperationTracker = OperationTracker<MaintenanceOperationID>()
     var pendingFinderDelete: DDEVProject.ID?
 
-    // Pure reads - `xdebugStatusLoadable(for:)`'s lazy-insert must never run from here. Both are
-    // called directly from view bodies/`Binding` getters (`ProjectActionMenu.xdebugMenuItem`),
-    // which SwiftUI evaluates mid view-graph-update; mutating `xdebugStatusLoadables` (an
-    // `@Observable` property) from there is an AttributeGraph "setting value during update"
-    // crash, not just a style nit. `fetchXdebugStatus` below is the only place that may insert -
-    // it only ever runs from a `.task`, never synchronously during a view update.
-    func xdebugEnabled(for id: DDEVProject.ID) -> Bool { xdebugStatusLoadables[id]?.value ?? false }
-    func isLoadingXdebugStatus(for id: DDEVProject.ID) -> Bool { xdebugStatusLoadables[id]?.isLoading ?? true }
+    // Pure reads - `KeyedLoadable`'s lazy-insert must never run from here. Both are called
+    // directly from view bodies/`Binding` getters (`ProjectActionMenu.xdebugMenuItem`), which
+    // SwiftUI evaluates mid view-graph-update; mutating `xdebugStatusLoadables` (an `@Observable`
+    // property) from there is an AttributeGraph "setting value during update" crash, not just a
+    // style nit. `fetchXdebugStatus` below is the only place that may insert - it only ever runs
+    // from a `.task`, never synchronously during a view update.
+    func xdebugEnabled(for id: DDEVProject.ID) -> Bool { xdebugStatusLoadables.peekValue(for: id) ?? false }
+    func isLoadingXdebugStatus(for id: DDEVProject.ID) -> Bool { xdebugStatusLoadables.peekIsLoading(for: id) ?? true }
 
     func fetchXdebugStatus(for id: DDEVProject.ID, approot: String) async {
-        await xdebugStatusLoadable(for: id).fetch { () async throws(DDEVError) in
+        await xdebugStatusLoadables.fetch(for: id) { () async throws(DDEVError) in
             try await ddev.xdebugStatus(approot: approot)
         }
     }
@@ -226,22 +212,15 @@ final class ProjectStore {
         })
     }
 
-    private func xdebugStatusLoadable(for id: DDEVProject.ID) -> Loadable<Bool> {
-        if let existing = xdebugStatusLoadables[id] { return existing }
-        let loadable = Loadable<Bool>(emptyValue: false)
-        xdebugStatusLoadables[id] = loadable
-        return loadable
-    }
-
     // MARK: - Share providers
 
-    private var shareDefaultProviderLoadables: [DDEVProject.ID: Loadable<String?>] = [:]
+    private let shareDefaultProviderLoadables = KeyedLoadable<DDEVProject.ID, String?>(emptyValue: nil)
 
-    func shareDefaultProvider(for id: DDEVProject.ID) -> String? { shareDefaultProviderLoadable(for: id).value }
-    func isLoadingShareDefaultProvider(for id: DDEVProject.ID) -> Bool { shareDefaultProviderLoadable(for: id).isLoading }
+    func shareDefaultProvider(for id: DDEVProject.ID) -> String? { shareDefaultProviderLoadables.value(for: id) }
+    func isLoadingShareDefaultProvider(for id: DDEVProject.ID) -> Bool { shareDefaultProviderLoadables.isLoading(for: id) }
 
     func fetchShareDefaultProvider(for id: DDEVProject.ID, approot: String) async {
-        await shareDefaultProviderLoadable(for: id).fetch { () async throws(DDEVError) in
+        await shareDefaultProviderLoadables.fetch(for: id) { () async throws(DDEVError) in
             ddev.projectShareDefaultProvider(approot: approot)
         }
     }
@@ -254,10 +233,4 @@ final class ProjectStore {
         })
     }
 
-    private func shareDefaultProviderLoadable(for id: DDEVProject.ID) -> Loadable<String?> {
-        if let existing = shareDefaultProviderLoadables[id] { return existing }
-        let loadable = Loadable<String?>(emptyValue: nil)
-        shareDefaultProviderLoadables[id] = loadable
-        return loadable
-    }
 }
