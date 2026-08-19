@@ -16,7 +16,11 @@ only returns the page title, no guideline text — so look up HIG guidance via t
 ## Core instructions
 
 - Target macOS 26.5+, Xcode 26.
-- Swift 6 or later using modern Swift concurrency, full language mode (`SWIFT_VERSION = 6.0`), `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`. Always choose async/await APIs over closure-based variants whenever they exist.
+- Swift 6 or later using modern Swift concurrency, full language mode (`SWIFT_VERSION = 6.0`) on
+  every target. The main `DDock` target additionally sets `SWIFT_DEFAULT_ACTOR_ISOLATION =
+  MainActor`; `DDockFinderSync` does not, so isolation there must be explicit (see Swift
+  instructions below). Always choose async/await APIs over closure-based variants whenever they
+  exist.
 - SwiftUI backed up by @Observable classes for shared data.
 - Feature-first architecture
 - Do not introduce third-party frameworks without asking first.
@@ -28,7 +32,10 @@ only returns the page title, no guideline text — so look up HIG guidance via t
 
 ## Swift instructions
 
-- `@Observable` classes must be marked `@MainActor` unless the project has Main Actor default actor isolation. Flag any `@Observable` class missing this annotation.
+- `@Observable` classes must be marked `@MainActor` unless their target sets
+  `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` (currently only the main `DDock` target does —
+  `DDockFinderSync` does not). Flag any `@Observable` class missing this annotation where it's
+  needed.
 - All shared data should use `@Observable` classes with `@State` (for ownership) and `@Bindable` / `@Environment` (for passing).
 - Strongly prefer not to use `ObservableObject`, `@Published`, `@StateObject`, `@ObservedObject`, or `@EnvironmentObject` unless they are unavoidable, or if they exist in legacy/integration contexts when changing architecture would be complicated.
 - Assume strict Swift concurrency rules are being applied.
@@ -38,8 +45,10 @@ only returns the page title, no guideline text — so look up HIG guidance via t
 - Prefer Swift-native alternatives to Foundation methods where they exist, such as using replacing("hello", with: "world") with strings rather than replacingOccurrences(of: "hello", with: "world").
 - Prefer modern Foundation API, for example `URL.documentsDirectory` to find the app’s documents directory, and `appending(path:)` to append strings to a URL.
 - Never use C-style number formatting such as `Text(String(format: "%.2f", abs(myNumber)));` always use `Text(abs(change)`, `format: .number.precision(.fractionLength(2)))` instead.
-- Never use legacy `Formatter` subclasses (`DateFormatter`, `NumberFormatter`) — use `FormatStyle`
-  (`.formatted(date:time:)`, `Date(_:strategy:)`).
+- Prefer `FormatStyle` (`.formatted(date:time:)`, `Date(_:strategy:)`) over the legacy `Formatter`
+  subclasses (`DateFormatter`, `NumberFormatter`) — Apple's documentation recommends `FormatStyle`
+  for new code, though the legacy classes aren't deprecated; only reach for them when
+  interoperating with a `Formatter`-based API.
 - Prefer static member lookup over struct instances where possible (`.circle` not `Circle()`,
   `.borderedProminent` not `BorderedProminentButtonStyle()`).
 - Never use Grand Central Dispatch (`DispatchQueue.main.async`) — use structured modern Swift concurrency.
@@ -55,8 +64,12 @@ only returns the page title, no guideline text — so look up HIG guidance via t
 - Always use `clipShape(.rect(cornerRadius:))`, instead of `cornerRadius()`.
 - Always use the `Tab` API instead of `tabItem()`.
 - Never use the 1-parameter variant of `onChange()` — use the 2-parameter or zero-parameter form.
-- Never use `onTapGesture()` unless you need tap location/count — use `Button` otherwise.
-- Never use `Task.sleep(nanoseconds:)` — use `Task.sleep(for:)`.
+- Use `Button`, not `onTapGesture()`, for anything that's semantically a tap target — `Button`
+  gives accessibility, hover, and keyboard-focus support for free; reach for `onTapGesture()`
+  only when you specifically need tap location or count, which `Button` doesn't expose.
+- Prefer `Task.sleep(for:)` over `Task.sleep(nanoseconds:)` — a `Duration`-based call reads
+  clearer than a raw nanosecond count; neither is deprecated, but this project standardizes on
+  the newer overload.
 - Don't break a view up into computed properties — extract new `View` structs instead.
 - Don't hard-code font sizes — use Dynamic Type.
 - Avoid `AnyView` unless absolutely required.
@@ -66,7 +79,6 @@ only returns the page title, no guideline text — so look up HIG guidance via t
 - Keep views declarative and free of business logic
 - Place view logic into view models or similar, so it can be tested.
 - When making a `ForEach` out of an `enumerated` sequence, do not convert it to an array first. So, prefer `ForEach(x.enumerated(), id: \.element.id)` instead of `ForEach(Array(x.enumerated()), id: \.element.id)`.
-- When rendering SwiftUI views, always prefer using `ImageRenderer` to `UIGraphicsImageRenderer`.
 - Use the `navigationDestination(for:)` modifier to specify navigation, and always use `NavigationStack` instead of the old `NavigationView`.
 - If using an image for a button label, always specify text alongside like this: `Button("Tap me", systemImage: "plus", action: myButtonAction)`.
 
