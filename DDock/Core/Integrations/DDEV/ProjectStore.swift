@@ -28,7 +28,7 @@ final class ProjectStore {
     }
 
     func fetchProjects() async {
-        await projectsLoadable.fetch { () async throws(DDEVError) in
+        await projectsLoadable.fetch { [self] () async throws(DDEVError) in
             try await ddev.fetchProjects()
         }
     }
@@ -39,7 +39,7 @@ final class ProjectStore {
     func isRefreshingDetail(for id: DDEVProject.ID) -> Bool { detailLoadables.isRefreshing(for: id) }
 
     func fetchDetail(for id: DDEVProject.ID) async {
-        await detailLoadables.fetch(for: id) { () async throws(DDEVError) in
+        await detailLoadables.fetch(for: id) { [self] () async throws(DDEVError) in
             try await ddev.describe(id)
         }
     }
@@ -86,7 +86,7 @@ final class ProjectStore {
     func snapshotsError(for id: DDEVProject.ID) -> DDEVError? { snapshotLoadables.error(for: id) }
 
     func fetchSnapshots(for id: DDEVProject.ID) async {
-        await snapshotLoadables.fetch(for: id) { () async throws(DDEVError) in
+        await snapshotLoadables.fetch(for: id) { [self] () async throws(DDEVError) in
             try await ddev.listSnapshots(id)
         }
     }
@@ -183,7 +183,7 @@ final class ProjectStore {
     func isLoadingXdebugStatus(for id: DDEVProject.ID) -> Bool { xdebugStatusLoadables.peekIsLoading(for: id) ?? true }
 
     func fetchXdebugStatus(for id: DDEVProject.ID, approot: String) async {
-        await xdebugStatusLoadables.fetch(for: id) { () async throws(DDEVError) in
+        await xdebugStatusLoadables.fetch(for: id) { [self] () async throws(DDEVError) in
             try await ddev.xdebugStatus(approot: approot)
         }
     }
@@ -223,7 +223,7 @@ final class ProjectStore {
     func isLoadingShareDefaultProvider(for id: DDEVProject.ID) -> Bool { shareDefaultProviderLoadables.isLoading(for: id) }
 
     func fetchShareDefaultProvider(for id: DDEVProject.ID, approot: String) async {
-        await shareDefaultProviderLoadables.fetch(for: id) { () async throws(DDEVError) in
+        await shareDefaultProviderLoadables.fetch(for: id) { [self] () async throws(DDEVError) in
             ddev.projectShareDefaultProvider(approot: approot)
         }
     }

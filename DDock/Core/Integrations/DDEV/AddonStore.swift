@@ -49,7 +49,7 @@ final class AddonStore {
     }
 
     func fetchCatalog() async {
-        await catalogLoadable.fetch { () async throws(DDEVError) in
+        await catalogLoadable.fetch { [self] () async throws(DDEVError) in
             try await ddev.fetchAddonCatalog()
         }
     }
@@ -59,7 +59,7 @@ final class AddonStore {
     func installedError(for id: DDEVProject.ID) -> DDEVError? { installedLoadables.error(for: id) }
 
     func fetchInstalled(for id: DDEVProject.ID) async {
-        await installedLoadables.fetch(for: id) { () async throws(DDEVError) in
+        await installedLoadables.fetch(for: id) { [self] () async throws(DDEVError) in
             try await ddev.fetchInstalledAddons(id)
         }
     }

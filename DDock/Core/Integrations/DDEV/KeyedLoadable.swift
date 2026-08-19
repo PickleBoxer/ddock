@@ -19,7 +19,7 @@ final class KeyedLoadable<Key: Hashable, Value> {
     func error(for key: Key) -> DDEVError? { loadable(for: key).error }
     func isRefreshing(for key: Key) -> Bool { loadable(for: key).isRefreshing }
 
-    func fetch(for key: Key, _ load: () async throws(DDEVError) -> Value) async {
+    func fetch(for key: Key, _ load: @escaping () async throws(DDEVError) -> Value) async {
         await loadable(for: key).fetch(load)
     }
 

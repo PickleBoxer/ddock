@@ -12,15 +12,34 @@ final class Loadable<Value> {
     private(set) var isRefreshing = false
     private var hasLoadedOnce = false
     private let emptyValue: Value
+    /// Coalesces concurrent triggers (initial `.task`, activation refresh, manual refresh button)
+    /// on the same `Loadable` into one in-flight fetch, so a late-arriving caller shares the
+    /// already-running result instead of racing it with a second, independently-timed one.
+    private var inFlightTask: Task<Void, Never>?
 
     init(emptyValue: Value) {
         self.value = emptyValue
         self.emptyValue = emptyValue
     }
 
-    func fetch(_ load: () async throws(DDEVError) -> Value) async {
+    func fetch(_ load: @escaping () async throws(DDEVError) -> Value) async {
+        if let inFlightTask {
+            await inFlightTask.value
+            return
+        }
+
         if !hasLoadedOnce { isLoading = true }
         isRefreshing = true
+
+        let task = Task { await self.performFetch(load) }
+        inFlightTask = task
+        await task.value
+        inFlightTask = nil
+        isLoading = false
+        isRefreshing = false
+    }
+
+    private func performFetch(_ load: () async throws(DDEVError) -> Value) async {
         do {
             value = try await load()
             error = nil
@@ -31,7 +50,5 @@ final class Loadable<Value> {
                 value = emptyValue
             }
         }
-        isLoading = false
-        isRefreshing = false
     }
 }

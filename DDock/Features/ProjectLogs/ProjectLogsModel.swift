@@ -32,7 +32,7 @@ final class ProjectLogsModel {
     }
 
     func fetchLogs() async {
-        await loadable.fetch { () async throws(DDEVError) in
+        await loadable.fetch { [self] () async throws(DDEVError) in
             try await ddev.logs(projectName, service: selectedService, tail: tailLineCount)
         }
     }
