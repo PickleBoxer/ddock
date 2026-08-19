@@ -18,6 +18,6 @@ enum OnboardingLaunchPolicy {
         guard !hasCompletedOnboarding else { return false }
 
         let statuses = await container.toolchain.checkAll()
-        return [statuses.ddev, statuses.homebrew, statuses.docker].contains { $0 != .ready }
+        return Toolchain.Tool.allCases.contains { statuses.status(for: $0) != .ready }
     }
 }
