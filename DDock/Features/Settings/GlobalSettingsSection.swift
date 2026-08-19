@@ -1,13 +1,13 @@
 import SwiftUI
 
 struct GlobalSettingsSection: View {
-    let ddev: DDEVExecuting
+    let ddev: any GlobalConfigExecuting
     var highlightedID: String?
 
     @State private var state: GlobalConfigState
     @FocusState private var focusedField: GlobalConfigState.TextField?
 
-    init(ddev: DDEVExecuting, highlightedID: String? = nil) {
+    init(ddev: any GlobalConfigExecuting, highlightedID: String? = nil) {
         self.ddev = ddev
         self.highlightedID = highlightedID
         _state = State(initialValue: GlobalConfigState(ddev: ddev))

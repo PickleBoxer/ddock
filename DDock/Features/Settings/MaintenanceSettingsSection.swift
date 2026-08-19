@@ -50,7 +50,7 @@ enum MaintenanceSettingsAction: String, CaseIterable, Identifiable {
 /// description on the leading edge, a small red destructive button on the trailing edge - not the
 /// earlier whole-row-is-a-button style.
 struct MaintenanceSettingsSection: View {
-    let ddev: DDEVExecuting
+    let ddev: any MaintenanceExecuting
     var highlightedID: String?
 
     @State private var pendingAction: MaintenanceSettingsAction?

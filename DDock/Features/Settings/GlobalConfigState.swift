@@ -24,9 +24,9 @@ final class GlobalConfigState {
     var isLoading = true
     var errorMessage: String?
 
-    private let ddev: DDEVExecuting
+    private let ddev: any GlobalConfigExecuting
 
-    init(ddev: DDEVExecuting) {
+    init(ddev: any GlobalConfigExecuting) {
         self.ddev = ddev
     }
 

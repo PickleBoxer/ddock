@@ -9,7 +9,7 @@ import SwiftUI
 /// on the `NavigationSplitView` itself, not one column, so it covers the whole hierarchy.
 struct SettingsView: View {
     let toolchain: Toolchain
-    let ddev: DDEVExecuting
+    let ddev: DDEV
     let shareProviderAvailability: ShareProviderAvailability
     var onRunOnboarding: () -> Void
 

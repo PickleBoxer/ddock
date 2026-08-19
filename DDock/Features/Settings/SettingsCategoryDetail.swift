@@ -7,7 +7,7 @@ import SwiftUI
 struct SettingsCategoryDetail: View {
     let category: SettingsCategory
     let toolchain: Toolchain
-    let ddev: DDEVExecuting
+    let ddev: DDEV
     let shareProviderAvailability: ShareProviderAvailability
     var onRunOnboarding: () -> Void
     @Binding var pendingScrollID: String?
