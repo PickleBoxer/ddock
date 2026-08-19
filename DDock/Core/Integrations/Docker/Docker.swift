@@ -12,7 +12,10 @@ struct Docker: ToolIntegration {
     static func live() -> Docker {
         Docker(pathResolver: ExecutablePathResolver(
             commonPaths: ExecutablePathResolver.standardHomebrewPaths(for: "docker") + [
-                FileManager.default.homeDirectoryForCurrentUser.appending(path: ".orbstack/bin/docker").path
+                FileManager.default.homeDirectoryForCurrentUser.appending(path: ".orbstack/bin/docker").path,
+                // Docker Desktop's own bundled CLI - only symlinked into /usr/local/bin after the
+                // app's first launch, so this covers a fresh install that hasn't been opened yet.
+                "/Applications/Docker.app/Contents/Resources/bin/docker"
             ],
             toolName: "docker"
         ))

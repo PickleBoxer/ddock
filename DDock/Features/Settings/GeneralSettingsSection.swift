@@ -4,6 +4,8 @@ struct GeneralSettingsSection: View {
     /// Kept in sync by hand with this section's `.id(_:)` anchors below - see `SettingsSearchIndex.swift`.
     static let searchEntries: [SettingsSearchEntry] = [
         .init(id: "general.ddevStatus", label: "DDEV Status", category: .general),
+        .init(id: "general.dockerStatus", label: "Docker Status", category: .general),
+        .init(id: "general.homebrewStatus", label: "Homebrew Status", category: .general),
         .init(id: "general.checkEnvironment", label: "Check Environment", category: .general),
         .init(id: "general.launchAtLogin", label: "Launch DDock at Login", category: .general),
         .init(id: "general.projectListCollapseThreshold", label: "Projects Shown Before Collapsing", category: .general),
@@ -14,23 +16,23 @@ struct GeneralSettingsSection: View {
     var highlightedID: String?
 
     @State private var ddevStatus: ToolStatus?
+    @State private var dockerStatus: ToolStatus?
+    @State private var homebrewStatus: ToolStatus?
     @State private var isLaunchAtLoginEnabled = LaunchAtLoginService.isEnabled
     @State private var launchAtLoginError: String?
     @State private var projectListCollapseThreshold = MenuBarListPreferences.projectListCollapseThreshold
 
     var body: some View {
         Group {
-            LabeledContent("DDEV") {
-                if let ddevStatus {
-                    Label(ddevStatus.caption, systemImage: ddevStatus.symbolName)
-                        .foregroundStyle(ddevStatus.tint)
-                } else {
-                    ProgressView()
-                        .controlSize(.small)
-                }
+            ToolStatusRow(id: "general.ddevStatus", label: "DDEV", status: ddevStatus, highlightedID: highlightedID) {
+                Task { await locate(.ddev) }
             }
-            .id("general.ddevStatus")
-            .listRowBackground(searchHighlightBackground("general.ddevStatus", highlightedID: highlightedID))
+            ToolStatusRow(id: "general.dockerStatus", label: "Docker", status: dockerStatus, highlightedID: highlightedID) {
+                Task { await locate(.docker) }
+            }
+            ToolStatusRow(id: "general.homebrewStatus", label: "Homebrew", status: homebrewStatus, highlightedID: highlightedID) {
+                Task { await locate(.homebrew) }
+            }
 
             Button("Check Environment…") { onRunOnboarding() }
                 .id("general.checkEnvironment")
@@ -52,9 +54,21 @@ struct GeneralSettingsSection: View {
             .id("general.projectListCollapseThreshold")
             .listRowBackground(searchHighlightBackground("general.projectListCollapseThreshold", highlightedID: highlightedID))
         }
-        .task {
-            ddevStatus = await toolchain.status(.ddev)
-        }
+        .task { await refreshStatuses() }
+    }
+
+    private func refreshStatuses() async {
+        let statuses = await toolchain.checkAll()
+        ddevStatus = statuses.ddev
+        dockerStatus = statuses.docker
+        homebrewStatus = statuses.homebrew
+    }
+
+    /// Lets the user manually point at a tool's executable when auto-detection can't find it -
+    /// e.g. installed somewhere never added to the login shell's `PATH`.
+    private func locate(_ tool: Toolchain.Tool) async {
+        guard ToolPathOverrides.choose(for: tool.executableName) != nil else { return }
+        await refreshStatuses()
     }
 
     private var launchAtLoginBinding: Binding<Bool> {
@@ -80,6 +94,36 @@ struct GeneralSettingsSection: View {
                 MenuBarListPreferences.projectListCollapseThreshold = newValue
             }
         )
+    }
+}
+
+/// A tool's readiness plus, once auto-detection has failed, a way to manually point at its
+/// executable - shared by DDEV/Docker/Homebrew's rows above.
+struct ToolStatusRow: View {
+    let id: String
+    let label: String
+    let status: ToolStatus?
+    let highlightedID: String?
+    let onLocate: () -> Void
+
+    var body: some View {
+        LabeledContent(label) {
+            HStack(spacing: 8) {
+                if let status {
+                    Label(status.caption, systemImage: status.symbolName)
+                        .foregroundStyle(status.tint)
+                    if case .notInstalled = status {
+                        Button("Locate…", action: onLocate)
+                            .controlSize(.small)
+                    }
+                } else {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+            }
+        }
+        .id(id)
+        .listRowBackground(searchHighlightBackground(id, highlightedID: highlightedID))
     }
 }
 

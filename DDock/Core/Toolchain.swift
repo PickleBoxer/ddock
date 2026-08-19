@@ -25,6 +25,16 @@ final class Toolchain {
             case .ddev: URL(string: "https://ddev.com/get-started")!
             }
         }
+
+        /// Matches the `toolName` each tool's `ExecutablePathResolver` was built with - the key
+        /// `ToolPathOverrides` is stored under.
+        var executableName: String {
+            switch self {
+            case .homebrew: "brew"
+            case .docker: "docker"
+            case .ddev: "ddev"
+            }
+        }
     }
 
     private let ddev: DDEV

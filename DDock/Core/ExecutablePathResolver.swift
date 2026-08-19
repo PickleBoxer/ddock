@@ -14,6 +14,13 @@ final class ExecutablePathResolver {
     func resolve() async -> String? {
         if let resolvedPath { return resolvedPath }
 
+        // Checked fresh every time, not memoized - cheap, and lets a manual override picked in
+        // Settings take effect on the very next check, no relaunch needed.
+        if let override = ToolPathOverrides.path(for: toolName), FileManager.default.fileExists(atPath: override) {
+            resolvedPath = override
+            return override
+        }
+
         if let found = commonPaths.first(where: FileManager.default.fileExists) {
             resolvedPath = found
             return found
