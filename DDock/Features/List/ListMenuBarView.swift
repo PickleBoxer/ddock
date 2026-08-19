@@ -4,7 +4,7 @@ import SwiftUI
 /// Menu-bar panel content. `store` is shared, injected state, so this panel and `ListView` both
 /// read and refresh the same data.
 struct ListMenuBarView: View {
-    let store: any ProjectListing & ProjectLifecycleControlling & ProjectMaintaining
+    let store: ProjectListStore
     let openProjectList: () -> Void
     let openAddonManager: () -> Void
     let openSettings: () -> Void

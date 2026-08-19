@@ -146,3 +146,15 @@ extension DatabaseManaging {
 }
 
 extension ProjectStore: ProjectListing, ProjectDetailCaching, ProjectLifecycleControlling, DatabaseManaging, ProjectMaintaining {}
+
+/// What the List/menu-bar surfaces need from `ProjectStore`: the project list, lifecycle actions,
+/// and maintenance actions (Xdebug/XHGui/delete/share-provider).
+typealias ProjectListStore = any ProjectListing & ProjectLifecycleControlling & ProjectMaintaining
+
+/// What a Project Detail window needs from `ProjectStore`: every role slice.
+typealias ProjectDetailStore = any ProjectListing & ProjectDetailCaching & ProjectLifecycleControlling
+    & DatabaseManaging & ProjectMaintaining
+
+/// What Database Detail needs from `ProjectStore`: lifecycle (for GUI client hand-off) plus
+/// database management.
+typealias DatabaseDetailStore = any ProjectLifecycleControlling & DatabaseManaging

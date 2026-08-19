@@ -4,7 +4,7 @@ import SwiftUI
 /// `store` is shared, injected state, so a list-triggered lifecycle action can refresh this same
 /// project's detail wherever it's shown.
 struct ProjectDetailView: View {
-    let store: any ProjectListing & ProjectDetailCaching & ProjectLifecycleControlling & DatabaseManaging & ProjectMaintaining
+    let store: ProjectDetailStore
     let addonStore: AddonStore
     let projectName: String
     @Environment(\.openWindow) private var openWindow

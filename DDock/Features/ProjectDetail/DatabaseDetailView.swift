@@ -8,7 +8,7 @@ struct DatabaseDetailView: View {
     let db: DDEVDatabaseInfo
     let projectName: String
     let approot: String
-    let store: any ProjectLifecycleControlling & DatabaseManaging
+    let store: DatabaseDetailStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var category: DatabaseCategory? = .connection

@@ -5,7 +5,7 @@ import SwiftUI
 /// doesn't force the whole panel to re-diff every other row.
 struct ProjectRow: View {
     let project: DDEVProject
-    let store: any ProjectListing & ProjectLifecycleControlling & ProjectMaintaining
+    let store: ProjectListStore
     @Binding var openInError: LaunchError?
     @Binding var pendingDelete: DDEVProject.ID?
     let onSelect: () -> Void
