@@ -100,6 +100,27 @@ enum ProjectActionMenu {
         }
     }
 
+    /// The full per-row menu: lifecycle, debug, open-in, copy, and maintenance sections in that
+    /// order. Shared by the List window's row context menu and the menu-bar panel's per-row menu,
+    /// which previously composed this same sequence byte-for-byte independently.
+    @ViewBuilder
+    static func rowMenu(
+        for project: DDEVProject,
+        store: ProjectListStore,
+        openInError: Binding<LaunchError?>,
+        pendingDelete: Binding<DDEVProject.ID?>
+    ) -> some View {
+        lifecycle(for: project, store: store)
+        Divider()
+        debug(for: project, store: store, openInError: openInError)
+        Divider()
+        openIn(for: project, store: store, openInError: openInError)
+        Divider()
+        copy(for: project)
+        Divider()
+        maintenance(for: project, pendingDelete: pendingDelete)
+    }
+
     /// Copies `location`, not `approot` - the shortened path is what the row actually shows.
     @ViewBuilder
     static func copy(for project: DDEVProject) -> some View {

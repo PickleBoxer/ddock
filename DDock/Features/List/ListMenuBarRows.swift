@@ -74,15 +74,7 @@ struct ProjectRow: View {
 
     @ViewBuilder
     private var rowMenu: some View {
-        ProjectActionMenu.lifecycle(for: project, store: store)
-        Divider()
-        ProjectActionMenu.debug(for: project, store: store, openInError: $openInError)
-        Divider()
-        ProjectActionMenu.openIn(for: project, store: store, openInError: $openInError)
-        Divider()
-        ProjectActionMenu.copy(for: project)
-        Divider()
-        ProjectActionMenu.maintenance(for: project, pendingDelete: $pendingDelete)
+        ProjectActionMenu.rowMenu(for: project, store: store, openInError: $openInError, pendingDelete: $pendingDelete)
     }
 }
 
