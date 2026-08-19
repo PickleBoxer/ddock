@@ -91,50 +91,11 @@ enum DDEVTerminalCommand {
     static let portDiagnose = "ddev utility port-diagnose"
 }
 
-/// `ddev`'s execution surface - a seam so `ProjectStore` and `OperationTracker` depend on this
-/// rather than the concrete `DDEV` class, matching the discipline `TerminalLauncher` already applies
-/// via `AppOpening`/`FileWriting`.
-protocol DDEVExecuting: ToolIntegration {
-    func fetchProjects() async throws(DDEVError) -> [DDEVProject]
-    func describe(_ projectName: String) async throws(DDEVError) -> DDEVProjectDetail
-    func perform(_ command: DDEV.LifecycleCommand, for projectName: String) async throws(DDEVError)
-    func logs(_ projectName: String, service: String, tail: Int) async throws(DDEVError) -> String
-    func launchGUIClient(_ command: String, at approot: String) async
-
-    func listSnapshots(_ projectName: String) async throws(DDEVError) -> [DDEVSnapshot]
-    func createSnapshot(_ projectName: String, name: String?) async throws(DDEVError)
-    func restoreSnapshot(name: String, approot: String) async throws(DDEVError)
-    func deleteSnapshot(_ projectName: String, name: String) async throws(DDEVError)
-    func exportDatabase(_ projectName: String, to destination: URL, compression: DDEV.ExportCompression) async throws(DDEVError)
-    func importDatabase(_ projectName: String, from source: URL) async throws(DDEVError)
-    func importFiles(approot: String, from source: URL) async throws(DDEVError)
-    func checkDatabaseMatch(approot: String) async throws(DDEVError) -> String
-    func volumeDatabaseVersion(approot: String) async throws(DDEVError) -> String
-
-    func toggleXdebug(approot: String) async throws(DDEVError)
-    func xdebugStatus(approot: String) async throws(DDEVError) -> Bool
-    func setXHGui(enabled: Bool, approot: String) async throws(DDEVError)
-    func deleteProject(_ projectName: String) async throws(DDEVError)
-
-    func fetchAddonCatalog() async throws(DDEVError) -> [DDEVAddon]
-    func fetchInstalledAddons(_ projectName: String) async throws(DDEVError) -> [DDEVInstalledAddon]
-    func installAddon(_ source: String, for projectName: String) async throws(DDEVError)
-    func removeAddon(_ name: String, for projectName: String) async throws(DDEVError)
-
-    func fetchGlobalConfig() async throws(DDEVError) -> DDEVGlobalConfig
-    func setGlobalConfig(flag: String, value: String) async throws(DDEVError)
-    func resetPerformanceMode() async throws(DDEVError)
-
-    func setProjectConfig(flag: String, value: String, approot: String) async throws(DDEVError)
-    func projectShareDefaultProvider(approot: String) -> String?
-
-    func poweroff() async throws(DDEVError)
-    func cleanAll() async throws(DDEVError)
-    func deleteAllImages() async throws(DDEVError)
-}
-
 /// Execution and reachability detection for `ddev`, both against the one resolver each holder shares.
-final class DDEV: DDEVExecuting {
+/// `DDEV`'s execution surface is split into role protocols in `DDEVRoles.swift` - `ProjectStore`,
+/// `AddonStore`, and Settings each depend on the slice they call, not this concrete class, matching
+/// the discipline `TerminalLauncher` already applies via `AppOpening`/`FileWriting`.
+final class DDEV: ToolIntegration {
     private let pathResolver: ExecutablePathResolver
 
     init(pathResolver: ExecutablePathResolver) {

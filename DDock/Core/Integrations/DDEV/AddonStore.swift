@@ -42,9 +42,9 @@ final class AddonStore {
     /// one-time hook would miss a second launcher click fired while the window's already open.
     var pendingSelection: DDEVProject.ID?
 
-    private let ddev: any DDEVExecuting
+    private let ddev: any AddonExecuting
 
-    init(ddev: any DDEVExecuting) {
+    init(ddev: any AddonExecuting) {
         self.ddev = ddev
     }
 
