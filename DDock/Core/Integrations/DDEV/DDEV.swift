@@ -104,11 +104,7 @@ final class DDEV: ToolIntegration {
 
     static func live() -> DDEV {
         DDEV(pathResolver: ExecutablePathResolver(
-            commonPaths: [
-                "/opt/homebrew/bin/ddev",  // Apple Silicon Homebrew
-                "/usr/local/bin/ddev",     // Intel Mac Homebrew / Manual
-                "/opt/local/bin/ddev"      // MacPorts
-            ],
+            commonPaths: ExecutablePathResolver.standardHomebrewPaths(for: "ddev"),
             toolName: "ddev"
         ))
     }

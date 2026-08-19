@@ -25,4 +25,14 @@ final class ExecutablePathResolver {
         resolvedPath = path
         return path
     }
+
+    /// The Apple Silicon Homebrew / Intel Homebrew / MacPorts install-location triad every CLI
+    /// tool this app shells out to might be found at, keyed off its binary name.
+    static func standardHomebrewPaths(for toolName: String) -> [String] {
+        [
+            "/opt/homebrew/bin/\(toolName)",
+            "/usr/local/bin/\(toolName)",
+            "/opt/local/bin/\(toolName)"
+        ]
+    }
 }

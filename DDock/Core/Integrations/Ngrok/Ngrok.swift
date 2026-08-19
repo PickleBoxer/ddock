@@ -28,11 +28,7 @@ struct Ngrok: ToolIntegration {
 
     static func live() -> Ngrok {
         Ngrok(pathResolver: ExecutablePathResolver(
-            commonPaths: [
-                "/opt/homebrew/bin/ngrok",  // Apple Silicon Homebrew
-                "/usr/local/bin/ngrok",     // Intel Mac Homebrew
-                "/opt/local/bin/ngrok"      // MacPorts
-            ],
+            commonPaths: ExecutablePathResolver.standardHomebrewPaths(for: "ngrok"),
             toolName: "ngrok"
         ))
     }

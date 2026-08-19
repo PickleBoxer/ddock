@@ -11,10 +11,7 @@ struct Docker: ToolIntegration {
 
     static func live() -> Docker {
         Docker(pathResolver: ExecutablePathResolver(
-            commonPaths: [
-                "/opt/homebrew/bin/docker",  // Apple Silicon Homebrew
-                "/usr/local/bin/docker",     // Intel Mac Homebrew
-                "/opt/local/bin/docker",     // MacPorts
+            commonPaths: ExecutablePathResolver.standardHomebrewPaths(for: "docker") + [
                 FileManager.default.homeDirectoryForCurrentUser.appending(path: ".orbstack/bin/docker").path
             ],
             toolName: "docker"

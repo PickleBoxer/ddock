@@ -28,11 +28,7 @@ struct Homebrew: ToolIntegration {
 
     static func live() -> Homebrew {
         Homebrew(pathResolver: ExecutablePathResolver(
-            commonPaths: [
-                "/opt/homebrew/bin/brew",  // Apple Silicon Homebrew
-                "/usr/local/bin/brew",     // Intel Mac Homebrew
-                "/opt/local/bin/brew"      // MacPorts
-            ],
+            commonPaths: ExecutablePathResolver.standardHomebrewPaths(for: "brew"),
             toolName: "brew"
         ))
     }

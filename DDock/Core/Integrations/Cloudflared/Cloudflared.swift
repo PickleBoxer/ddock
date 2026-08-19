@@ -13,11 +13,7 @@ struct Cloudflared: ToolIntegration {
 
     static func live() -> Cloudflared {
         Cloudflared(pathResolver: ExecutablePathResolver(
-            commonPaths: [
-                "/opt/homebrew/bin/cloudflared",  // Apple Silicon Homebrew
-                "/usr/local/bin/cloudflared",     // Intel Mac Homebrew
-                "/opt/local/bin/cloudflared"      // MacPorts
-            ],
+            commonPaths: ExecutablePathResolver.standardHomebrewPaths(for: "cloudflared"),
             toolName: "cloudflared"
         ))
     }
