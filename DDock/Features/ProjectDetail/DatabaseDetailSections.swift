@@ -97,7 +97,7 @@ struct DatabaseSnapshotsSection: View {
             Button {
                 Task { await store.createSnapshot(for: projectName, name: nil) }
             } label: {
-                if store.databaseOperationTracker.isPending(DatabaseOperationID(projectID: projectName, kind: .createSnapshot)) {
+                if store.isCreatingSnapshot(for: projectName) {
                     ProgressView().controlSize(.small)
                 } else {
                     Label("Create Snapshot", systemImage: "plus.circle")
@@ -114,8 +114,8 @@ struct SnapshotRow: View {
     @Binding var pendingAction: DatabaseDestructiveAction?
 
     var body: some View {
-        let isRestoring = store.databaseOperationTracker.isPending(DatabaseOperationID(projectID: projectName, kind: .restoreSnapshot(snapshot.name)))
-        let isDeleting = store.databaseOperationTracker.isPending(DatabaseOperationID(projectID: projectName, kind: .deleteSnapshot(snapshot.name)))
+        let isRestoring = store.isRestoringSnapshot(snapshot.name, for: projectName)
+        let isDeleting = store.isDeletingSnapshot(snapshot.name, for: projectName)
         LabeledContent {
             HStack(spacing: 8) {
                 if isRestoring || isDeleting {
@@ -163,7 +163,7 @@ struct DatabaseExportSection: View {
         Button {
             presentExportPanel()
         } label: {
-            if store.databaseOperationTracker.isPending(DatabaseOperationID(projectID: projectName, kind: .exportDatabase)) {
+            if store.isExportingDatabase(for: projectName) {
                 ProgressView().controlSize(.small)
             } else {
                 Label("Export Database…", systemImage: "square.and.arrow.up")
@@ -309,13 +309,12 @@ struct DiagnosticRow: View {
     let action: () -> Void
 
     var body: some View {
-        let opID = DatabaseOperationID(projectID: projectName, kind: kind)
         VStack(alignment: .leading, spacing: 6) {
             LabeledActionRow(
                 title: title,
                 description: description,
                 buttonLabel: "Check",
-                isPending: store.databaseOperationTracker.isPending(opID),
+                isPending: store.isRunningDiagnostic(kind, for: projectName),
                 action: action
             )
             if let message = store.diagnosticsMessage(for: projectName, kind: kind) {

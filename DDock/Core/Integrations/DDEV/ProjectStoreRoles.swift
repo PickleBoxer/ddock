@@ -113,4 +113,36 @@ extension ProjectMaintaining {
     }
 }
 
+/// Named busy-state queries over `databaseOperationTracker`, so callers (row views) don't
+/// construct `DatabaseOperationID` values themselves to ask "is this row's action pending?" -
+/// mirrors `ProjectMaintaining`'s queries above.
+extension DatabaseManaging {
+    func isCreatingSnapshot(for id: DDEVProject.ID) -> Bool {
+        databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .createSnapshot))
+    }
+
+    func isRestoringSnapshot(_ name: String, for id: DDEVProject.ID) -> Bool {
+        databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .restoreSnapshot(name)))
+    }
+
+    func isDeletingSnapshot(_ name: String, for id: DDEVProject.ID) -> Bool {
+        databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .deleteSnapshot(name)))
+    }
+
+    func isExportingDatabase(for id: DDEVProject.ID) -> Bool {
+        databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .exportDatabase))
+    }
+
+    func isRunningDiagnostic(_ kind: DatabaseOperationID.Kind, for id: DDEVProject.ID) -> Bool {
+        databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: kind))
+    }
+
+    /// True if the snapshot taken just before a restore/import hand-off failed, so the caller can
+    /// abort without touching the live database. See `createSnapshotThenRestore`/
+    /// `createSnapshotThenImportDatabase` in `DatabaseDetailView`.
+    func snapshotCreationFailed(for id: DDEVProject.ID) -> Bool {
+        databaseOperationTracker.error(for: DatabaseOperationID(projectID: id, kind: .createSnapshot)) != nil
+    }
+}
+
 extension ProjectStore: ProjectListing, ProjectDetailCaching, ProjectLifecycleControlling, DatabaseManaging, ProjectMaintaining {}

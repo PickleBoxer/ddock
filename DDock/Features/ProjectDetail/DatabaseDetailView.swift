@@ -172,13 +172,13 @@ struct DatabaseDetailView: View {
     /// database and let the snapshot-creation error surface instead.
     private func createSnapshotThenRestore(_ snapshot: DDEVSnapshot) async {
         await store.createSnapshot(for: projectName, name: nil)
-        guard store.databaseOperationTracker.error(for: DatabaseOperationID(projectID: projectName, kind: .createSnapshot)) == nil else { return }
+        guard !store.snapshotCreationFailed(for: projectName) else { return }
         await store.restoreSnapshot(for: projectName, approot: approot, name: snapshot.name)
     }
 
     private func createSnapshotThenImportDatabase(_ source: URL) async {
         await store.createSnapshot(for: projectName, name: nil)
-        guard store.databaseOperationTracker.error(for: DatabaseOperationID(projectID: projectName, kind: .createSnapshot)) == nil else { return }
+        guard !store.snapshotCreationFailed(for: projectName) else { return }
         await store.importDatabase(for: projectName, from: source)
     }
 }
