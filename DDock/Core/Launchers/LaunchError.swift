@@ -5,6 +5,7 @@ import Foundation
 enum LaunchError: Error {
     case noDefaultEditor
     case editorNotFound(name: String)
+    case editorLaunchFailed(underlying: Error)
     case selectedTerminalNotFound(name: String)
     case terminalNotFound
     case scriptWriteFailed(underlying: Error)
@@ -18,6 +19,8 @@ extension LaunchError: LocalizedError {
             "No default code editor is set. Choose one in Settings."
         case .editorNotFound(let name):
             "\(name) could not be found. It may have been moved or uninstalled."
+        case .editorLaunchFailed(let underlying):
+            "Couldn't launch the editor: \(underlying.localizedDescription)"
         case .selectedTerminalNotFound(let name):
             "\(name) could not be found. It may have been moved or uninstalled."
         case .terminalNotFound:

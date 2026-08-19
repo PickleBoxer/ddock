@@ -150,26 +150,34 @@ struct ListMenuBarView: View {
     }
 
     private func openTUI() {
-        $openInError.capturingError { () throws(LaunchError) in
-            try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.tui, at: URL.homeDirectory.path)
+        Task {
+            await $openInError.capturingError { () async throws(LaunchError) in
+                try await TerminalLauncher.open(runningCommand: DDEVTerminalCommand.tui, at: URL.homeDirectory.path)
+            }
         }
     }
 
     private func openSelfUpgrade() {
-        $openInError.capturingError { () throws(LaunchError) in
-            try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.selfUpgrade, at: URL.homeDirectory.path)
+        Task {
+            await $openInError.capturingError { () async throws(LaunchError) in
+                try await TerminalLauncher.open(runningCommand: DDEVTerminalCommand.selfUpgrade, at: URL.homeDirectory.path)
+            }
         }
     }
 
     private func openPortDiagnose() {
-        $openInError.capturingError { () throws(LaunchError) in
-            try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.portDiagnose, at: URL.homeDirectory.path)
+        Task {
+            await $openInError.capturingError { () async throws(LaunchError) in
+                try await TerminalLauncher.open(runningCommand: DDEVTerminalCommand.portDiagnose, at: URL.homeDirectory.path)
+            }
         }
     }
 
     private func openPoweroff() {
-        $openInError.capturingError { () throws(LaunchError) in
-            try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.poweroff, at: URL.homeDirectory.path)
+        Task {
+            await $openInError.capturingError { () async throws(LaunchError) in
+                try await TerminalLauncher.open(runningCommand: DDEVTerminalCommand.poweroff, at: URL.homeDirectory.path)
+            }
         }
     }
 

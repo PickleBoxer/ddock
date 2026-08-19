@@ -23,13 +23,17 @@ enum TerminalLauncher {
         set { apps.selectedBundleID = newValue }
     }
 
-    static func open(path: String, appOpener: AppOpening = LiveAppOpener()) throws(LaunchError) {
+    static func open(path: String, appOpener: AppOpening = LiveAppOpener()) async throws(LaunchError) {
         let terminalURL = try resolveTerminalURL()
-        appOpener.open(
-            [URL(fileURLWithPath: path, isDirectory: true)],
-            withApplicationAt: terminalURL,
-            configuration: NSWorkspace.OpenConfiguration()
-        )
+        do {
+            try await appOpener.open(
+                [URL(fileURLWithPath: path, isDirectory: true)],
+                withApplicationAt: terminalURL,
+                configuration: NSWorkspace.OpenConfiguration()
+            )
+        } catch {
+            throw .terminalLaunchFailed(underlying: error)
+        }
     }
 
     /// Unlike `open(path:)`, also runs `command`. No AppleScript/Automation permission needed.
@@ -38,19 +42,19 @@ enum TerminalLauncher {
     static func open(
         runningCommand command: String, at path: String,
         fileWriter: FileWriting = LiveFileWriter(), appOpener: AppOpening = LiveAppOpener()
-    ) throws(LaunchError) {
+    ) async throws(LaunchError) {
         let terminalURL = try resolveTerminalURL()
         switch Bundle(url: terminalURL)?.bundleIdentifier {
         case "dev.warp.Warp-Stable":
-            try openInWarp(
+            try await openInWarp(
                 runningCommand: command, at: path, fileWriter: fileWriter, appOpener: appOpener)
         case "com.googlecode.iterm2":
-            openInITerm(runningCommand: command, at: path, appOpener: appOpener)
+            try await openInITerm(runningCommand: command, at: path, appOpener: appOpener)
         case "com.mitchellh.ghostty":
             try openInGhostty(runningCommand: command, at: path, ghosttyURL: terminalURL)
         default:
             // Terminal.app has no CLI/URL-scheme hook; a temp script is the only permission-free option.
-            try openInTerminalAppWithScript(
+            try await openInTerminalAppWithScript(
                 runningCommand: command, at: path, terminalURL: terminalURL, fileWriter: fileWriter,
                 appOpener: appOpener
             )
@@ -61,31 +65,39 @@ enum TerminalLauncher {
     private static func openInTerminalAppWithScript(
         runningCommand command: String, at path: String, terminalURL: URL,
         fileWriter: FileWriting, appOpener: AppOpening
-    ) throws(LaunchError) {
+    ) async throws(LaunchError) {
         // Self-deleting: `rm` on an open file unlinks it without disturbing the running shell.
         let script = "#!\(Shell.userShellPath)\nrm -- \"$0\"\ncd \(shellQuoted(path))\n\(command)\nexec \(Shell.userShellPath)\n"
         let scriptURL = URL(fileURLWithPath: path, isDirectory: true)
             .appending(path: ".ddock-\(UUID().uuidString).command")
         try writeExecutable(script, to: scriptURL, fileWriter: fileWriter)
 
-        appOpener.open(
-            [scriptURL],
-            withApplicationAt: terminalURL,
-            configuration: NSWorkspace.OpenConfiguration()
-        )
+        do {
+            try await appOpener.open(
+                [scriptURL],
+                withApplicationAt: terminalURL,
+                configuration: NSWorkspace.OpenConfiguration()
+            )
+        } catch {
+            throw .terminalLaunchFailed(underlying: error)
+        }
     }
 
     /// iTerm2's URL scheme prompts for confirmation before running.
     private static func openInITerm(
         runningCommand command: String, at path: String, appOpener: AppOpening
-    ) {
+    ) async throws(LaunchError) {
         var components = URLComponents(string: "iterm2://command")!
         components.queryItems = [
             URLQueryItem(name: "c", value: command),
             URLQueryItem(name: "d", value: path),
         ]
         guard let url = components.url else { return }
-        _ = appOpener.open(url)
+        do {
+            try await appOpener.open(url)
+        } catch {
+            throw .terminalLaunchFailed(underlying: error)
+        }
     }
 
     /// Ghostty's `-e <command>` CLI shortcut only works running the `ghostty` binary directly - on
@@ -113,7 +125,7 @@ enum TerminalLauncher {
     private static func openInWarp(
         runningCommand command: String, at path: String, fileWriter: FileWriting,
         appOpener: AppOpening
-    ) throws(LaunchError) {
+    ) async throws(LaunchError) {
         let name = "ddock-\(UUID().uuidString)"
         let yaml = """
             name: \(name)
@@ -136,7 +148,11 @@ enum TerminalLauncher {
         }
 
         guard let launchURL = URL(string: "warp://launch/\(name)") else { return }
-        _ = appOpener.open(launchURL)
+        do {
+            try await appOpener.open(launchURL)
+        } catch {
+            throw .terminalLaunchFailed(underlying: error)
+        }
     }
 
     private static func writeExecutable(_ script: String, to url: URL, fileWriter: FileWriting)

@@ -36,16 +36,20 @@ enum EditorLauncher {
         apps.chooseCustomApp()
     }
 
-    static func open(path: String) throws(LaunchError) {
+    static func open(path: String, appOpener: AppOpening = LiveAppOpener()) async throws(LaunchError) {
         guard let bundleID = selectedEditorBundleID else { throw .noDefaultEditor }
         guard let editorURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
             let name = apps.name(forBundleID: bundleID) ?? "The selected editor"
             throw .editorNotFound(name: name)
         }
-        NSWorkspace.shared.open(
-            [URL(fileURLWithPath: path)],
-            withApplicationAt: editorURL,
-            configuration: NSWorkspace.OpenConfiguration()
-        )
+        do {
+            try await appOpener.open(
+                [URL(fileURLWithPath: path)],
+                withApplicationAt: editorURL,
+                configuration: NSWorkspace.OpenConfiguration()
+            )
+        } catch {
+            throw .editorLaunchFailed(underlying: error)
+        }
     }
 }

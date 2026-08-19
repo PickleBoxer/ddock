@@ -47,9 +47,9 @@ extension View {
 
 extension Binding where Value == LaunchError? {
     /// Runs an `EditorLauncher`/`TerminalLauncher` call, capturing any failure into this binding.
-    func capturingError(_ action: () throws(LaunchError) -> Void) {
+    func capturingError(_ action: () async throws(LaunchError) -> Void) async {
         do {
-            try action()
+            try await action()
         } catch {
             wrappedValue = error
         }

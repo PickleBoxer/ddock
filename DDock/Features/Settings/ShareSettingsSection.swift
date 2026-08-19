@@ -209,11 +209,13 @@ struct ShareSettingsSection: View {
                     verifyButton(.cloudflared)
                 } else {
                     Button("Log In via Terminal") {
-                        $openInError.capturingError { () throws(LaunchError) in
-                            try TerminalLauncher.open(
-                                runningCommand: "cloudflared tunnel login",
-                                at: FileManager.default.homeDirectoryForCurrentUser.path
-                            )
+                        Task {
+                            await $openInError.capturingError { () async throws(LaunchError) in
+                                try await TerminalLauncher.open(
+                                    runningCommand: "cloudflared tunnel login",
+                                    at: FileManager.default.homeDirectoryForCurrentUser.path
+                                )
+                            }
                         }
                     }
                 }

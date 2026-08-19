@@ -108,32 +108,32 @@ enum OpenInActionSet {
         return kinds
     }
 
-    static func perform(_ kind: Kind, approot: String, openInError: Binding<LaunchError?>) {
+    static func perform(_ kind: Kind, approot: String, openInError: Binding<LaunchError?>) async {
         switch kind {
         case .browser(let urlString):
             WorkspaceLauncher.openInBrowser(urlString: urlString)
         case .terminal:
-            openInError.capturingError { () throws(LaunchError) in try TerminalLauncher.open(path: approot) }
+            await openInError.capturingError { () async throws(LaunchError) in try await TerminalLauncher.open(path: approot) }
         case .sshContainer:
-            openInError.capturingError { () throws(LaunchError) in
-                try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.ssh, at: approot)
+            await openInError.capturingError { () async throws(LaunchError) in
+                try await TerminalLauncher.open(runningCommand: DDEVTerminalCommand.ssh, at: approot)
             }
         case .finder:
             WorkspaceLauncher.openInFinder(path: approot)
         case .editor:
-            openInError.capturingError { () throws(LaunchError) in try EditorLauncher.open(path: approot) }
+            await openInError.capturingError { () async throws(LaunchError) in try await EditorLauncher.open(path: approot) }
         case .shareTunnel:
-            openInError.capturingError { () throws(LaunchError) in
-                try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.share, at: approot)
+            await openInError.capturingError { () async throws(LaunchError) in
+                try await TerminalLauncher.open(runningCommand: DDEVTerminalCommand.share, at: approot)
             }
         }
     }
 
     /// The submenu's explicit ngrok/Cloudflared overrides - `perform(.shareTunnel...)` above stays
     /// the bare, provider-less default.
-    static func performShareTunnel(provider: DDEVTerminalCommand.ShareProvider, approot: String, openInError: Binding<LaunchError?>) {
-        openInError.capturingError { () throws(LaunchError) in
-            try TerminalLauncher.open(runningCommand: provider.command, at: approot)
+    static func performShareTunnel(provider: DDEVTerminalCommand.ShareProvider, approot: String, openInError: Binding<LaunchError?>) async {
+        await openInError.capturingError { () async throws(LaunchError) in
+            try await TerminalLauncher.open(runningCommand: provider.command, at: approot)
         }
     }
 
@@ -151,7 +151,7 @@ enum OpenInActionSet {
             } else {
                 let isDisabled = kind.requiresRunning && !project.isRunning
                 Button(kind.menuTitle + (isDisabled ? RunningRequirement.menuTitleSuffix : ""), systemImage: kind.systemImage) {
-                    perform(kind, approot: project.approot, openInError: openInError)
+                    Task { await perform(kind, approot: project.approot, openInError: openInError) }
                 }
                 .disabled(isDisabled)
             }
@@ -169,12 +169,12 @@ enum OpenInActionSet {
         let isDisabled = !project.isRunning
         Menu(Kind.shareTunnel.menuTitle + (isDisabled ? RunningRequirement.menuTitleSuffix : ""), systemImage: Kind.shareTunnel.systemImage) {
             Button(Kind.shareTunnel.menuTitle) {
-                perform(.shareTunnel, approot: project.approot, openInError: openInError)
+                Task { await perform(.shareTunnel, approot: project.approot, openInError: openInError) }
             }
             ForEach(DDEVTerminalCommand.ShareProvider.allCases, id: \.self) { provider in
                 let isAvailable = shareProviderAvailability.isAvailable(provider)
                 Button(provider.menuTitle + (isAvailable ? "" : " (not installed)")) {
-                    performShareTunnel(provider: provider, approot: project.approot, openInError: openInError)
+                    Task { await performShareTunnel(provider: provider, approot: project.approot, openInError: openInError) }
                 }
                 .disabled(!isAvailable)
             }

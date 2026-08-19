@@ -89,13 +89,13 @@ struct ListView: View {
                 openProjectDetail(project)
             }
             rowActionButton(title: "Open in Terminal", systemImage: "terminal") {
-                OpenInActionSet.perform(.terminal, approot: project.approot, openInError: $openInError)
+                Task { await OpenInActionSet.perform(.terminal, approot: project.approot, openInError: $openInError) }
             }
             rowActionButton(title: "Open in Finder", systemImage: "folder") {
-                OpenInActionSet.perform(.finder, approot: project.approot, openInError: $openInError)
+                Task { await OpenInActionSet.perform(.finder, approot: project.approot, openInError: $openInError) }
             }
             rowActionButton(title: "Open in Editor", systemImage: "chevron.left.forwardslash.chevron.right") {
-                OpenInActionSet.perform(.editor, approot: project.approot, openInError: $openInError)
+                Task { await OpenInActionSet.perform(.editor, approot: project.approot, openInError: $openInError) }
             }
         }
         .font(.body)
@@ -132,8 +132,10 @@ struct ListView: View {
         }
 
         guard panel.runModal() == .OK, let url = panel.urls.first else { return }
-        $openInError.capturingError { () throws(LaunchError) in
-            try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.config, at: url.path)
+        Task {
+            await $openInError.capturingError { () async throws(LaunchError) in
+                try await TerminalLauncher.open(runningCommand: DDEVTerminalCommand.config, at: url.path)
+            }
         }
     }
 

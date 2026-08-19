@@ -84,7 +84,7 @@ struct ProjectQuickConnectToolbarGroup: View {
             ForEach(visibleKinds) { kind in
                 let isDisabled = kind.requiresRunning && !summary.isRunning
                 Button {
-                    OpenInActionSet.perform(kind, approot: summary.approot, openInError: $openInError)
+                    Task { await OpenInActionSet.perform(kind, approot: summary.approot, openInError: $openInError) }
                 } label: {
                     Label(kind.shortTitle, systemImage: kind.systemImage)
                 }

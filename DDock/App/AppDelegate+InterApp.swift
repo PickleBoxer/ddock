@@ -14,10 +14,12 @@ extension AppDelegate {
 
         switch action {
         case .config:
-            do {
-                try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.config, at: path)
-            } catch {
-                presentError(error)
+            Task {
+                do {
+                    try await TerminalLauncher.open(runningCommand: DDEVTerminalCommand.config, at: path)
+                } catch {
+                    presentError(error)
+                }
             }
         case .info:
             Task { await handleInfoAction(path: path) }
@@ -35,7 +37,7 @@ extension AppDelegate {
             } else if let error = projectStore.error {
                 presentError(error)
             } else {
-                try TerminalLauncher.open(runningCommand: DDEVTerminalCommand.describe, at: path)
+                try await TerminalLauncher.open(runningCommand: DDEVTerminalCommand.describe, at: path)
             }
         } catch {
             presentError(error)

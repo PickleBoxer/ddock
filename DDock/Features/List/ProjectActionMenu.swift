@@ -82,8 +82,10 @@ enum ProjectActionMenu {
     ) -> some View {
         let isDisabled = requiresRunning && !project.isRunning
         return Button(title + (isDisabled ? RunningRequirement.menuTitleSuffix : "")) {
-            openInError.capturingError { () throws(LaunchError) in
-                try TerminalLauncher.open(runningCommand: command, at: project.approot)
+            Task {
+                await openInError.capturingError { () async throws(LaunchError) in
+                    try await TerminalLauncher.open(runningCommand: command, at: project.approot)
+                }
             }
         }
         .disabled(isDisabled)
