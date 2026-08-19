@@ -44,10 +44,13 @@ final class ProjectStore {
         }
     }
 
-    /// Called when a Project Detail window closes, so its cache doesn't grow unbounded as the user
-    /// browses many projects over the app's lifetime.
-    func evictDetail(for id: DDEVProject.ID) {
+    /// Called when a Project Detail window closes (or its project is deleted), so these
+    /// window-scoped caches don't grow unbounded as the user browses many projects over the app's
+    /// lifetime. Deliberately excludes `xdebugStatusLoadables` - see `ProjectDetailCaching`.
+    func evict(for id: DDEVProject.ID) {
         detailLoadables.evict(id)
+        snapshotLoadables.evict(id)
+        shareDefaultProviderLoadables.evict(id)
     }
 
     func start(for id: DDEVProject.ID) async { await perform(.start, for: id) }
@@ -204,13 +207,13 @@ final class ProjectStore {
         })
     }
 
-    /// Evicts the cached detail regardless of outcome refresh, then refetches the list - a
+    /// Evicts the window-scoped caches regardless of outcome refresh, then refetches the list - a
     /// deleted project simply stops appearing once `list` no longer reports it.
     func deleteProject(for id: DDEVProject.ID) async {
         await maintenanceOperationTracker.performAction(MaintenanceOperationID(projectID: id, kind: .delete), action: {
             () async throws(DDEVError) in try await ddev.deleteProject(id)
         }, refetch: {
-            self.evictDetail(for: id)
+            self.evict(for: id)
             await self.fetchProjects()
         })
     }

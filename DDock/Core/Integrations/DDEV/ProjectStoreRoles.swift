@@ -19,7 +19,11 @@ protocol ProjectDetailCaching: AnyObject {
     func detailError(for id: DDEVProject.ID) -> DDEVError?
     func isRefreshingDetail(for id: DDEVProject.ID) -> Bool
     func fetchDetail(for id: DDEVProject.ID) async
-    func evictDetail(for id: DDEVProject.ID)
+    /// Evicts every window-scoped cache for `id` (detail, snapshots, share-default-provider).
+    /// Deliberately excludes the maintenance slice's `xdebugStatusLoadables` - it's also fed by
+    /// the persistent List row's Debug menu, so evicting it here would blank that row's Xdebug
+    /// state while the app keeps running.
+    func evict(for id: DDEVProject.ID)
 }
 
 /// `ProjectStore`'s lifecycle-orchestration slice: start/stop/restart, their shared pending/error

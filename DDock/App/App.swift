@@ -108,7 +108,7 @@ struct DDockApp: App {
                 ProjectDetailView(store: appDelegate.projectStore, addonStore: appDelegate.addonStore, projectName: projectID)
                     .frame(minWidth: 480, minHeight: 380)
                     .dockWorthyWindow(appDelegate)
-                    .onDisappear { appDelegate.projectStore.evictDetail(for: projectID) }
+                    .onDisappear { appDelegate.projectStore.evict(for: projectID) }
             }
         }
         .windowResizability(.contentMinSize)
