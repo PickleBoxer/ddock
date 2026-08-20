@@ -72,12 +72,31 @@ final class GlobalConfigState {
         isLoading = false
     }
 
-    func apply(flag: String, value: String) async {
+    /// On failure, reverts only `field`'s own property from a fresh `fetchGlobalConfig()` -
+    /// never the whole section, which would clobber any other field's in-progress unsubmitted edit.
+    func apply(_ field: Field, value: String) async {
         do {
-            try await ddev.setGlobalConfig(flag: flag, value: value)
+            try await ddev.setGlobalConfig(flag: field.flagName, value: value)
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
+            await revert(field)
+        }
+    }
+
+    private func revert(_ field: Field) async {
+        guard let config = try? await ddev.fetchGlobalConfig() else { return }
+        switch field {
+        case .performanceMode: performanceMode = config.performanceMode
+        case .routerHTTPPort: routerHTTPPort = config.routerHTTPPort
+        case .routerHTTPSPort: routerHTTPSPort = config.routerHTTPSPort
+        case .mailpitHTTPPort: mailpitHTTPPort = config.mailpitHTTPPort
+        case .mailpitHTTPSPort: mailpitHTTPSPort = config.mailpitHTTPSPort
+        case .instrumentationOptIn: instrumentationOptIn = config.instrumentationOptInEnabled
+        case .projectTLD: projectTLD = config.projectTLD
+        case .routerBindAllInterfaces: routerBindAllInterfaces = config.routerBindAllInterfacesEnabled
+        case .useHardenedImages: useHardenedImages = config.useHardenedImagesEnabled
+        case .shareDefaultProvider: shareDefaultProvider = config.shareDefaultProvider
         }
     }
 
@@ -94,7 +113,7 @@ final class GlobalConfigState {
         case .useHardenedImages: useHardenedImages ? "true" : "false"
         case .shareDefaultProvider: shareDefaultProvider
         }
-        await apply(flag: field.flagName, value: value)
+        await apply(field, value: value)
     }
 
     func resetPerformanceMode() async {

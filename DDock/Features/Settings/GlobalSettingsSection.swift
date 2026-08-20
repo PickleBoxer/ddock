@@ -176,7 +176,7 @@ struct GlobalSettingsSection: View {
             get: { state.performanceMode },
             set: { newValue in
                 state.performanceMode = newValue
-                Task { await state.apply(flag: GlobalConfigState.Field.performanceMode.flagName, value: newValue) }
+                Task { await state.apply(.performanceMode, value: newValue) }
             }
         )
     }
@@ -186,7 +186,7 @@ struct GlobalSettingsSection: View {
             get: { state.routerBindAllInterfaces },
             set: { newValue in
                 state.routerBindAllInterfaces = newValue
-                Task { await state.apply(flag: GlobalConfigState.Field.routerBindAllInterfaces.flagName, value: newValue ? "true" : "false") }
+                Task { await state.apply(.routerBindAllInterfaces, value: newValue ? "true" : "false") }
             }
         )
     }
@@ -196,7 +196,7 @@ struct GlobalSettingsSection: View {
             get: { state.instrumentationOptIn },
             set: { newValue in
                 state.instrumentationOptIn = newValue
-                Task { await state.apply(flag: GlobalConfigState.Field.instrumentationOptIn.flagName, value: newValue ? "true" : "false") }
+                Task { await state.apply(.instrumentationOptIn, value: newValue ? "true" : "false") }
             }
         )
     }
@@ -206,7 +206,7 @@ struct GlobalSettingsSection: View {
             get: { state.useHardenedImages },
             set: { newValue in
                 state.useHardenedImages = newValue
-                Task { await state.apply(flag: GlobalConfigState.Field.useHardenedImages.flagName, value: newValue ? "true" : "false") }
+                Task { await state.apply(.useHardenedImages, value: newValue ? "true" : "false") }
             }
         )
     }

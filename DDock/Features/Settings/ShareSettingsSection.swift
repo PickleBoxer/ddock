@@ -118,7 +118,7 @@ struct ShareSettingsSection: View {
             get: { state.shareDefaultProvider.isEmpty ? DDEVTerminalCommand.ShareProvider.ngrok.rawValue : state.shareDefaultProvider },
             set: { newValue in
                 state.shareDefaultProvider = newValue
-                Task { await state.apply(flag: GlobalConfigState.Field.shareDefaultProvider.flagName, value: newValue) }
+                Task { await state.apply(.shareDefaultProvider, value: newValue) }
             }
         )
     }
