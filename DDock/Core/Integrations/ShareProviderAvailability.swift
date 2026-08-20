@@ -12,12 +12,14 @@ final class ShareProviderAvailability {
     private let cloudflared: Cloudflared
     private let homebrew: Homebrew
 
-    private(set) var ngrokAvailable = false
-    private(set) var cloudflaredAvailable = false
-    /// Whether each provider's own credentials are set up. Informational only - never gates
-    /// provider selection anywhere.
-    private(set) var ngrokConfigured = false
-    private(set) var cloudflaredConfigured = false
+    struct ProviderStatus: Sendable {
+        var isAvailable = false
+        /// Whether the provider's own credentials are set up. Informational only - never gates
+        /// provider selection anywhere.
+        var isConfigured = false
+    }
+
+    private(set) var providerStatus: [DDEVTerminalCommand.ShareProvider: ProviderStatus] = [:]
 
     private(set) var installingProvider: DDEVTerminalCommand.ShareProvider?
     var installError: String?
@@ -35,26 +37,24 @@ final class ShareProviderAvailability {
     }
 
     func isAvailable(_ provider: DDEVTerminalCommand.ShareProvider) -> Bool {
-        switch provider {
-        case .ngrok: ngrokAvailable
-        case .cloudflared: cloudflaredAvailable
-        }
+        providerStatus[provider]?.isAvailable ?? false
     }
 
     func isConfigured(_ provider: DDEVTerminalCommand.ShareProvider) -> Bool {
-        switch provider {
-        case .ngrok: ngrokConfigured
-        case .cloudflared: cloudflaredConfigured
-        }
+        providerStatus[provider]?.isConfigured ?? false
     }
 
     func refresh() async {
         async let ngrokStatus = ngrok.status()
         async let cloudflaredStatus = cloudflared.status()
-        ngrokAvailable = await ngrokStatus == .ready
-        cloudflaredAvailable = await cloudflaredStatus == .ready
-        ngrokConfigured = ngrok.isConfigured()
-        cloudflaredConfigured = cloudflared.isConfigured()
+        providerStatus[.ngrok] = ProviderStatus(
+            isAvailable: await ngrokStatus == .ready,
+            isConfigured: ngrok.isConfigured()
+        )
+        providerStatus[.cloudflared] = ProviderStatus(
+            isAvailable: await cloudflaredStatus == .ready,
+            isConfigured: cloudflared.isConfigured()
+        )
     }
 
     func install(_ provider: DDEVTerminalCommand.ShareProvider) async {
