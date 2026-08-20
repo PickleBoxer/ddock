@@ -60,16 +60,14 @@ struct ListView: View {
         .operationErrorAlert(store.operationTracker)
         .operationErrorAlert(store.maintenanceOperationTracker)
         .deleteProjectConfirmation($pendingDelete, store: store)
-        // Table selection is the only click target spanning a whole row, so navigation hangs off it.
-        .onChange(of: selection) { _, newValue in
-            guard let newValue, let project = sortedProjects.first(where: { $0.id == newValue }) else { return }
-            openProjectDetail(project)
-        }
     }
 
     @ViewBuilder
     private func rowMenu(for project: DDEVProject) -> some View {
-        ProjectActionMenu.rowMenu(for: project, store: store, openInError: $openInError, pendingDelete: $pendingDelete)
+        ProjectActionMenu.rowMenu(
+            for: project, store: store, openInError: $openInError, pendingDelete: $pendingDelete,
+            onSelectDetail: { openProjectDetail(project) }
+        )
     }
 
     /// Padding lives inside each label - `.accessoryBar`'s hover background wraps the label's own
@@ -230,6 +228,17 @@ struct ListView: View {
             .tint(.gray)
             .tableStyle(.bordered(alternatesRowBackgrounds: false))
             .scrollContentBackground(.hidden)
+            // Highlighting a row (click or arrow keys) and opening its Detail window are separate
+            // signals - opening used to hang off `selection` itself, so arrow-key navigation opened
+            // a window on every keystroke. Return commits the highlighted row, matching Finder/Mail/
+            // Xcode's navigator convention; the "Project Info" row action remains the click path.
+            .onKeyPress(.return) {
+                guard let selection, let project = sortedProjects.first(where: { $0.id == selection }) else {
+                    return .ignored
+                }
+                openProjectDetail(project)
+                return .handled
+            }
         }
     }
 }

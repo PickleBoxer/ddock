@@ -74,7 +74,10 @@ struct ProjectRow: View {
 
     @ViewBuilder
     private var rowMenu: some View {
-        ProjectActionMenu.rowMenu(for: project, store: store, openInError: $openInError, pendingDelete: $pendingDelete)
+        ProjectActionMenu.rowMenu(
+            for: project, store: store, openInError: $openInError, pendingDelete: $pendingDelete,
+            onSelectDetail: onSelect
+        )
     }
 }
 

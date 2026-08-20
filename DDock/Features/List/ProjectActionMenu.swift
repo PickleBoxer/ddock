@@ -100,16 +100,24 @@ enum ProjectActionMenu {
         }
     }
 
-    /// The full per-row menu: lifecycle, debug, open-in, copy, and maintenance sections in that
-    /// order. Shared by the List window's row context menu and the menu-bar panel's per-row menu,
-    /// which previously composed this same sequence byte-for-byte independently.
+    /// The full per-row menu: info, lifecycle, debug, open-in, copy, and maintenance sections in
+    /// that order. Shared by the List window's row context menu and the menu-bar panel's per-row
+    /// menu, which previously composed this same sequence byte-for-byte independently.
+    ///
+    /// `onSelectDetail` opens this row's Project Detail window - the List window no longer opens
+    /// it as a side effect of `Table` selection (that made arrow-key navigation open a window on
+    /// every keystroke), so the context menu needs its own explicit entry for parity with the
+    /// menu-bar panel's row-tap and the List's "Project Info" row action.
     @ViewBuilder
     static func rowMenu(
         for project: DDEVProject,
         store: ProjectListStore,
         openInError: Binding<LaunchError?>,
-        pendingDelete: Binding<DDEVProject.ID?>
+        pendingDelete: Binding<DDEVProject.ID?>,
+        onSelectDetail: @escaping () -> Void
     ) -> some View {
+        Button("Project Info", systemImage: "info.circle", action: onSelectDetail)
+        Divider()
         lifecycle(for: project, store: store)
         Divider()
         debug(for: project, store: store, openInError: openInError)
