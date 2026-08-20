@@ -34,7 +34,9 @@ final class AddonStore {
     var catalogError: DDEVError? { catalogLoadable.error }
 
     private let installedLoadables = KeyedLoadable<DDEVProjectRecord.ID, [DDEVInstalledAddon]>(emptyValue: [])
-    let operationTracker = OperationTracker<AddonOperationID>()
+    /// Not `private` - `AddonManagerView` reads it directly to wire `.operationErrorAlert(_:)`,
+    /// mirroring `ProjectStore.operationLock`.
+    let operationLock: ProjectOperationLock
 
     /// Set by a launcher (e.g. Project Detail's "Add-ons" row) right before `openWindow(id:
     /// .addonManager)`. Consumed via `.onChange`, not `.onAppear`/`.task` - opening an
@@ -44,14 +46,24 @@ final class AddonStore {
 
     private let ddev: any AddonExecuting
 
-    init(ddev: any AddonExecuting) {
+    init(ddev: any AddonExecuting, operationLock: ProjectOperationLock) {
         self.ddev = ddev
+        self.operationLock = operationLock
     }
 
     func fetchCatalog() async {
         await catalogLoadable.fetch { [self] () async throws(DDEVError) in
             try await ddev.fetchAddonCatalog()
         }
+    }
+
+    /// Fetches the catalog only if this app session hasn't already requested it - the Add-on
+    /// Manager's `.task` calls this instead of `fetchCatalog()` so reopening the window, or
+    /// switching projects within it, doesn't refetch. The "Refresh" button bypasses this by
+    /// calling `fetchCatalog()` directly.
+    func fetchCatalogIfNeeded() async {
+        guard !catalogLoadable.hasBeenRequested else { return }
+        await fetchCatalog()
     }
 
     func installed(for id: DDEVProjectRecord.ID) -> [DDEVInstalledAddon] { installedLoadables.value(for: id) }
@@ -80,26 +92,31 @@ final class AddonStore {
     /// Also the Update action when `source` names an already-installed row - `get` performs no
     /// diffing (confirmed live), so every call pays the full install cost regardless.
     func install(_ source: String, for id: DDEVProjectRecord.ID) async {
-        await performAddonOperation(source: source, for: id) {
+        await performAddonOperation(.installAddon(source), for: id) {
             () async throws(DDEVError) in try await self.ddev.installAddon(source, for: id)
         }
     }
 
     func remove(_ row: AddonRow, for id: DDEVProjectRecord.ID) async {
         guard let name = row.installed?.name else { return }
-        await performAddonOperation(source: row.installSource, for: id) {
+        await performAddonOperation(.removeAddon(row.installSource), for: id) {
             () async throws(DDEVError) in try await self.ddev.removeAddon(name, for: id)
         }
     }
 
     func isBusy(_ row: AddonRow, for id: DDEVProjectRecord.ID) -> Bool {
-        operationTracker.isPending(AddonOperationID(projectID: id, source: row.installSource))
+        switch operationLock.currentOperation(for: id) {
+        case .installAddon(let source), .removeAddon(let source):
+            source == row.installSource
+        default:
+            false
+        }
     }
 
     private func performAddonOperation(
-        source: String, for id: DDEVProjectRecord.ID, action: () async throws(DDEVError) -> Void
+        _ operation: ProjectOperation, for id: DDEVProjectRecord.ID, action: () async throws(DDEVError) -> Void
     ) async {
-        await operationTracker.performAction(AddonOperationID(projectID: id, source: source), action: action, refetch: {
+        await operationLock.performAction(operation, for: id, action: action, refetch: {
             await self.fetchInstalled(for: id)
         })
     }

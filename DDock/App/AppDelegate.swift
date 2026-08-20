@@ -15,7 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The Add-ons window's catalog/installed state - separate from `projectStore` since the
     /// catalog is global, not per-project.
-    lazy var addonStore = AddonStore(ddev: container.ddev)
+    lazy var addonStore = AddonStore(ddev: container.ddev, operationLock: container.operationLock)
 
     /// Captured from `DDockApp`'s environment so the launch-time onboarding check can open a window.
     var openWindow: OpenWindowAction?

@@ -1,10 +1,10 @@
 import Foundation
 
-/// One mutating action a project can be locked for - covers lifecycle, database, and maintenance
-/// actions alike (add-ons join in ticket 05), so a specific control can still ask "is *this* action
-/// the one currently holding my project's lock" even though only one action total may be in flight
-/// per project (ADR-0011). Read-only fetches (snapshots list, live Xdebug status, diagnostics) are
-/// deliberately absent - they never participate in this lock at all.
+/// One mutating action a project can be locked for - covers lifecycle, database, maintenance, and
+/// add-on actions alike, so a specific control can still ask "is *this* action the one currently
+/// holding my project's lock" even though only one action total may be in flight per project
+/// (ADR-0011). Read-only fetches (snapshots list, live Xdebug status, diagnostics) are deliberately
+/// absent - they never participate in this lock at all.
 nonisolated enum ProjectOperation: Hashable, Sendable {
     case lifecycle(DDEV.LifecycleCommand)
     case createSnapshot
@@ -17,6 +17,10 @@ nonisolated enum ProjectOperation: Hashable, Sendable {
     case setXHGui(Bool)
     case setShareDefaultProvider(DDEVTerminalCommand.ShareProvider?)
     case delete
+    /// The associated value is the add-on source (`owner/repo`, a raw URL, or an installed
+    /// manifest's own `repository`) - see `AddonRow.installSource`.
+    case installAddon(String)
+    case removeAddon(String)
 }
 
 /// Identifies one of `ProjectStore`'s two read-only database diagnostics, purely to key its own
@@ -32,7 +36,7 @@ nonisolated enum DatabaseDiagnostic: Hashable, Sendable {
 /// `delete-all-images`/global config writes). A second mutating call for an already-locked project
 /// - or a system-wide call while any project is locked, or vice versa - is rejected outright, never
 /// queued, and surfaced as a visible error rather than a silent no-op. Shared by `ProjectStore`,
-/// `AddonStore` (ticket 05), and Settings' Maintenance/Global panes - injected once from
+/// `AddonStore`, and Settings' Maintenance/Global panes - injected once from
 /// `Container`, so a lock acquired through any of them is visible to all.
 @Observable
 @MainActor

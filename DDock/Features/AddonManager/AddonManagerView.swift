@@ -36,6 +36,7 @@ struct AddonManagerView: View {
         }
         .frame(minWidth: 560, minHeight: 480)
         .searchable(text: $searchText, prompt: "Search add-ons")
+        .operationErrorAlert(addonStore.operationLock)
         .sheet(isPresented: $showingInstallSheet) {
             InstallFromURLSheet(sourceText: $installSourceText) { source in
                 guard let selectedProjectID else { return }
@@ -52,7 +53,7 @@ struct AddonManagerView: View {
         }
         .task {
             await projectStore.fetchProjects()
-            await addonStore.fetchCatalog()
+            await addonStore.fetchCatalogIfNeeded()
             if selectedProjectID == nil {
                 selectedProjectID = projectStore.projects.first?.id
             }
@@ -123,10 +124,28 @@ struct AddonManagerView: View {
     @ViewBuilder
     private var content: some View {
         if let selectedProjectID {
-            List(rows) { row in
-                AddonListRow(row: row, projectID: selectedProjectID, addonStore: addonStore)
+            if addonStore.isLoadingCatalog || addonStore.isLoadingInstalled(for: selectedProjectID) {
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let error = addonStore.catalogError ?? addonStore.installedError(for: selectedProjectID) {
+                ContentUnavailableView {
+                    Label("Error Loading Add-ons", systemImage: error.symbolName)
+                } description: {
+                    Text(error.localizedDescription)
+                } actions: {
+                    Button("Retry") {
+                        Task {
+                            await addonStore.fetchCatalog()
+                            await addonStore.fetchInstalled(for: selectedProjectID)
+                        }
+                    }
+                }
+            } else {
+                List(rows) { row in
+                    AddonListRow(row: row, projectID: selectedProjectID, addonStore: addonStore)
+                }
+                .listStyle(.plain)
             }
-            .listStyle(.plain)
         } else {
             ContentUnavailableView("No DDEV Projects Found", systemImage: "puzzlepiece.extension")
         }
