@@ -89,15 +89,6 @@ protocol ProjectMaintaining: AnyObject {
     /// Cloudflared choices everywhere they're offered. Feature-scoped, not part of `Toolchain`/
     /// `AllToolStatuses`.
     var shareProviderAvailability: ShareProviderAvailability { get }
-
-    /// This project's own `share_default_provider` override, read directly from
-    /// `.ddev/config.yaml` since no ddev command exposes it as data - `nil` means no override
-    /// (inherits the global default).
-    func shareDefaultProvider(for id: DDEVProjectRecord.ID) -> String?
-    func isLoadingShareDefaultProvider(for id: DDEVProjectRecord.ID) -> Bool
-    func fetchShareDefaultProvider(for id: DDEVProjectRecord.ID, approot: String) async
-    /// `nil` clears the override (writes an empty value, reverting to inheriting global).
-    func setShareDefaultProvider(_ provider: DDEVTerminalCommand.ShareProvider?, for id: DDEVProjectRecord.ID, approot: String) async
 }
 
 /// Named busy-state queries over `operationLock`, so callers (row views) don't construct
@@ -111,13 +102,6 @@ extension ProjectMaintaining {
     /// opposite state, matching `XHGuiToggleRow`'s `Toggle` semantics.
     func isTogglingXHGui(currentlyEnabled: Bool, for id: DDEVProjectRecord.ID) -> Bool {
         operationLock.currentOperation(for: id) == .setXHGui(!currentlyEnabled)
-    }
-
-    /// True regardless of *which* provider choice is mid-write for this project - including
-    /// "Use Global Default" (`nil`).
-    func isSettingShareDefaultProvider(for id: DDEVProjectRecord.ID) -> Bool {
-        guard case .setShareDefaultProvider = operationLock.currentOperation(for: id) else { return false }
-        return true
     }
 }
 

@@ -109,7 +109,6 @@ final class ProjectStore {
         entry.detail = Loadable(emptyValue: nil)
         entry.snapshots = Loadable(emptyValue: [])
         entry.record.describeWave = nil
-        shareDefaultProviderLoadables.evict(id)
     }
 
     func start(for id: DDEVProjectRecord.ID) async { await perform(.start, for: id) }
@@ -301,30 +300,6 @@ final class ProjectStore {
         }, refetch: {
             self.evict(for: id)
             await self.fetchProjects()
-        })
-    }
-
-    // MARK: - Share providers
-
-    /// Doesn't fold into `entries` - a per-project settings surface (ticket 07's Project Config
-    /// page) will own reading this fresh only while it's open, never cached alongside the rest of
-    /// a project's state the way this `KeyedLoadable` does today.
-    private let shareDefaultProviderLoadables = KeyedLoadable<DDEVProjectRecord.ID, String?>(emptyValue: nil)
-
-    func shareDefaultProvider(for id: DDEVProjectRecord.ID) -> String? { shareDefaultProviderLoadables.value(for: id) }
-    func isLoadingShareDefaultProvider(for id: DDEVProjectRecord.ID) -> Bool { shareDefaultProviderLoadables.isLoading(for: id) }
-
-    func fetchShareDefaultProvider(for id: DDEVProjectRecord.ID, approot: String) async {
-        await shareDefaultProviderLoadables.fetch(for: id) { [self] () async throws(DDEVError) in
-            ddev.projectShareDefaultProvider(approot: approot)
-        }
-    }
-
-    func setShareDefaultProvider(_ provider: DDEVTerminalCommand.ShareProvider?, for id: DDEVProjectRecord.ID, approot: String) async {
-        await operationLock.performAction(.setShareDefaultProvider(provider), for: id, action: {
-            () async throws(DDEVError) in try await ddev.setProjectConfig(flag: "share-default-provider", value: provider?.rawValue ?? "", approot: approot)
-        }, refetch: {
-            await self.fetchShareDefaultProvider(for: id, approot: approot)
         })
     }
 

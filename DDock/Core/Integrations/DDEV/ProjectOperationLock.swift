@@ -15,12 +15,14 @@ nonisolated enum ProjectOperation: Hashable, Sendable {
     case importFiles
     case toggleXdebug
     case setXHGui(Bool)
-    case setShareDefaultProvider(DDEVTerminalCommand.ShareProvider?)
     case delete
     /// The associated value is the add-on source (`owner/repo`, a raw URL, or an installed
     /// manifest's own `repository`) - see `AddonRow.installSource`.
     case installAddon(String)
     case removeAddon(String)
+    /// The Project Config page's per-field write (ticket 07), including `share_default_provider` -
+    /// the associated value is the bare `ddev config` flag name (never prefixed with `--`).
+    case setProjectConfig(flag: String)
 }
 
 /// Identifies one of `ProjectStore`'s two read-only database diagnostics, purely to key its own

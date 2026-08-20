@@ -6,6 +6,7 @@ import SwiftUI
 struct ProjectDetailView: View {
     let store: ProjectDetailStore
     let addonStore: AddonStore
+    let ddev: any ProjectConfigExecuting
     let projectName: String
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
@@ -152,7 +153,7 @@ struct ProjectDetailView: View {
                         Section {
                             XdebugToggleRow(projectName: projectName, project: project, store: store)
                             XHGuiToggleRow(projectName: projectName, project: project, store: store)
-                            ShareProviderRow(projectName: projectName, approot: project.approot, store: store)
+                            ProjectConfigRow(projectName: projectName, isLocked: store.operationLock.isLocked(projectName))
                             if let mailpitURL = project.mailpitHTTPSURL ?? project.mailpitURL {
                                 MailpitLinkRow(url: mailpitURL, isRunning: project.isRunning)
                             }
@@ -278,6 +279,11 @@ struct ProjectDetailView: View {
                 }
             case .urls:
                 ProjectURLsDetailView(projectName: projectName, urls: describeWave.urls)
+            case .projectConfig:
+                ProjectConfigView(
+                    projectName: projectName, approot: project.approot, ddev: ddev, operationLock: store.operationLock,
+                    detailStore: store, shareProviderAvailability: store.shareProviderAvailability
+                )
             }
         }
     }

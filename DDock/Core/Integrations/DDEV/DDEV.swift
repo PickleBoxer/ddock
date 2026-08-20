@@ -330,25 +330,31 @@ final class DDEV: ToolIntegration {
         try await runCommand(["config", "--\(flag)=\(value)"], currentDirectoryURL: URL(fileURLWithPath: approot, isDirectory: true))
     }
 
-    /// No ddev command exposes a project's own `share_default_provider` override as data -
-    /// `describe -j` omits it, and `ddev config -j` performs a full reconfigure rather than a read.
-    /// This is a narrow, deliberate exception to reading only through ddev's own commands: a
-    /// read-only scan of the one `share_default_provider:` line in `.ddev/config.yaml`, purely for
-    /// display - every write still goes through `setProjectConfig` above. Returns `nil` for "no
-    /// override set" (including a missing/unreadable file), never throws.
-    nonisolated func projectShareDefaultProvider(approot: String) -> String? {
-        let configURL = URL(fileURLWithPath: approot, isDirectory: true)
-            .appending(path: ".ddev/config.yaml")
-        guard let contents = try? String(contentsOf: configURL, encoding: .utf8) else { return nil }
-        for line in contents.split(separator: "\n") {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            guard trimmed.hasPrefix("share_default_provider:") else { continue }
-            let value = trimmed
-                .dropFirst("share_default_provider:".count)
-                .trimmingCharacters(in: .whitespaces)
-            return value.isEmpty ? nil : value
+    /// The Project Config page's list-valued fields (ticket 07) - joins `values` into the single
+    /// string `ddev config` expects for that flag via the current DDEV-version strategy
+    /// (ADR-0012), then writes through the same command as the scalar overload above.
+    func setProjectConfig(flag: String, values: [String], approot: String) async throws(DDEVError) {
+        let strategy = await Self.currentVersionStrategy()
+        try await setProjectConfig(flag: flag, value: strategy.joinedConfigValue(values), approot: approot)
+    }
+
+    /// No ddev command exposes a project's file-sourced declared configuration as data - `describe
+    /// -j` omits it, and `ddev config -j` performs a full reconfigure rather than a read. This is
+    /// the narrow, deliberate exception to reading only through ddev's own commands (ADR-0010): a
+    /// read-only parse of `.ddev/config.yaml`, purely for display - every write still goes through
+    /// `setProjectConfig` above. Interpretation of the file's schema is delegated to the current
+    /// DDEV-version strategy (ADR-0012). Never throws: a missing/unreadable file just means every
+    /// field is unset.
+    func fetchProjectConfigFileFields(approot: String) async -> DDEVProjectConfigFileFields {
+        let configURL = URL(fileURLWithPath: approot, isDirectory: true).appending(path: ".ddev/config.yaml")
+        guard let contents = try? String(contentsOf: configURL, encoding: .utf8) else {
+            return DDEVProjectConfigFileFields()
         }
-        return nil
+        return await Self.currentVersionStrategy().parseProjectConfigFile(contents)
+    }
+
+    private static func currentVersionStrategy() async -> any DDEVVersionStrategy {
+        DDEVVersionStrategyResolver.strategy(for: await DDEVVersionResolver.shared.resolvedVersion())
     }
 
     // MARK: - Maintenance
@@ -426,7 +432,11 @@ final class DDEV: ToolIntegration {
         return try? JSONDecoder().decode(FatalLogLine.self, from: data).msg
     }
 
+    /// Not a raw string literal (`#"..."#`) - inside one, `\u{1B}` is six literal characters, not
+    /// the escape byte itself, so the pattern would never match a real ANSI sequence (confirmed
+    /// live: this was silently a no-op until ticket 07's manual verification caught it surfacing
+    /// unstripped codes in a `ddev config` failure alert).
     private static func stripANSIEscapeCodes(_ string: String) -> String {
-        string.replacingOccurrences(of: #"\u{1B}\[[0-9;]*m"#, with: "", options: .regularExpression)
+        string.replacingOccurrences(of: "\u{1B}\\[[0-9;]*m", with: "", options: .regularExpression)
     }
 }

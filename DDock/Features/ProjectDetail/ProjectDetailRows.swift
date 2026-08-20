@@ -7,6 +7,7 @@ enum ProjectDetailDestination: Hashable {
     case servicesList
     case database
     case urls
+    case projectConfig
 }
 
 /// The subtitle sharpens with PHP/performance-mode once the describe wave has loaded; until then
@@ -265,52 +266,24 @@ struct XHGuiToggleRow: View {
     }
 }
 
-/// This project's own `share_default_provider` override - a stateful 3-way picker (ngrok /
-/// Cloudflared / Use Global Default), not a write-only action set, so the current override is
-/// visible at a glance. Unlike Xdebug/XHGui, available whether or not the project is running -
-/// `ddev config` doesn't require it.
-struct ShareProviderRow: View {
+/// Opens the Project Config page (ticket 07) - pushed like Services/Database/URLs above, not a
+/// standalone window. Disabled while a mutation is already in flight for this project (ADR-0011);
+/// the page's own writes go through the very same `operationLock`, so this is the entry point's
+/// half of "a mutation already in flight rejects opening/saving," the other half being
+/// `ProjectConfigState.commit(_:)` itself rejecting a racing second write.
+struct ProjectConfigRow: View {
     let projectName: String
-    let approot: String
-    let store: any ProjectMaintaining
-
-    private static let useGlobalDefaultTag = "useGlobalDefault"
-
-    private var selection: Binding<String> {
-        Binding(
-            get: { store.shareDefaultProvider(for: projectName) ?? Self.useGlobalDefaultTag },
-            set: { newValue in
-                let provider = DDEVTerminalCommand.ShareProvider(rawValue: newValue)
-                Task { await store.setShareDefaultProvider(provider, for: projectName, approot: approot) }
-            }
-        )
-    }
+    let isLocked: Bool
 
     var body: some View {
-        let isBusy = store.isSettingShareDefaultProvider(for: projectName)
-        HStack {
-            TintedIcon(systemImage: "personalhotspot", tint: .secondary)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Default Share Provider")
-                Text("Which tunnel provider \"Share via Tunnel\" uses for this project.")
-                    .font(Theme.Typography.caption)
+        NavigationLink(value: ProjectDetailDestination.projectConfig) {
+            ProjectDetailRow(icon: "slider.horizontal.3", tint: .secondary, title: "Project Config") {
+                Image(systemName: "chevron.right")
                     .foregroundStyle(.secondary)
-            }
-            Spacer()
-            if isBusy || store.isLoadingShareDefaultProvider(for: projectName) {
-                ProgressView().controlSize(.small)
-            } else {
-                Picker("", selection: selection) {
-                    Text("Use Global Default").tag(Self.useGlobalDefaultTag)
-                    ForEach(DDEVTerminalCommand.ShareProvider.allCases, id: \.self) { provider in
-                        Text(provider.displayName).tag(provider.rawValue)
-                            .disabled(!store.shareProviderAvailability.isAvailable(provider))
-                    }
-                }
-                .labelsHidden()
+                    .font(Theme.Typography.caption)
             }
         }
-        .task { await store.fetchShareDefaultProvider(for: projectName, approot: approot) }
+        .disabled(isLocked)
     }
 }
 

@@ -44,15 +44,23 @@ protocol DatabaseOperationExecuting: AnyObject {
     func volumeDatabaseVersion(approot: String) async throws(DDEVError) -> String
 }
 
-/// `DDEV`'s per-project maintenance slice: Xdebug/XHGui toggles, project deletion, and the
-/// project-scoped share-provider override. `ProjectStore` depends on this, not the whole class.
+/// `DDEV`'s per-project maintenance slice: Xdebug/XHGui toggles and project deletion.
+/// `ProjectStore` depends on this, not the whole class.
 protocol ProjectMaintenanceExecuting: AnyObject {
     func toggleXdebug(approot: String) async throws(DDEVError)
     func xdebugStatus(approot: String) async throws(DDEVError) -> Bool
     func setXHGui(enabled: Bool, approot: String) async throws(DDEVError)
     func deleteProject(_ projectName: String) async throws(DDEVError)
+}
+
+/// `DDEV`'s Project Config page slice (ticket 07): a fresh, uncached read of a project's
+/// file-sourced fields, plus the scalar/list write every field on that page shares (including
+/// `share_default_provider`, absorbed from the former `ProjectMaintenanceExecuting` picker).
+/// `ProjectConfigState` depends on this, not the whole class.
+protocol ProjectConfigExecuting: AnyObject {
+    func fetchProjectConfigFileFields(approot: String) async -> DDEVProjectConfigFileFields
     func setProjectConfig(flag: String, value: String, approot: String) async throws(DDEVError)
-    func projectShareDefaultProvider(approot: String) -> String?
+    func setProjectConfig(flag: String, values: [String], approot: String) async throws(DDEVError)
 }
 
 /// `DDEV`'s add-on slice: catalog fetch and per-project install/remove. `AddonStore` depends on
@@ -65,4 +73,4 @@ protocol AddonExecuting: AnyObject {
 }
 
 extension DDEV: GlobalConfigExecuting, MaintenanceExecuting, ProjectFetchExecuting, ProjectLifecycleExecuting,
-    DatabaseOperationExecuting, ProjectMaintenanceExecuting, AddonExecuting {}
+    DatabaseOperationExecuting, ProjectMaintenanceExecuting, AddonExecuting, ProjectConfigExecuting {}
