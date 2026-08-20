@@ -25,6 +25,9 @@ struct OnboardingWizardView: View {
             case .sharing: "Lets \"Share via Tunnel\" use ngrok or Cloudflared. Skip this and set it up anytime in Settings > Sharing."
             }
         }
+
+        var next: Step? { Step(rawValue: rawValue + 1) }
+        var previous: Step? { Step(rawValue: rawValue - 1) }
     }
 
     @State private var step = Step.tools
@@ -56,12 +59,12 @@ struct OnboardingWizardView: View {
 
                 HStack {
                     if step != .tools {
-                        Button("Back") { step = Step(rawValue: step.rawValue - 1) ?? .tools }
+                        Button("Back") { step = step.previous ?? .tools }
                             .buttonStyle(.borderless)
                     }
                     Spacer()
-                    Button(step == Step.allCases.last ? "Done" : "Next") {
-                        if let next = Step(rawValue: step.rawValue + 1) { step = next } else { onDismiss() }
+                    Button(step.next == nil ? "Done" : "Next") {
+                        if let next = step.next { step = next } else { onDismiss() }
                     }
                     .buttonStyle(.borderedProminent)
                 }
