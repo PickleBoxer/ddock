@@ -18,7 +18,7 @@ struct GlobalSettingsSection: View {
     var highlightedID: String?
 
     @State private var state: GlobalConfigState
-    @FocusState private var focusedField: GlobalConfigState.TextField?
+    @FocusState private var focusedField: GlobalConfigState.Field?
 
     init(ddev: any GlobalConfigExecuting, highlightedID: String? = nil) {
         self.ddev = ddev
@@ -176,7 +176,7 @@ struct GlobalSettingsSection: View {
             get: { state.performanceMode },
             set: { newValue in
                 state.performanceMode = newValue
-                Task { await state.apply(flag: "performance-mode", value: newValue) }
+                Task { await state.apply(flag: GlobalConfigState.Field.performanceMode.flagName, value: newValue) }
             }
         )
     }
@@ -186,7 +186,7 @@ struct GlobalSettingsSection: View {
             get: { state.routerBindAllInterfaces },
             set: { newValue in
                 state.routerBindAllInterfaces = newValue
-                Task { await state.apply(flag: "router-bind-all-interfaces", value: newValue ? "true" : "false") }
+                Task { await state.apply(flag: GlobalConfigState.Field.routerBindAllInterfaces.flagName, value: newValue ? "true" : "false") }
             }
         )
     }
@@ -196,7 +196,7 @@ struct GlobalSettingsSection: View {
             get: { state.instrumentationOptIn },
             set: { newValue in
                 state.instrumentationOptIn = newValue
-                Task { await state.apply(flag: "instrumentation-opt-in", value: newValue ? "true" : "false") }
+                Task { await state.apply(flag: GlobalConfigState.Field.instrumentationOptIn.flagName, value: newValue ? "true" : "false") }
             }
         )
     }
@@ -206,7 +206,7 @@ struct GlobalSettingsSection: View {
             get: { state.useHardenedImages },
             set: { newValue in
                 state.useHardenedImages = newValue
-                Task { await state.apply(flag: "use-hardened-images", value: newValue ? "true" : "false") }
+                Task { await state.apply(flag: GlobalConfigState.Field.useHardenedImages.flagName, value: newValue ? "true" : "false") }
             }
         )
     }

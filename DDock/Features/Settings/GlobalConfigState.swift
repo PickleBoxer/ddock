@@ -30,18 +30,25 @@ final class GlobalConfigState {
         self.ddev = ddev
     }
 
-    /// One entry per text field committed on blur/Enter - kept here rather than as loose strings
-    /// so the view's focus-change handler can't typo a flag name.
-    enum TextField: CaseIterable {
-        case routerHTTPPort, routerHTTPSPort, mailpitHTTPPort, mailpitHTTPSPort, projectTLD
+    /// One entry per settable field - kept here rather than as loose strings so no call site can
+    /// typo a flag name, whether committed on blur/Enter (text fields, via `commit(_:)`) or
+    /// immediately via a custom `Binding` (toggles/pickers).
+    enum Field: CaseIterable {
+        case performanceMode, routerHTTPPort, routerHTTPSPort, mailpitHTTPPort, mailpitHTTPSPort
+        case instrumentationOptIn, projectTLD, routerBindAllInterfaces, useHardenedImages, shareDefaultProvider
 
         var flagName: String {
             switch self {
+            case .performanceMode: "performance-mode"
             case .routerHTTPPort: "router-http-port"
             case .routerHTTPSPort: "router-https-port"
             case .mailpitHTTPPort: "mailpit-http-port"
             case .mailpitHTTPSPort: "mailpit-https-port"
+            case .instrumentationOptIn: "instrumentation-opt-in"
             case .projectTLD: "project-tld"
+            case .routerBindAllInterfaces: "router-bind-all-interfaces"
+            case .useHardenedImages: "use-hardened-images"
+            case .shareDefaultProvider: "share-default-provider"
             }
         }
     }
@@ -74,13 +81,18 @@ final class GlobalConfigState {
         }
     }
 
-    func commit(_ field: TextField) async {
+    func commit(_ field: Field) async {
         let value = switch field {
+        case .performanceMode: performanceMode
         case .routerHTTPPort: routerHTTPPort
         case .routerHTTPSPort: routerHTTPSPort
         case .mailpitHTTPPort: mailpitHTTPPort
         case .mailpitHTTPSPort: mailpitHTTPSPort
+        case .instrumentationOptIn: instrumentationOptIn ? "true" : "false"
         case .projectTLD: projectTLD
+        case .routerBindAllInterfaces: routerBindAllInterfaces ? "true" : "false"
+        case .useHardenedImages: useHardenedImages ? "true" : "false"
+        case .shareDefaultProvider: shareDefaultProvider
         }
         await apply(flag: field.flagName, value: value)
     }
