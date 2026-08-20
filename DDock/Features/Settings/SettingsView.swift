@@ -12,6 +12,7 @@ struct SettingsView: View {
     let ddev: DDEV
     let shareProviderAvailability: ShareProviderAvailability
     let operationLock: ProjectOperationLock
+    let projectListing: any ProjectListing
     var onRunOnboarding: () -> Void
 
     @State private var category: SettingsCategory? = .general
@@ -35,6 +36,7 @@ struct SettingsView: View {
                 ddev: ddev,
                 shareProviderAvailability: shareProviderAvailability,
                 operationLock: operationLock,
+                projectListing: projectListing,
                 onRunOnboarding: onRunOnboarding,
                 pendingScrollID: $pendingScrollID,
                 highlightedID: $highlightedID,

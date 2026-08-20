@@ -22,12 +22,12 @@ struct ShareSettingsSection: View {
 
     init(
         ddev: any GlobalConfigExecuting, shareProviderAvailability: ShareProviderAvailability,
-        operationLock: ProjectOperationLock, highlightedID: String? = nil
+        operationLock: ProjectOperationLock, projectListing: any ProjectListing, highlightedID: String? = nil
     ) {
         self.ddev = ddev
         self.shareProviderAvailability = shareProviderAvailability
         self.highlightedID = highlightedID
-        _state = State(initialValue: GlobalConfigState(ddev: ddev, operationLock: operationLock))
+        _state = State(initialValue: GlobalConfigState(ddev: ddev, operationLock: operationLock, projectListing: projectListing))
     }
 
     var body: some View {

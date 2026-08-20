@@ -28,10 +28,14 @@ final class GlobalConfigState {
     /// System-wide half of ADR-0011 - a global config write is mutually exclusive with every
     /// project lock in both directions.
     private let operationLock: ProjectOperationLock
+    /// Refreshed after every successful global write - global router/port/TLD settings feed every
+    /// project's computed List-wave URLs, and `ddev`'s own `list -j` is what recomputes them.
+    private let projectListing: any ProjectListing
 
-    init(ddev: any GlobalConfigExecuting, operationLock: ProjectOperationLock) {
+    init(ddev: any GlobalConfigExecuting, operationLock: ProjectOperationLock, projectListing: any ProjectListing) {
         self.ddev = ddev
         self.operationLock = operationLock
+        self.projectListing = projectListing
     }
 
     /// One entry per settable field - kept here rather than as loose strings so no call site can
@@ -87,6 +91,7 @@ final class GlobalConfigState {
             await revert(field)
         } else {
             errorMessage = nil
+            await projectListing.fetchProjects()
         }
     }
 

@@ -10,6 +10,7 @@ struct SettingsCategoryDetail: View {
     let ddev: DDEV
     let shareProviderAvailability: ShareProviderAvailability
     let operationLock: ProjectOperationLock
+    let projectListing: any ProjectListing
     var onRunOnboarding: () -> Void
     @Binding var pendingScrollID: String?
     @Binding var highlightedID: String?
@@ -41,11 +42,14 @@ struct SettingsCategoryDetail: View {
             ProjectsSettingsSection(highlightedID: highlightedID)
                 .onAppear { scrollToPendingIfNeeded(proxy: proxy) }
         case .global:
-            GlobalSettingsSection(ddev: ddev, operationLock: operationLock, highlightedID: highlightedID)
+            GlobalSettingsSection(
+                ddev: ddev, operationLock: operationLock, projectListing: projectListing, highlightedID: highlightedID
+            )
                 .onAppear { scrollToPendingIfNeeded(proxy: proxy) }
         case .sharing:
             ShareSettingsSection(
-                ddev: ddev, shareProviderAvailability: shareProviderAvailability, operationLock: operationLock, highlightedID: highlightedID
+                ddev: ddev, shareProviderAvailability: shareProviderAvailability, operationLock: operationLock,
+                projectListing: projectListing, highlightedID: highlightedID
             )
                 .onAppear { scrollToPendingIfNeeded(proxy: proxy) }
         case .maintenance:
