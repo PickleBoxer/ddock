@@ -38,7 +38,7 @@ final class FinderSync: FIFinderSync {
     /// Delete only makes sense once a project actually exists there.
     override func menu(for menuKind: FIMenuKind) -> NSMenu {
         let menu = NSMenu(title: "")
-        guard let targetURL = currentTargetURL(), isDirectory(targetURL) else { return menu }
+        guard let targetURL = currentTargetDirectoryURL() else { return menu }
         let configured = isConfigured(at: targetURL)
 
         let item = menu.addItem(
@@ -79,6 +79,11 @@ final class FinderSync: FIFinderSync {
         (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
     }
 
+    private func currentTargetDirectoryURL() -> URL? {
+        guard let targetURL = currentTargetURL(), isDirectory(targetURL) else { return nil }
+        return targetURL
+    }
+
     private func isConfigured(at url: URL) -> Bool {
         FileManager.default.fileExists(atPath: url.appending(path: ".ddev/config.yaml").path)
     }
@@ -86,7 +91,7 @@ final class FinderSync: FIFinderSync {
     /// Not `@MainActor` on the method itself - an `@objc` method exposed that way traps if
     /// invoked off the main thread, which target-action dispatch here doesn't guarantee.
     @objc private func performAction(_ sender: NSMenuItem) {
-        guard let targetURL = currentTargetURL(), isDirectory(targetURL),
+        guard let targetURL = currentTargetDirectoryURL(),
               let url = (isConfigured(at: targetURL) ? FinderAction.info : FinderAction.config)
                   .url(forProjectAt: targetURL.path)
         else { return }
@@ -98,7 +103,7 @@ final class FinderSync: FIFinderSync {
     /// The main app hosts its own confirmation dialog once this opens Project Detail - this
     /// extension never confirms anything itself.
     @objc private func performDeleteAction(_ sender: NSMenuItem) {
-        guard let targetURL = currentTargetURL(), isDirectory(targetURL),
+        guard let targetURL = currentTargetDirectoryURL(),
               let url = FinderAction.delete.url(forProjectAt: targetURL.path)
         else { return }
         Task { @MainActor in
