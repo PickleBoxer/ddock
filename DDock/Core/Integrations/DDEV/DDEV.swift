@@ -131,6 +131,17 @@ final class DDEV: ToolIntegration {
         }
     }
 
+    /// Used to pick the version strategy (`DDEVVersionResolver`, ADR-0012) - not used for any
+    /// user-visible display today.
+    func version() async throws(DDEVError) -> DDEVVersion {
+        let output = try await runDDEV(["version", "-j"], currentDirectoryURL: nil)
+        do {
+            return try JSONDecoder().decode(DDEVVersionResponse.self, from: Data(output.stdout.utf8)).raw
+        } catch {
+            throw .invalidOutput(underlying: error)
+        }
+    }
+
     // MARK: - Lifecycle actions
 
     enum LifecycleCommand: String {
