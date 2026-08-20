@@ -9,21 +9,20 @@ enum ProjectDetailDestination: Hashable {
     case urls
 }
 
-/// `detail` sharpens the subtitle with PHP/Node/performance-mode once `describe` has loaded;
-/// until then it falls back to just the project type from `summary`.
+/// The subtitle sharpens with PHP/performance-mode once the describe wave has loaded; until then
+/// it falls back to just the project type.
 struct ProjectIdentityCard: View {
     let projectName: String
-    let summary: any DDEVProjectSummary
-    let detail: DDEVProjectDetail?
+    let project: DDEVProjectRecord
 
     var body: some View {
         HStack(spacing: 12) {
-            ProjectTypeBadge(type: summary.type, size: .large)
+            ProjectTypeBadge(type: project.type, size: .large)
             VStack(alignment: .leading, spacing: 4) {
                 Text(projectName)
                     .font(.title2)
                     .bold()
-                Text(detail.map(configurationSummary) ?? summary.type.capitalized)
+                Text(configurationSummary ?? project.type.capitalized)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -32,11 +31,12 @@ struct ProjectIdentityCard: View {
         .padding(.vertical, Theme.Spacing.sm)
     }
 
-    private func configurationSummary(for detail: DDEVProjectDetail) -> String {
-        var parts = [detail.type.capitalized]
-        if let php = detail.phpVersion { parts.append("PHP \(php)") }
-        if let node = detail.nodejsVersion { parts.append("Node.js \(node)") }
-        if let mode = detail.performanceMode { parts.append(mode.capitalized) }
+    private var configurationSummary: String? {
+        guard let describeWave = project.describeWave else { return nil }
+        var parts = [project.type.capitalized]
+        if let php = describeWave.phpVersion { parts.append("PHP \(php)") }
+        if let node = project.nodejsVersion { parts.append("Node.js \(node)") }
+        if let mode = describeWave.performanceMode { parts.append(mode.capitalized) }
         return parts.joined(separator: " · ")
     }
 }
@@ -47,12 +47,12 @@ struct ProjectIdentityCard: View {
 /// at once. SSH/Share always live in the overflow menu regardless of width. Breakpoints are
 /// tuned by feel, not measured.
 struct ProjectQuickConnectToolbarGroup: View {
-    let summary: any DDEVProjectSummary
+    let project: DDEVProjectRecord
     let windowWidth: CGFloat
     let store: any ProjectMaintaining
     @Binding var openInError: LaunchError?
 
-    private var allKinds: [OpenInActionSet.Kind] { OpenInActionSet.kinds(for: summary) }
+    private var allKinds: [OpenInActionSet.Kind] { OpenInActionSet.kinds(for: project) }
 
     private var coreKinds: [OpenInActionSet.Kind] {
         allKinds
@@ -82,9 +82,9 @@ struct ProjectQuickConnectToolbarGroup: View {
     var body: some View {
         HStack(spacing: 8) {
             ForEach(visibleKinds) { kind in
-                let isDisabled = kind.requiresRunning && !summary.isRunning
+                let isDisabled = kind.requiresRunning && !project.isRunning
                 Button {
-                    Task { await OpenInActionSet.perform(kind, approot: summary.approot, openInError: $openInError) }
+                    Task { await OpenInActionSet.perform(kind, approot: project.approot, openInError: $openInError) }
                 } label: {
                     Label(kind.shortTitle, systemImage: kind.systemImage)
                 }
@@ -94,7 +94,7 @@ struct ProjectQuickConnectToolbarGroup: View {
             if !overflowKinds.isEmpty {
                 Menu {
                     OpenInActionSet.menuItems(
-                        for: summary, kinds: overflowKinds, shareProviderAvailability: store.shareProviderAvailability, openInError: $openInError
+                        for: project, kinds: overflowKinds, shareProviderAvailability: store.shareProviderAvailability, openInError: $openInError
                     )
                 } label: {
                     Image(systemName: "ellipsis.circle")
@@ -191,11 +191,11 @@ struct URLsSummaryRow: View {
 /// first place.
 struct XdebugToggleRow: View {
     let projectName: String
-    let detail: DDEVProjectDetail
+    let project: DDEVProjectRecord
     let store: any ProjectMaintaining
 
     var body: some View {
-        let isRunning = detail.isRunning
+        let isRunning = project.isRunning
         let isBusy = store.isTogglingXdebug(for: projectName)
             || (isRunning && store.isLoadingXdebugStatus(for: projectName))
         HStack {
@@ -212,7 +212,7 @@ struct XdebugToggleRow: View {
             } else {
                 Toggle("Xdebug", isOn: Binding(
                     get: { store.xdebugEnabled(for: projectName) },
-                    set: { _ in Task { await store.toggleXdebug(for: projectName, approot: detail.approot) } }
+                    set: { _ in Task { await store.toggleXdebug(for: projectName, approot: project.approot) } }
                 ))
                 .labelsHidden()
                 .disabled(!isRunning)
@@ -227,12 +227,12 @@ struct XdebugToggleRow: View {
 /// so the feature stays discoverable.
 struct XHGuiToggleRow: View {
     let projectName: String
-    let detail: DDEVProjectDetail
+    let project: DDEVProjectRecord
     let store: any ProjectMaintaining
 
     var body: some View {
-        let isEnabled = detail.xhguiStatus == "enabled"
-        let isRunning = detail.isRunning
+        let isEnabled = project.describeWave?.xhguiStatus == "enabled"
+        let isRunning = project.isRunning
         let isBusy = store.isTogglingXHGui(currentlyEnabled: isEnabled, for: projectName)
         HStack {
             TintedIcon(systemImage: "gauge.with.dots.needle.67percent", tint: isEnabled ? Theme.Colors.success : .secondary)
@@ -243,7 +243,7 @@ struct XHGuiToggleRow: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            if let url = detail.xhguiHTTPSURL ?? detail.xhguiURL {
+            if let url = project.xhguiHTTPSURL ?? project.xhguiURL {
                 Button("Open") { WorkspaceLauncher.openInBrowser(urlString: url) }
                     .buttonStyle(.borderless)
                     .font(Theme.Typography.caption)
@@ -255,7 +255,7 @@ struct XHGuiToggleRow: View {
             } else {
                 Toggle("XHGui Profiling", isOn: Binding(
                     get: { isEnabled },
-                    set: { newValue in Task { await store.setXHGui(enabled: newValue, for: projectName, approot: detail.approot) } }
+                    set: { newValue in Task { await store.setXHGui(enabled: newValue, for: projectName, approot: project.approot) } }
                 ))
                 .labelsHidden()
                 .disabled(!isRunning)

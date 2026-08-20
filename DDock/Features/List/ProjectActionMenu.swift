@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Lifecycle and open-in menu items for a `DDEVProject` row, shared by the list window and the
+/// Lifecycle and open-in menu items for a `DDEVProjectRecord` row, shared by the list window and the
 /// menu-bar panel.
 enum ProjectActionMenu {
     /// Gated by `isRunning` - DDEV tolerates a redundant call, but there's no reason to offer one.
     @ViewBuilder
-    static func lifecycle(for project: DDEVProject, store: any ProjectLifecycleControlling) -> some View {
+    static func lifecycle(for project: DDEVProjectRecord, store: any ProjectLifecycleControlling) -> some View {
         let isPending = store.operationTracker.isPending(project.id)
         if project.isRunning {
             Button("Stop", systemImage: "stop.fill") { Task { await store.stop(for: project.id) } }
@@ -21,7 +21,7 @@ enum ProjectActionMenu {
     /// Browser/share stay at the parent level (see `OpenInActionSet.Kind.opensInSubmenu`); the
     /// rest collapse into an "Open In" submenu.
     @ViewBuilder
-    static func openIn(for project: DDEVProject, store: any ProjectMaintaining, openInError: Binding<LaunchError?>) -> some View {
+    static func openIn(for project: DDEVProjectRecord, store: any ProjectMaintaining, openInError: Binding<LaunchError?>) -> some View {
         let kinds = OpenInActionSet.kinds(for: project)
         OpenInActionSet.menuItems(
             for: project, kinds: kinds.filter { !$0.opensInSubmenu }, shareProviderAvailability: store.shareProviderAvailability, openInError: openInError
@@ -41,7 +41,7 @@ enum ProjectActionMenu {
     /// Compose Config were confirmed live not to need the project running; the other three
     /// diagnostics silently auto-start it if it isn't, so they're gated instead.
     @ViewBuilder
-    static func debug(for project: DDEVProject, store: any ProjectMaintaining, openInError: Binding<LaunchError?>) -> some View {
+    static func debug(for project: DDEVProjectRecord, store: any ProjectMaintaining, openInError: Binding<LaunchError?>) -> some View {
         Menu("Debug", systemImage: "stethoscope") {
             xdebugMenuItem(for: project, store: store)
             Divider()
@@ -59,7 +59,7 @@ enum ProjectActionMenu {
     /// xdebug status` itself silently auto-starts the project, so merely opening this menu must not
     /// trigger it - the toggle just shows disabled/unchecked instead.
     @ViewBuilder
-    private static func xdebugMenuItem(for project: DDEVProject, store: any ProjectMaintaining) -> some View {
+    private static func xdebugMenuItem(for project: DDEVProjectRecord, store: any ProjectMaintaining) -> some View {
         Group {
             if project.isRunning && store.isLoadingXdebugStatus(for: project.id) {
                 Text("Checking Xdebug Status…")
@@ -78,7 +78,7 @@ enum ProjectActionMenu {
     }
 
     private static func debugButton(
-        _ title: String, command: String, project: DDEVProject, requiresRunning: Bool = false, openInError: Binding<LaunchError?>
+        _ title: String, command: String, project: DDEVProjectRecord, requiresRunning: Bool = false, openInError: Binding<LaunchError?>
     ) -> some View {
         let isDisabled = requiresRunning && !project.isRunning
         return Button(title + (isDisabled ? RunningRequirement.menuTitleSuffix : "")) {
@@ -94,7 +94,7 @@ enum ProjectActionMenu {
     /// Only stages the confirmation - the caller owns `pendingDelete`'s dialog since it needs its
     /// own window/view context.
     @ViewBuilder
-    static func maintenance(for project: DDEVProject, pendingDelete: Binding<DDEVProject.ID?>) -> some View {
+    static func maintenance(for project: DDEVProjectRecord, pendingDelete: Binding<DDEVProjectRecord.ID?>) -> some View {
         Button("Delete Project…", systemImage: "trash", role: .destructive) {
             pendingDelete.wrappedValue = project.id
         }
@@ -110,10 +110,10 @@ enum ProjectActionMenu {
     /// menu-bar panel's row-tap and the List's "Project Info" row action.
     @ViewBuilder
     static func rowMenu(
-        for project: DDEVProject,
+        for project: DDEVProjectRecord,
         store: ProjectListStore,
         openInError: Binding<LaunchError?>,
-        pendingDelete: Binding<DDEVProject.ID?>,
+        pendingDelete: Binding<DDEVProjectRecord.ID?>,
         onSelectDetail: @escaping () -> Void
     ) -> some View {
         Button("Project Info", systemImage: "info.circle", action: onSelectDetail)
@@ -131,7 +131,7 @@ enum ProjectActionMenu {
 
     /// Copies `location`, not `approot` - the shortened path is what the row actually shows.
     @ViewBuilder
-    static func copy(for project: DDEVProject) -> some View {
+    static func copy(for project: DDEVProjectRecord) -> some View {
         Button {
             NSPasteboard.copy(project.location)
         } label: {

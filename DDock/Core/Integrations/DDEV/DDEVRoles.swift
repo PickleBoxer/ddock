@@ -19,8 +19,8 @@ protocol MaintenanceExecuting: AnyObject {
 /// `DDEV`'s project-fetch slice: the project list and per-project detail. `ProjectStore` depends
 /// on this, not the whole class.
 protocol ProjectFetchExecuting: AnyObject {
-    func fetchProjects() async throws(DDEVError) -> [DDEVProject]
-    func describe(_ projectName: String) async throws(DDEVError) -> DDEVProjectDetail
+    func fetchProjects() async throws(DDEVError) -> [DDEVProjectRecord]
+    func describe(_ projectName: String) async throws(DDEVError) -> DDEVProjectRecord.DescribeFields
 }
 
 /// `DDEV`'s lifecycle slice: start/stop/restart and handing off to a project's GUI client.

@@ -8,14 +8,14 @@ struct ListView: View {
     @Environment(\.openWindow) private var openWindow
     @State private var searchText = ""
     @State private var openInError: LaunchError?
-    @State private var pendingDelete: DDEVProject.ID?
-    @State private var selection: DDEVProject.ID? = nil
-    @State private var sortOrder = [KeyPathComparator(\DDEVProject.name)]
+    @State private var pendingDelete: DDEVProjectRecord.ID?
+    @State private var selection: DDEVProjectRecord.ID? = nil
+    @State private var sortOrder = [KeyPathComparator(\DDEVProjectRecord.name)]
     /// Separate from `store.isRefreshing`, which is also true for background fetches - this spins
     /// only for the button's own tap.
     @State private var isManualRefreshing = false
 
-    private var filteredProjects: [DDEVProject] {
+    private var filteredProjects: [DDEVProjectRecord] {
         guard !searchText.isEmpty else { return store.projects }
         return store.projects.filter {
             $0.name.localizedCaseInsensitiveContains(searchText)
@@ -23,7 +23,7 @@ struct ListView: View {
         }
     }
 
-    private var sortedProjects: [DDEVProject] {
+    private var sortedProjects: [DDEVProjectRecord] {
         filteredProjects.sorted(using: sortOrder)
     }
 
@@ -63,7 +63,7 @@ struct ListView: View {
     }
 
     @ViewBuilder
-    private func rowMenu(for project: DDEVProject) -> some View {
+    private func rowMenu(for project: DDEVProjectRecord) -> some View {
         ProjectActionMenu.rowMenu(
             for: project, store: store, openInError: $openInError, pendingDelete: $pendingDelete,
             onSelectDetail: { openProjectDetail(project) }
@@ -73,7 +73,7 @@ struct ListView: View {
     /// Padding lives inside each label - `.accessoryBar`'s hover background wraps the label's own
     /// bounds, so padding outside the button would never grow the hit zone.
     @ViewBuilder
-    private func rowActions(for project: DDEVProject) -> some View {
+    private func rowActions(for project: DDEVProjectRecord) -> some View {
         HStack(spacing: 0) {
             rowActionButton(title: "Project Info", systemImage: "info.circle") {
                 openProjectDetail(project)
@@ -103,7 +103,7 @@ struct ListView: View {
         .help(title)
     }
 
-    private func openProjectDetail(_ project: DDEVProject) {
+    private func openProjectDetail(_ project: DDEVProjectRecord) {
         openWindow(value: project.id)
         NSApp.activateAfterOpeningWindow()
     }
@@ -166,7 +166,7 @@ struct ListView: View {
         } else if filteredProjects.isEmpty {
             ContentUnavailableView.search(text: searchText)
         } else {
-            Table(of: DDEVProject.self, selection: $selection, sortOrder: $sortOrder) {
+            Table(of: DDEVProjectRecord.self, selection: $selection, sortOrder: $sortOrder) {
                 TableColumn("Status", sortUsing: KeyPathComparator(\.status.sortRank)) { project in
                     Group {
                         if store.operationTracker.isPending(project.id) {

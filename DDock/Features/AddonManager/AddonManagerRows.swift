@@ -4,7 +4,7 @@ import SwiftUI
 /// (not a whole-window overlay) - the winning variant from this feature's prototype comparison.
 struct AddonListRow: View {
     let row: AddonRow
-    let projectID: DDEVProject.ID
+    let projectID: DDEVProjectRecord.ID
     let addonStore: AddonStore
 
     var body: some View {

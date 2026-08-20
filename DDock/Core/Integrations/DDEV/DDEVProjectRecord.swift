@@ -2,16 +2,19 @@ import Foundation
 
 /// A project's identity and state, accumulated from up to two disjoint `ddev` command waves - the
 /// list wave (`ddev list -j`) and the describe wave (`ddev describe <project> -j`) - rather than
-/// two separate decoded shapes behind a shared protocol (`DDEVProject`/`DDEVProjectDetail`, see
-/// ADR-0010). A field belongs to whichever wave actually reports it, never both: `list -j` and
+/// two separate decoded shapes behind a shared protocol (formerly `DDEVProject`/`DDEVProjectDetail`,
+/// see ADR-0010). A field belongs to whichever wave actually reports it, never both: `list -j` and
 /// `describe -j`'s raw payloads genuinely overlap on the wire (both report `status`, `primary_url`,
 /// `mutagen_enabled`, and more - confirmed live against `arp-kickstart`), but only the wave
 /// documented as that field's owner below ever decodes it; the other wave's decoder simply has no
 /// corresponding property to fill.
 ///
-/// List-wave fields are always present once a project is known at all; describe-wave fields start
-/// `nil` and are filled in by `apply(_:)` once that project's describe wave completes. Not yet
-/// wired into `ProjectStore` - ticket 03.
+/// List-wave fields are always present once a project is known at all; `describeWave` starts `nil`
+/// and is filled in by `apply(_:)` once that project's describe wave completes. Every describe-wave
+/// field lives on the single nested `describeWave` rather than as 20-odd flat optionals on this
+/// type directly - `ProjectStore` (ticket 03) needs to apply/clear/preserve that whole batch as one
+/// unit (on describe fetch, on Detail-window eviction, and across a routine list-wave refresh,
+/// respectively), which collapses to one assignment each this way.
 nonisolated struct DDEVProjectRecord: Identifiable, Sendable {
     var id: String { name }
 
@@ -39,34 +42,7 @@ nonisolated struct DDEVProjectRecord: Identifiable, Sendable {
 
     // MARK: - Describe wave (`ddev describe <project> -j`)
 
-    var phpVersion: String?
-    var webserverType: String?
-    var webImage: String?
-    /// Declared/configured value only - the live runtime toggle is tracked separately (`Live
-    /// state` in `CONTEXT.md`), since `describe`'s own field for it has been observed to go stale
-    /// right after toggling.
-    var xdebugEnabled: Bool?
-    var databaseType: String?
-    var databaseVersion: String?
-    var databaseImage: String?
-    var databaseInfo: DDEVDatabaseInfo?
-    var hostname: String?
-    var hostnames: [String]?
-    var httpURLs: [String]?
-    var httpsURLs: [String]?
-    var urls: [String]?
-    var routerStatus: String?
-    var routerStatusLog: String?
-    /// Effective (merged) ports, unlike any project-level override elsewhere.
-    var routerHTTPPort: String?
-    var routerHTTPSPort: String?
-    var xhguiStatus: String?
-    var xhprofMode: String?
-    var sshAgentStatus: String?
-    var failOnHookFail: Bool?
-    /// Effective performance mode.
-    var performanceMode: String?
-    var services: [String: DDEVServiceDetail]?
+    var describeWave: DescribeFields?
 
     var isRunning: Bool { status == .running }
 }
@@ -89,8 +65,7 @@ extension DDEVProjectRecord: Decodable {
         case nodejsVersion = "nodejs_version"
     }
 
-    /// Decodes exactly the list wave - every describe-wave property starts `nil` until `apply(_:)`
-    /// runs.
+    /// Decodes exactly the list wave - `describeWave` starts `nil` until `apply(_:)` runs.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         name = try container.decode(String.self, forKey: .name)
@@ -112,30 +87,7 @@ extension DDEVProjectRecord: Decodable {
         xhguiHTTPSURL = try container.decodeIfPresent(String.self, forKey: .xhguiHTTPSURL)
         location = try container.decode(String.self, forKey: .location)
         nodejsVersion = try container.decodeIfPresent(String.self, forKey: .nodejsVersion)
-
-        phpVersion = nil
-        webserverType = nil
-        webImage = nil
-        xdebugEnabled = nil
-        databaseType = nil
-        databaseVersion = nil
-        databaseImage = nil
-        databaseInfo = nil
-        hostname = nil
-        hostnames = nil
-        httpURLs = nil
-        httpsURLs = nil
-        urls = nil
-        routerStatus = nil
-        routerStatusLog = nil
-        routerHTTPPort = nil
-        routerHTTPSPort = nil
-        xhguiStatus = nil
-        xhprofMode = nil
-        sshAgentStatus = nil
-        failOnHookFail = nil
-        performanceMode = nil
-        services = nil
+        describeWave = nil
     }
 }
 
@@ -152,6 +104,9 @@ extension DDEVProjectRecord {
         let phpVersion: String?
         let webserverType: String?
         let webImage: String?
+        /// Declared/configured value only - the live runtime toggle is tracked separately (`Live
+        /// state` in `CONTEXT.md`), since this field has been observed to go stale right after
+        /// toggling.
         let xdebugEnabled: Bool
         let databaseType: String?
         let databaseVersion: String?
@@ -164,12 +119,14 @@ extension DDEVProjectRecord {
         let urls: [String]
         let routerStatus: String?
         let routerStatusLog: String?
+        /// Effective (merged) ports, unlike any project-level override elsewhere.
         let routerHTTPPort: String?
         let routerHTTPSPort: String?
         let xhguiStatus: String?
         let xhprofMode: String?
         let sshAgentStatus: String?
         let failOnHookFail: Bool
+        /// Effective performance mode.
         let performanceMode: String?
         let services: [String: DDEVServiceDetail]
 
@@ -197,36 +154,74 @@ extension DDEVProjectRecord {
         }
     }
 
-    /// Fills in every describe-wave field from a completed describe wave - list-wave fields are
-    /// left untouched, matching the disjoint-by-design field ownership documented above.
+    /// Fills in the describe wave from a completed fetch - list-wave fields are left untouched.
     mutating func apply(_ fields: DescribeFields) {
-        phpVersion = fields.phpVersion
-        webserverType = fields.webserverType
-        webImage = fields.webImage
-        xdebugEnabled = fields.xdebugEnabled
-        databaseType = fields.databaseType
-        databaseVersion = fields.databaseVersion
-        databaseImage = fields.databaseImage
-        databaseInfo = fields.databaseInfo
-        hostname = fields.hostname
-        hostnames = fields.hostnames
-        httpURLs = fields.httpURLs
-        httpsURLs = fields.httpsURLs
-        urls = fields.urls
-        routerStatus = fields.routerStatus
-        routerStatusLog = fields.routerStatusLog
-        routerHTTPPort = fields.routerHTTPPort
-        routerHTTPSPort = fields.routerHTTPSPort
-        xhguiStatus = fields.xhguiStatus
-        xhprofMode = fields.xhprofMode
-        sshAgentStatus = fields.sshAgentStatus
-        failOnHookFail = fields.failOnHookFail
-        performanceMode = fields.performanceMode
-        services = fields.services
+        describeWave = fields
     }
 }
 
 /// `ddev describe -j` wraps its payload the same way `list -j` does.
 struct DDEVProjectRecordDescribeResponse: Sendable, Decodable {
     let raw: DDEVProjectRecord.DescribeFields
+}
+
+/// The three-state result of a `ddev list -j`/`describe -j` `status` field.
+nonisolated enum DDEVStatus: String, Sendable, Decodable {
+    case running, paused, stopped, starting, stopping
+    case unknown
+
+    init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer().decode(String.self)
+        self = DDEVStatus(rawValue: value) ?? .unknown
+    }
+}
+
+struct DDEVDatabaseInfo: Sendable, Decodable {
+    let databaseType: String
+    let databaseVersion: String
+    let host: String
+    let port: String
+    let publishedPort: Int
+    let username: String
+    let password: String
+    let databaseName: String
+
+    enum CodingKeys: String, CodingKey {
+        case databaseType = "database_type"
+        case databaseVersion = "database_version"
+        case host, username, password
+        case port = "dbPort"
+        case publishedPort = "published_port"
+        case databaseName = "dbname"
+    }
+}
+
+/// One Docker container backing the project. `status` is a raw Docker state string, not `DDEVStatus`.
+struct DDEVServiceDetail: Sendable, Decodable {
+    let shortName: String
+    let fullName: String
+    let image: String
+    let status: String
+    let exposedPorts: String
+    let hostPorts: String
+    let httpURL: String?
+    let httpsURL: String?
+    let virtualHost: String?
+    let describeInfo: String?
+    let describeURLPort: String?
+
+    enum CodingKeys: String, CodingKey {
+        case image, status
+        case shortName = "short_name"
+        case fullName = "full_name"
+        case exposedPorts = "exposed_ports"
+        case hostPorts = "host_ports"
+        case httpURL = "http_url"
+        case httpsURL = "https_url"
+        case virtualHost = "virtual_host"
+        case describeInfo = "describe-info"
+        case describeURLPort = "describe-url-port"
+    }
+
+    var isRunning: Bool { status.lowercased() == "running" }
 }

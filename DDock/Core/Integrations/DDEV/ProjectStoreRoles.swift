@@ -4,7 +4,7 @@ import Foundation
 /// Callers that only render or refresh the list depend on this, not the whole store.
 @MainActor
 protocol ProjectListing: AnyObject {
-    var projects: [DDEVProject] { get }
+    var projects: [DDEVProjectRecord] { get }
     var isLoading: Bool { get }
     var error: DDEVError? { get }
     var isRefreshing: Bool { get }
@@ -14,26 +14,26 @@ protocol ProjectListing: AnyObject {
 /// `ProjectStore`'s per-project detail-cache slice.
 @MainActor
 protocol ProjectDetailCaching: AnyObject {
-    func detail(for id: DDEVProject.ID) -> DDEVProjectDetail?
-    func isLoadingDetail(for id: DDEVProject.ID) -> Bool
-    func detailError(for id: DDEVProject.ID) -> DDEVError?
-    func isRefreshingDetail(for id: DDEVProject.ID) -> Bool
-    func fetchDetail(for id: DDEVProject.ID) async
+    func detail(for id: DDEVProjectRecord.ID) -> DDEVProjectRecord?
+    func isLoadingDetail(for id: DDEVProjectRecord.ID) -> Bool
+    func detailError(for id: DDEVProjectRecord.ID) -> DDEVError?
+    func isRefreshingDetail(for id: DDEVProjectRecord.ID) -> Bool
+    func fetchDetail(for id: DDEVProjectRecord.ID) async
     /// Evicts every window-scoped cache for `id` (detail, snapshots, share-default-provider).
     /// Deliberately excludes the maintenance slice's `xdebugStatusLoadables` - it's also fed by
     /// the persistent List row's Debug menu, so evicting it here would blank that row's Xdebug
     /// state while the app keeps running.
-    func evict(for id: DDEVProject.ID)
+    func evict(for id: DDEVProjectRecord.ID)
 }
 
 /// `ProjectStore`'s lifecycle-orchestration slice: start/stop/restart, their shared pending/error
 /// tracking, and handing off to a project's GUI client.
 @MainActor
 protocol ProjectLifecycleControlling: AnyObject {
-    var operationTracker: OperationTracker<DDEVProject.ID> { get }
-    func start(for id: DDEVProject.ID) async
-    func stop(for id: DDEVProject.ID) async
-    func restart(for id: DDEVProject.ID) async
+    var operationTracker: OperationTracker<DDEVProjectRecord.ID> { get }
+    func start(for id: DDEVProjectRecord.ID) async
+    func stop(for id: DDEVProjectRecord.ID) async
+    func restart(for id: DDEVProjectRecord.ID) async
     func launchGUIClient(_ command: String, at approot: String) async
 }
 
@@ -44,20 +44,20 @@ protocol ProjectLifecycleControlling: AnyObject {
 @MainActor
 protocol DatabaseManaging: AnyObject {
     var databaseOperationTracker: OperationTracker<DatabaseOperationID> { get }
-    func snapshots(for id: DDEVProject.ID) -> [DDEVSnapshot]
-    func isLoadingSnapshots(for id: DDEVProject.ID) -> Bool
-    func snapshotsError(for id: DDEVProject.ID) -> DDEVError?
-    func fetchSnapshots(for id: DDEVProject.ID) async
-    func diagnosticsMessage(for id: DDEVProject.ID, kind: DatabaseOperationID.Kind) -> String?
+    func snapshots(for id: DDEVProjectRecord.ID) -> [DDEVSnapshot]
+    func isLoadingSnapshots(for id: DDEVProjectRecord.ID) -> Bool
+    func snapshotsError(for id: DDEVProjectRecord.ID) -> DDEVError?
+    func fetchSnapshots(for id: DDEVProjectRecord.ID) async
+    func diagnosticsMessage(for id: DDEVProjectRecord.ID, kind: DatabaseOperationID.Kind) -> String?
 
-    func createSnapshot(for id: DDEVProject.ID, name: String?) async
-    func restoreSnapshot(for id: DDEVProject.ID, approot: String, name: String) async
-    func deleteSnapshot(for id: DDEVProject.ID, name: String) async
-    func exportDatabase(for id: DDEVProject.ID, to destination: URL, compression: DDEV.ExportCompression) async
-    func importDatabase(for id: DDEVProject.ID, from source: URL) async
-    func importFiles(for id: DDEVProject.ID, approot: String, from source: URL) async
-    func checkDatabaseMatch(for id: DDEVProject.ID, approot: String) async
-    func volumeDatabaseVersion(for id: DDEVProject.ID, approot: String) async
+    func createSnapshot(for id: DDEVProjectRecord.ID, name: String?) async
+    func restoreSnapshot(for id: DDEVProjectRecord.ID, approot: String, name: String) async
+    func deleteSnapshot(for id: DDEVProjectRecord.ID, name: String) async
+    func exportDatabase(for id: DDEVProjectRecord.ID, to destination: URL, compression: DDEV.ExportCompression) async
+    func importDatabase(for id: DDEVProjectRecord.ID, from source: URL) async
+    func importFiles(for id: DDEVProjectRecord.ID, approot: String, from source: URL) async
+    func checkDatabaseMatch(for id: DDEVProjectRecord.ID, approot: String) async
+    func volumeDatabaseVersion(for id: DDEVProjectRecord.ID, approot: String) async
 }
 
 /// `ProjectStore`'s maintenance slice: Xdebug's toggle-with-known-state, XHGui's toggle (also
@@ -71,13 +71,13 @@ protocol ProjectMaintaining: AnyObject {
     /// Set by Finder Sync's "Delete DDEV Project" hand-off right before it opens Project Detail's
     /// window, since that `ddock://` hand-off has no view of its own to host a confirmation dialog.
     /// The opened `ProjectDetailView` reads this once, stages its own `pendingDelete`, and clears it.
-    var pendingFinderDelete: DDEVProject.ID? { get set }
-    func xdebugEnabled(for id: DDEVProject.ID) -> Bool
-    func isLoadingXdebugStatus(for id: DDEVProject.ID) -> Bool
-    func fetchXdebugStatus(for id: DDEVProject.ID, approot: String) async
-    func toggleXdebug(for id: DDEVProject.ID, approot: String) async
-    func setXHGui(enabled: Bool, for id: DDEVProject.ID, approot: String) async
-    func deleteProject(for id: DDEVProject.ID) async
+    var pendingFinderDelete: DDEVProjectRecord.ID? { get set }
+    func xdebugEnabled(for id: DDEVProjectRecord.ID) -> Bool
+    func isLoadingXdebugStatus(for id: DDEVProjectRecord.ID) -> Bool
+    func fetchXdebugStatus(for id: DDEVProjectRecord.ID, approot: String) async
+    func toggleXdebug(for id: DDEVProjectRecord.ID, approot: String) async
+    func setXHGui(enabled: Bool, for id: DDEVProjectRecord.ID, approot: String) async
+    func deleteProject(for id: DDEVProjectRecord.ID) async
 
     /// Detection/install state for the optional share-provider binaries - gates the ngrok/
     /// Cloudflared choices everywhere they're offered. Feature-scoped, not part of `Toolchain`/
@@ -87,29 +87,29 @@ protocol ProjectMaintaining: AnyObject {
     /// This project's own `share_default_provider` override, read directly from
     /// `.ddev/config.yaml` since no ddev command exposes it as data - `nil` means no override
     /// (inherits the global default).
-    func shareDefaultProvider(for id: DDEVProject.ID) -> String?
-    func isLoadingShareDefaultProvider(for id: DDEVProject.ID) -> Bool
-    func fetchShareDefaultProvider(for id: DDEVProject.ID, approot: String) async
+    func shareDefaultProvider(for id: DDEVProjectRecord.ID) -> String?
+    func isLoadingShareDefaultProvider(for id: DDEVProjectRecord.ID) -> Bool
+    func fetchShareDefaultProvider(for id: DDEVProjectRecord.ID, approot: String) async
     /// `nil` clears the override (writes an empty value, reverting to inheriting global).
-    func setShareDefaultProvider(_ provider: DDEVTerminalCommand.ShareProvider?, for id: DDEVProject.ID, approot: String) async
+    func setShareDefaultProvider(_ provider: DDEVTerminalCommand.ShareProvider?, for id: DDEVProjectRecord.ID, approot: String) async
 }
 
 /// Named busy-state queries over `maintenanceOperationTracker`, so callers (row views) don't
 /// construct `MaintenanceOperationID` values themselves to ask "is this row's action pending?".
 extension ProjectMaintaining {
-    func isTogglingXdebug(for id: DDEVProject.ID) -> Bool {
+    func isTogglingXdebug(for id: DDEVProjectRecord.ID) -> Bool {
         maintenanceOperationTracker.isPending(MaintenanceOperationID(projectID: id, kind: .toggleXdebug))
     }
 
     /// `currentlyEnabled` is the value *before* toggling - the pending operation targets the
     /// opposite state, matching `XHGuiToggleRow`'s `Toggle` semantics.
-    func isTogglingXHGui(currentlyEnabled: Bool, for id: DDEVProject.ID) -> Bool {
+    func isTogglingXHGui(currentlyEnabled: Bool, for id: DDEVProjectRecord.ID) -> Bool {
         maintenanceOperationTracker.isPending(MaintenanceOperationID(projectID: id, kind: .setXHGui(!currentlyEnabled)))
     }
 
     /// True if any provider choice - including "Use Global Default" (`nil`) - is mid-write for
     /// this project.
-    func isSettingShareDefaultProvider(for id: DDEVProject.ID) -> Bool {
+    func isSettingShareDefaultProvider(for id: DDEVProjectRecord.ID) -> Bool {
         DDEVTerminalCommand.ShareProvider.allCases
             .map { MaintenanceOperationID(projectID: id, kind: .setShareDefaultProvider($0)) }
             .contains { maintenanceOperationTracker.isPending($0) }
@@ -121,40 +121,40 @@ extension ProjectMaintaining {
 /// construct `DatabaseOperationID` values themselves to ask "is this row's action pending?" -
 /// mirrors `ProjectMaintaining`'s queries above.
 extension DatabaseManaging {
-    func isCreatingSnapshot(for id: DDEVProject.ID) -> Bool {
+    func isCreatingSnapshot(for id: DDEVProjectRecord.ID) -> Bool {
         databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .createSnapshot))
     }
 
-    func isRestoringSnapshot(_ name: String, for id: DDEVProject.ID) -> Bool {
+    func isRestoringSnapshot(_ name: String, for id: DDEVProjectRecord.ID) -> Bool {
         databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .restoreSnapshot(name)))
             || databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .snapshotThenRestore(name)))
     }
 
-    func isDeletingSnapshot(_ name: String, for id: DDEVProject.ID) -> Bool {
+    func isDeletingSnapshot(_ name: String, for id: DDEVProjectRecord.ID) -> Bool {
         databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .deleteSnapshot(name)))
     }
 
-    func isExportingDatabase(for id: DDEVProject.ID) -> Bool {
+    func isExportingDatabase(for id: DDEVProjectRecord.ID) -> Bool {
         databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .exportDatabase))
     }
 
-    func isImportingDatabase(for id: DDEVProject.ID) -> Bool {
+    func isImportingDatabase(for id: DDEVProjectRecord.ID) -> Bool {
         databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .importDatabase))
             || databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .snapshotThenImportDatabase))
     }
 
-    func isImportingFiles(for id: DDEVProject.ID) -> Bool {
+    func isImportingFiles(for id: DDEVProjectRecord.ID) -> Bool {
         databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .importFiles))
     }
 
-    func isRunningDiagnostic(_ kind: DatabaseOperationID.Kind, for id: DDEVProject.ID) -> Bool {
+    func isRunningDiagnostic(_ kind: DatabaseOperationID.Kind, for id: DDEVProjectRecord.ID) -> Bool {
         databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: kind))
     }
 
     /// True if the snapshot taken just before a restore/import hand-off failed, so the caller can
     /// abort without touching the live database. See `createSnapshotThenRestore`/
     /// `createSnapshotThenImportDatabase` below.
-    func snapshotCreationFailed(for id: DDEVProject.ID) -> Bool {
+    func snapshotCreationFailed(for id: DDEVProjectRecord.ID) -> Bool {
         databaseOperationTracker.error(for: DatabaseOperationID(projectID: id, kind: .createSnapshot)) != nil
     }
 
@@ -164,7 +164,7 @@ extension DatabaseManaging {
     /// `snapshotThenRestore` tracker id (in addition to each step's own id) so the target
     /// snapshot's row stays busy for the combo's whole duration, not just its own step - see
     /// `isRestoringSnapshot`.
-    func createSnapshotThenRestore(for id: DDEVProject.ID, approot: String, snapshot: DDEVSnapshot) async {
+    func createSnapshotThenRestore(for id: DDEVProjectRecord.ID, approot: String, snapshot: DDEVSnapshot) async {
         await databaseOperationTracker.run(DatabaseOperationID(projectID: id, kind: .snapshotThenRestore(snapshot.name))) {
             await createSnapshot(for: id, name: nil)
             guard !snapshotCreationFailed(for: id) else { return }
@@ -173,7 +173,7 @@ extension DatabaseManaging {
     }
 
     /// See `createSnapshotThenRestore` above - same shape, targeting Import instead of Restore.
-    func createSnapshotThenImportDatabase(for id: DDEVProject.ID, from source: URL) async {
+    func createSnapshotThenImportDatabase(for id: DDEVProjectRecord.ID, from source: URL) async {
         await databaseOperationTracker.run(DatabaseOperationID(projectID: id, kind: .snapshotThenImportDatabase)) {
             await createSnapshot(for: id, name: nil)
             guard !snapshotCreationFailed(for: id) else { return }

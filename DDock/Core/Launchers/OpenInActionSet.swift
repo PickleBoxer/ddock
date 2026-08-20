@@ -95,7 +95,7 @@ enum OpenInActionSet {
     /// `primaryURL` is a static, config-derived address (`<name>.ddev.site`) present even when
     /// stopped - so browser is only omitted for lack of a configured URL at all, never for the
     /// project being stopped (that's `Kind.requiresRunning`'s job instead).
-    static func kinds(for project: any DDEVProjectSummary) -> [Kind] {
+    static func kinds(for project: DDEVProjectRecord) -> [Kind] {
         var kinds: [Kind] = []
         if let url = project.primaryURL, !url.isEmpty {
             kinds.append(.browser(urlString: url))
@@ -143,7 +143,7 @@ enum OpenInActionSet {
     /// the reason has to live in the text itself.
     @ViewBuilder
     static func menuItems(
-        for project: any DDEVProjectSummary, kinds: [Kind]? = nil, shareProviderAvailability: ShareProviderAvailability, openInError: Binding<LaunchError?>
+        for project: DDEVProjectRecord, kinds: [Kind]? = nil, shareProviderAvailability: ShareProviderAvailability, openInError: Binding<LaunchError?>
     ) -> some View {
         ForEach(kinds ?? Self.kinds(for: project)) { kind in
             if kind == .shareTunnel {
@@ -164,7 +164,7 @@ enum OpenInActionSet {
     /// per-project override this menu doesn't read.
     @ViewBuilder
     private static func shareTunnelMenu(
-        for project: any DDEVProjectSummary, shareProviderAvailability: ShareProviderAvailability, openInError: Binding<LaunchError?>
+        for project: DDEVProjectRecord, shareProviderAvailability: ShareProviderAvailability, openInError: Binding<LaunchError?>
     ) -> some View {
         let isDisabled = !project.isRunning
         Menu(Kind.shareTunnel.menuTitle + (isDisabled ? RunningRequirement.menuTitleSuffix : ""), systemImage: Kind.shareTunnel.systemImage) {

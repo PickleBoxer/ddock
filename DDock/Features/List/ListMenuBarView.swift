@@ -13,7 +13,7 @@ struct ListMenuBarView: View {
 
     @Environment(\.openWindow) private var openWindow
     @State private var openInError: LaunchError?
-    @State private var pendingDelete: DDEVProject.ID?
+    @State private var pendingDelete: DDEVProjectRecord.ID?
 
     /// Horizontal inset is set per title/row/divider/footer item rather than on a wrapping
     /// container, so every line's text starts at the same x.
@@ -125,7 +125,7 @@ struct ListMenuBarView: View {
         }
     }
 
-    private func openProjectDetail(_ project: DDEVProject) {
+    private func openProjectDetail(_ project: DDEVProjectRecord) {
         openWindow(value: project.id)
         NSApp.activateAfterOpeningWindow()
     }

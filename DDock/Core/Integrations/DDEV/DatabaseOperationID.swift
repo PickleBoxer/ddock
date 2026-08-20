@@ -1,8 +1,8 @@
 import Foundation
 
 /// Keys `ProjectStore.databaseOperationTracker` per project *and* per action, unlike lifecycle's
-/// project-only `OperationTracker<DDEVProject.ID>` - database actions (create/restore/delete a
-/// snapshot, export, import, diagnostics) are independent of each other and shouldn't all spin
+/// project-only `OperationTracker<DDEVProjectRecord.ID>` - database actions (create/restore/delete
+/// a snapshot, export, import, diagnostics) are independent of each other and shouldn't all spin
 /// together just because one of them is in flight.
 struct DatabaseOperationID: Hashable {
     enum Kind: Hashable {
@@ -22,6 +22,6 @@ struct DatabaseOperationID: Hashable {
         case snapshotThenImportDatabase
     }
 
-    let projectID: DDEVProject.ID
+    let projectID: DDEVProjectRecord.ID
     let kind: Kind
 }

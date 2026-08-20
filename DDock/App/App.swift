@@ -103,7 +103,7 @@ struct DDockApp: App {
         .handlesExternalEvents(matching: [])
 
         // Keyed, several open side by side - unlike the singleton Windows, closing one fully tears down its state.
-        WindowGroup(id: WindowID.projectDetail, for: DDEVProject.ID.self) { $projectID in
+        WindowGroup(id: WindowID.projectDetail, for: DDEVProjectRecord.ID.self) { $projectID in
             if let projectID {
                 ProjectDetailView(store: appDelegate.projectStore, addonStore: appDelegate.addonStore, projectName: projectID)
                     .frame(minWidth: 480, minHeight: 380)

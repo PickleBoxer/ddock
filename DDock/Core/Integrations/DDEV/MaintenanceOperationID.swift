@@ -11,6 +11,6 @@ struct MaintenanceOperationID: Hashable {
         case delete
     }
 
-    let projectID: DDEVProject.ID
+    let projectID: DDEVProjectRecord.ID
     let kind: Kind
 }

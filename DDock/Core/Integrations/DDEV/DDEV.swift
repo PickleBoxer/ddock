@@ -113,19 +113,19 @@ final class DDEV: ToolIntegration {
         await pathResolver.resolve() != nil ? .ready : .notInstalled
     }
 
-    func fetchProjects() async throws(DDEVError) -> [DDEVProject] {
+    func fetchProjects() async throws(DDEVError) -> [DDEVProjectRecord] {
         let output = try await runDDEV(["list", "-j"], currentDirectoryURL: nil)
         do {
-            return try JSONDecoder().decode(DDEVListResponse.self, from: Data(output.stdout.utf8)).raw
+            return try JSONDecoder().decode(DDEVProjectRecordListResponse.self, from: Data(output.stdout.utf8)).raw
         } catch {
             throw .invalidOutput(underlying: error)
         }
     }
 
-    func describe(_ projectName: String) async throws(DDEVError) -> DDEVProjectDetail {
+    func describe(_ projectName: String) async throws(DDEVError) -> DDEVProjectRecord.DescribeFields {
         let output = try await runDDEV(["describe", projectName, "-j"], currentDirectoryURL: nil)
         do {
-            return try JSONDecoder().decode(DDEVDescribeResponse.self, from: Data(output.stdout.utf8)).raw
+            return try JSONDecoder().decode(DDEVProjectRecordDescribeResponse.self, from: Data(output.stdout.utf8)).raw
         } catch {
             throw .invalidOutput(underlying: error)
         }

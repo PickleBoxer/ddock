@@ -4,10 +4,10 @@ import SwiftUI
 /// A single project's row in the menu-bar panel. Owns its own hover state so hovering one row
 /// doesn't force the whole panel to re-diff every other row.
 struct ProjectRow: View {
-    let project: DDEVProject
+    let project: DDEVProjectRecord
     let store: ProjectListStore
     @Binding var openInError: LaunchError?
-    @Binding var pendingDelete: DDEVProject.ID?
+    @Binding var pendingDelete: DDEVProjectRecord.ID?
     let onSelect: () -> Void
 
     @State private var isHovering = false

@@ -5,7 +5,7 @@ extension View {
     /// Detail's own delete action. `ddev delete` snapshots the database by default, so this single
     /// gate is enough - no separate "create snapshot first" step like the database import/restore
     /// flows need.
-    func deleteProjectConfirmation(_ pendingDeleteID: Binding<DDEVProject.ID?>, store: any ProjectMaintaining) -> some View {
+    func deleteProjectConfirmation(_ pendingDeleteID: Binding<DDEVProjectRecord.ID?>, store: any ProjectMaintaining) -> some View {
         confirmationDialog(
             "Delete Project",
             isPresented: pendingDeleteID.isPresented(),

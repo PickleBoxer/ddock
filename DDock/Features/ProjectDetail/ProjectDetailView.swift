@@ -10,25 +10,24 @@ struct ProjectDetailView: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
     @State private var openInError: LaunchError?
-    @State private var pendingDelete: DDEVProject.ID?
+    @State private var pendingDelete: DDEVProjectRecord.ID?
     /// Separate from `store.isRefreshingDetail(for:)`, which is also true for background fetches -
     /// this spins only for the button's own tap.
     @State private var isManualRefreshing = false
     /// Drives `ProjectQuickConnectToolbarGroup`'s adaptive icon count as the window resizes.
     @State private var windowWidth: CGFloat = 0
 
-    /// Prefers the full `describe` payload once loaded; falls back to the summary already known
-    /// from the list, so this window never has to start on a blank screen.
-    private var knownSummary: (any DDEVProjectSummary)? {
-        if let detail = store.detail(for: projectName) { return detail }
-        return store.projects.first(where: { $0.id == projectName })
+    /// Present as soon as the list wave knows this project, so this window never has to start on a
+    /// blank screen - `describeWave`-dependent rows/sections gate on that individually instead.
+    private var project: DDEVProjectRecord? {
+        store.detail(for: projectName)
     }
 
     var body: some View {
         NavigationStack {
             content
                 .navigationTitle(projectName)
-                .navigationSubtitle(knownSummary?.status.displayName ?? "")
+                .navigationSubtitle(project?.status.displayName ?? "")
                 .navigationDestination(for: ProjectDetailDestination.self) { destination in
                     destinationView(for: destination)
                 }
@@ -47,16 +46,16 @@ struct ProjectDetailView: View {
                         .disabled(store.isRefreshingDetail(for: projectName))
                         .help("Refresh")
                     }
-                    if let knownSummary {
+                    if let project {
                         ToolbarSpacer(.fixed, placement: .primaryAction)
                         ToolbarItemGroup(placement: .primaryAction) {
-                            lifecycleButtons(isRunning: knownSummary.isRunning)
+                            lifecycleButtons(isRunning: project.isRunning)
                         }
                     }
-                    if let knownSummary {
+                    if let project {
                         ToolbarItem(placement: .principal) {
                             ProjectQuickConnectToolbarGroup(
-                                summary: knownSummary, windowWidth: windowWidth, store: store, openInError: $openInError
+                                project: project, windowWidth: windowWidth, store: store, openInError: $openInError
                             )
                         }
                     }
@@ -73,8 +72,8 @@ struct ProjectDetailView: View {
         // `ddev xdebug status` itself silently auto-starts a stopped project, so this must not
         // fire just because the window opened while it's stopped.
         .task(id: projectName) {
-            if let approot = knownSummary?.approot, knownSummary?.isRunning == true {
-                await store.fetchXdebugStatus(for: projectName, approot: approot)
+            if let project, project.isRunning {
+                await store.fetchXdebugStatus(for: projectName, approot: project.approot)
             }
         }
         // Covers both a freshly-opened window (flag already set before this view's first
@@ -140,25 +139,23 @@ struct ProjectDetailView: View {
     @ViewBuilder
     private var content: some View {
         Group {
-            if let knownSummary {
+            if let project {
                 Form {
                     Section {
-                        ProjectIdentityCard(
-                            projectName: projectName, summary: knownSummary, detail: store.detail(for: projectName)
-                        )
+                        ProjectIdentityCard(projectName: projectName, project: project)
                     }
 
                     Section {
-                        detailRows(detail: store.detail(for: projectName))
+                        detailRows(project: project)
                     }
 
-                    if let detail = store.detail(for: projectName) {
+                    if project.describeWave != nil {
                         Section {
-                            XdebugToggleRow(projectName: projectName, detail: detail, store: store)
-                            XHGuiToggleRow(projectName: projectName, detail: detail, store: store)
-                            ShareProviderRow(projectName: projectName, approot: detail.approot, store: store)
-                            if let mailpitURL = detail.mailpitHTTPSURL ?? detail.mailpitURL {
-                                MailpitLinkRow(url: mailpitURL, isRunning: detail.isRunning)
+                            XdebugToggleRow(projectName: projectName, project: project, store: store)
+                            XHGuiToggleRow(projectName: projectName, project: project, store: store)
+                            ShareProviderRow(projectName: projectName, approot: project.approot, store: store)
+                            if let mailpitURL = project.mailpitHTTPSURL ?? project.mailpitURL {
+                                MailpitLinkRow(url: mailpitURL, isRunning: project.isRunning)
                             }
                         }
                     }
@@ -200,16 +197,13 @@ struct ProjectDetailView: View {
     }
 
     /// Every project has all three rows, so the labels render immediately; only the trailing
-    /// value waits on `describe`. Database/URLs can still turn out absent once loaded, in which
-    /// case the row simply drops out rather than resolving to a value.
-    /// Every project has all three rows, so the labels render immediately; only the trailing
-    /// value waits on `describe`. Database/URLs can still turn out absent once loaded, in which
-    /// case the row simply drops out rather than resolving to a value.
+    /// value waits on the describe wave. Database/URLs can still turn out absent once loaded, in
+    /// which case the row simply drops out rather than resolving to a value.
     @ViewBuilder
-    private func detailRows(detail: DDEVProjectDetail?) -> some View {
-        if let detail {
+    private func detailRows(project: DDEVProjectRecord) -> some View {
+        if let describeWave = project.describeWave {
             NavigationLink(value: ProjectDetailDestination.servicesList) {
-                ServicesSummaryRow(services: detail.services)
+                ServicesSummaryRow(services: describeWave.services)
             }
         } else {
             ProjectDetailRow(icon: "square.stack.3d.up.fill", tint: .secondary, title: "Services") {
@@ -217,8 +211,8 @@ struct ProjectDetailView: View {
             }
         }
 
-        if let detail {
-            if let db = detail.databaseInfo {
+        if let describeWave = project.describeWave {
+            if let db = describeWave.databaseInfo {
                 NavigationLink(value: ProjectDetailDestination.database) {
                     DatabaseSummaryRow(databaseType: db.databaseType)
                 }
@@ -229,10 +223,10 @@ struct ProjectDetailView: View {
             }
         }
 
-        if let detail {
-            if !detail.urls.isEmpty {
+        if let describeWave = project.describeWave {
+            if !describeWave.urls.isEmpty {
                 NavigationLink(value: ProjectDetailDestination.urls) {
-                    URLsSummaryRow(count: detail.urls.count)
+                    URLsSummaryRow(count: describeWave.urls.count)
                 }
             }
         } else {
@@ -266,25 +260,25 @@ struct ProjectDetailView: View {
 
     @ViewBuilder
     private func destinationView(for destination: ProjectDetailDestination) -> some View {
-        if let detail = store.detail(for: projectName) {
+        if let project, let describeWave = project.describeWave {
             switch destination {
             case .service(let name):
-                if let service = detail.services[name] {
+                if let service = describeWave.services[name] {
                     ServiceDetailView(
                         projectName: projectName,
                         name: name,
                         service: service,
-                        allServiceNames: Array(detail.services.keys)
+                        allServiceNames: Array(describeWave.services.keys)
                     )
                 }
             case .servicesList:
-                ServicesListView(projectName: projectName, services: detail.services)
+                ServicesListView(projectName: projectName, services: describeWave.services)
             case .database:
-                if let db = detail.databaseInfo {
-                    DatabaseDetailView(db: db, projectName: projectName, approot: detail.approot, store: store)
+                if let db = describeWave.databaseInfo {
+                    DatabaseDetailView(db: db, projectName: projectName, approot: project.approot, store: store)
                 }
             case .urls:
-                ProjectURLsDetailView(projectName: projectName, urls: detail.urls)
+                ProjectURLsDetailView(projectName: projectName, urls: describeWave.urls)
             }
         }
     }

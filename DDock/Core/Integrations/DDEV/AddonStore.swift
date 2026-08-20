@@ -33,14 +33,14 @@ final class AddonStore {
     var isLoadingCatalog: Bool { catalogLoadable.isLoading }
     var catalogError: DDEVError? { catalogLoadable.error }
 
-    private let installedLoadables = KeyedLoadable<DDEVProject.ID, [DDEVInstalledAddon]>(emptyValue: [])
+    private let installedLoadables = KeyedLoadable<DDEVProjectRecord.ID, [DDEVInstalledAddon]>(emptyValue: [])
     let operationTracker = OperationTracker<AddonOperationID>()
 
     /// Set by a launcher (e.g. Project Detail's "Add-ons" row) right before `openWindow(id:
     /// .addonManager)`. Consumed via `.onChange`, not `.onAppear`/`.task` - opening an
     /// already-open singleton `Window` only refocuses it without recreating the view, so a
     /// one-time hook would miss a second launcher click fired while the window's already open.
-    var pendingSelection: DDEVProject.ID?
+    var pendingSelection: DDEVProjectRecord.ID?
 
     private let ddev: any AddonExecuting
 
@@ -54,18 +54,18 @@ final class AddonStore {
         }
     }
 
-    func installed(for id: DDEVProject.ID) -> [DDEVInstalledAddon] { installedLoadables.value(for: id) }
-    func isLoadingInstalled(for id: DDEVProject.ID) -> Bool { installedLoadables.isLoading(for: id) }
-    func installedError(for id: DDEVProject.ID) -> DDEVError? { installedLoadables.error(for: id) }
+    func installed(for id: DDEVProjectRecord.ID) -> [DDEVInstalledAddon] { installedLoadables.value(for: id) }
+    func isLoadingInstalled(for id: DDEVProjectRecord.ID) -> Bool { installedLoadables.isLoading(for: id) }
+    func installedError(for id: DDEVProjectRecord.ID) -> DDEVError? { installedLoadables.error(for: id) }
 
-    func fetchInstalled(for id: DDEVProject.ID) async {
+    func fetchInstalled(for id: DDEVProjectRecord.ID) async {
         await installedLoadables.fetch(for: id) { [self] () async throws(DDEVError) in
             try await ddev.fetchInstalledAddons(id)
         }
     }
 
     /// Installed add-ons sorted first (stable) - the view layers its own search filter on top.
-    func rows(for id: DDEVProject.ID) -> [AddonRow] {
+    func rows(for id: DDEVProjectRecord.ID) -> [AddonRow] {
         var installedByRepository = Dictionary(uniqueKeysWithValues: installed(for: id).map { ($0.repository, $0) })
 
         var rows = catalog.map { addon in
@@ -79,25 +79,25 @@ final class AddonStore {
 
     /// Also the Update action when `source` names an already-installed row - `get` performs no
     /// diffing (confirmed live), so every call pays the full install cost regardless.
-    func install(_ source: String, for id: DDEVProject.ID) async {
+    func install(_ source: String, for id: DDEVProjectRecord.ID) async {
         await performAddonOperation(source: source, for: id) {
             () async throws(DDEVError) in try await self.ddev.installAddon(source, for: id)
         }
     }
 
-    func remove(_ row: AddonRow, for id: DDEVProject.ID) async {
+    func remove(_ row: AddonRow, for id: DDEVProjectRecord.ID) async {
         guard let name = row.installed?.name else { return }
         await performAddonOperation(source: row.installSource, for: id) {
             () async throws(DDEVError) in try await self.ddev.removeAddon(name, for: id)
         }
     }
 
-    func isBusy(_ row: AddonRow, for id: DDEVProject.ID) -> Bool {
+    func isBusy(_ row: AddonRow, for id: DDEVProjectRecord.ID) -> Bool {
         operationTracker.isPending(AddonOperationID(projectID: id, source: row.installSource))
     }
 
     private func performAddonOperation(
-        source: String, for id: DDEVProject.ID, action: () async throws(DDEVError) -> Void
+        source: String, for id: DDEVProjectRecord.ID, action: () async throws(DDEVError) -> Void
     ) async {
         await operationTracker.performAction(AddonOperationID(projectID: id, source: source), action: action, refetch: {
             await self.fetchInstalled(for: id)

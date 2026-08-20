@@ -7,7 +7,7 @@ struct AddonManagerView: View {
     let projectStore: any ProjectListing
     let addonStore: AddonStore
 
-    @State private var selectedProjectID: DDEVProject.ID?
+    @State private var selectedProjectID: DDEVProjectRecord.ID?
     @State private var searchText = ""
     @State private var showingInstallSheet = false
     @State private var installSourceText = ""

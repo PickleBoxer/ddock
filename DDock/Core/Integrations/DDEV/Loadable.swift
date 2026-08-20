@@ -11,6 +11,9 @@ final class Loadable<Value> {
     /// True for any in-flight fetch, including background refreshes - unlike `isLoading`.
     private(set) var isRefreshing = false
     private var hasLoadedOnce = false
+    /// True once `fetch` has been called at least once, regardless of outcome - unlike
+    /// `hasLoadedOnce`, this doesn't require that call to have *succeeded*.
+    private(set) var hasBeenRequested = false
     private let emptyValue: Value
     /// Coalesces concurrent triggers (initial `.task`, activation refresh, manual refresh button)
     /// on the same `Loadable` into one in-flight fetch, so a late-arriving caller shares the
@@ -23,6 +26,7 @@ final class Loadable<Value> {
     }
 
     func fetch(_ load: @escaping () async throws(DDEVError) -> Value) async {
+        hasBeenRequested = true
         if let inFlightTask {
             await inFlightTask.value
             return
