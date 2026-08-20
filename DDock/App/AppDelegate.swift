@@ -18,8 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Captured from `DDockApp`'s environment so the launch-time onboarding check can open a window.
     var openWindow: OpenWindowAction?
 
-    /// A counter, not a per-kind flag, since Project Detail/Logs can have several instances open at once.
-    var dockWorthyWindowCount = 0
+    /// A set of window-instance ids, not a per-kind flag, since Project Detail/Logs can have several instances open at once.
+    var dockWorthyWindowIDs: Set<UUID> = []
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         false

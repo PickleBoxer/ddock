@@ -1,14 +1,14 @@
 import AppKit
 
 extension AppDelegate {
-    func dockWorthyWindowOpened() {
-        dockWorthyWindowCount += 1
+    func dockWorthyWindowOpened(_ id: UUID) {
+        dockWorthyWindowIDs.insert(id)
         NSApp.setActivationPolicy(.regular)
     }
 
-    func dockWorthyWindowClosed() {
-        dockWorthyWindowCount = max(0, dockWorthyWindowCount - 1)
-        if dockWorthyWindowCount == 0 {
+    func dockWorthyWindowClosed(_ id: UUID) {
+        dockWorthyWindowIDs.remove(id)
+        if dockWorthyWindowIDs.isEmpty {
             NSApp.setActivationPolicy(.accessory)
         }
     }
