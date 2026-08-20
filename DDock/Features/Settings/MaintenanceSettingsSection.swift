@@ -58,6 +58,9 @@ struct MaintenanceSettingsSection: View {
     }
 
     let ddev: any MaintenanceExecuting
+    /// System-wide half of ADR-0011 - shared with `ProjectStore`/`AddonStore`/`GlobalConfigState`
+    /// via `Container`, so this is mutually exclusive with every project lock in both directions.
+    let operationLock: ProjectOperationLock
     var highlightedID: String?
 
     @State private var pendingAction: MaintenanceSettingsAction?
@@ -116,16 +119,15 @@ struct MaintenanceSettingsSection: View {
 
     private func perform(_ action: MaintenanceSettingsAction) async {
         runningAction = action
-        do {
+        await operationLock.runSystemWide {
+            () async throws(DDEVError) in
             switch action {
             case .poweroff: try await ddev.poweroff()
             case .cleanAll: try await ddev.cleanAll()
             case .deleteImages: try await ddev.deleteAllImages()
             }
-            errorMessage = nil
-        } catch {
-            errorMessage = error.localizedDescription
         }
+        errorMessage = operationLock.systemWideError?.localizedDescription
         runningAction = nil
     }
 }

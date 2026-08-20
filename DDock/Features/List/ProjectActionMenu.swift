@@ -6,7 +6,7 @@ enum ProjectActionMenu {
     /// Gated by `isRunning` - DDEV tolerates a redundant call, but there's no reason to offer one.
     @ViewBuilder
     static func lifecycle(for project: DDEVProjectRecord, store: any ProjectLifecycleControlling) -> some View {
-        let isPending = store.operationTracker.isPending(project.id)
+        let isPending = store.operationLock.isLocked(project.id)
         if project.isRunning {
             Button("Stop", systemImage: "stop.fill") { Task { await store.stop(for: project.id) } }
                 .disabled(isPending)

@@ -76,6 +76,7 @@ struct DDockApp: App {
                 toolchain: appDelegate.container.toolchain,
                 ddev: appDelegate.container.ddev,
                 shareProviderAvailability: appDelegate.container.shareProviderAvailability,
+                operationLock: appDelegate.container.operationLock,
                 onRunOnboarding: { openWindow(id: WindowID.onboarding); NSApp.activateAfterOpeningWindow() }
             )
             .frame(minWidth: 560, idealWidth: 560, maxWidth: 900, minHeight: 420, idealHeight: 420, maxHeight: 700)

@@ -9,7 +9,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let container = Container()
 
     /// Shared by every List/Project Detail window so none of them ever show conflicting data.
-    lazy var projectStore = ProjectStore(ddev: container.ddev, shareProviderAvailability: container.shareProviderAvailability)
+    lazy var projectStore = ProjectStore(
+        ddev: container.ddev, shareProviderAvailability: container.shareProviderAvailability, operationLock: container.operationLock
+    )
 
     /// The Add-ons window's catalog/installed state - separate from `projectStore` since the
     /// catalog is global, not per-project.

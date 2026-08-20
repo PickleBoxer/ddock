@@ -11,6 +11,7 @@ struct SettingsView: View {
     let toolchain: Toolchain
     let ddev: DDEV
     let shareProviderAvailability: ShareProviderAvailability
+    let operationLock: ProjectOperationLock
     var onRunOnboarding: () -> Void
 
     @State private var category: SettingsCategory? = .general
@@ -33,6 +34,7 @@ struct SettingsView: View {
                 toolchain: toolchain,
                 ddev: ddev,
                 shareProviderAvailability: shareProviderAvailability,
+                operationLock: operationLock,
                 onRunOnboarding: onRunOnboarding,
                 pendingScrollID: $pendingScrollID,
                 highlightedID: $highlightedID,

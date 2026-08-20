@@ -20,11 +20,14 @@ struct ShareSettingsSection: View {
     @State private var ngrokAuthtoken = ""
     @State private var openInError: LaunchError?
 
-    init(ddev: any GlobalConfigExecuting, shareProviderAvailability: ShareProviderAvailability, highlightedID: String? = nil) {
+    init(
+        ddev: any GlobalConfigExecuting, shareProviderAvailability: ShareProviderAvailability,
+        operationLock: ProjectOperationLock, highlightedID: String? = nil
+    ) {
         self.ddev = ddev
         self.shareProviderAvailability = shareProviderAvailability
         self.highlightedID = highlightedID
-        _state = State(initialValue: GlobalConfigState(ddev: ddev))
+        _state = State(initialValue: GlobalConfigState(ddev: ddev, operationLock: operationLock))
     }
 
     var body: some View {

@@ -43,7 +43,7 @@ struct DatabaseDetailView: View {
         .task(id: projectName) {
             await store.fetchSnapshots(for: projectName)
         }
-        .operationErrorAlert(store.databaseOperationTracker)
+        .operationErrorAlert(store.operationLock, for: projectName)
         .confirmationDialog(
             title,
             isPresented: $pendingAction.isPresented(),
@@ -184,7 +184,10 @@ struct DatabaseDetailView: View {
             ),
             projectName: "preview-project",
             approot: "/Users/preview/myproject",
-            store: ProjectStore(ddev: Container().ddev, shareProviderAvailability: Container().shareProviderAvailability)
+            store: ProjectStore(
+                ddev: Container().ddev, shareProviderAvailability: Container().shareProviderAvailability,
+                operationLock: Container().operationLock
+            )
         )
     }
 }

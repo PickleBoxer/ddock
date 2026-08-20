@@ -57,8 +57,7 @@ struct ListView: View {
                 }
         }
         .openInErrorAlert($openInError)
-        .operationErrorAlert(store.operationTracker)
-        .operationErrorAlert(store.maintenanceOperationTracker)
+        .operationErrorAlert(store.operationLock)
         .deleteProjectConfirmation($pendingDelete, store: store)
     }
 
@@ -169,7 +168,7 @@ struct ListView: View {
             Table(of: DDEVProjectRecord.self, selection: $selection, sortOrder: $sortOrder) {
                 TableColumn("Status", sortUsing: KeyPathComparator(\.status.sortRank)) { project in
                     Group {
-                        if store.operationTracker.isPending(project.id) {
+                        if store.operationLock.isLocked(project.id) {
                             ProgressView()
                                 .controlSize(.small)
                                 .accessibilityLabel("Action in progress")

@@ -19,7 +19,7 @@ struct ProjectRow: View {
             Button(action: onSelect) {
                 HStack(spacing: 10) {
                     Group {
-                        if store.operationTracker.isPending(project.id) {
+                        if store.operationLock.isLocked(project.id) {
                             ProgressView()
                                 .controlSize(.small)
                                 .accessibilityLabel("Action in progress")

@@ -20,10 +20,10 @@ struct GlobalSettingsSection: View {
     @State private var state: GlobalConfigState
     @FocusState private var focusedField: GlobalConfigState.Field?
 
-    init(ddev: any GlobalConfigExecuting, highlightedID: String? = nil) {
+    init(ddev: any GlobalConfigExecuting, operationLock: ProjectOperationLock, highlightedID: String? = nil) {
         self.ddev = ddev
         self.highlightedID = highlightedID
-        _state = State(initialValue: GlobalConfigState(ddev: ddev))
+        _state = State(initialValue: GlobalConfigState(ddev: ddev, operationLock: operationLock))
     }
 
     var body: some View {

@@ -284,7 +284,7 @@ struct DatabaseDiagnosticsSection: View {
             projectName: projectName,
             title: "Check DB Match",
             description: "Verify the database matches the project's configured type and version.",
-            kind: .checkDatabaseMatch,
+            diagnostic: .checkDatabaseMatch,
             store: store
         ) {
             Task { await store.checkDatabaseMatch(for: projectName, approot: approot) }
@@ -293,7 +293,7 @@ struct DatabaseDiagnosticsSection: View {
             projectName: projectName,
             title: "Volume DB Version",
             description: "Read the database type and version found in the running container.",
-            kind: .volumeDatabaseVersion,
+            diagnostic: .volumeDatabaseVersion,
             store: store
         ) {
             Task { await store.volumeDatabaseVersion(for: projectName, approot: approot) }
@@ -305,7 +305,7 @@ struct DiagnosticRow: View {
     let projectName: String
     let title: String
     let description: String
-    let kind: DatabaseOperationID.Kind
+    let diagnostic: DatabaseDiagnostic
     let store: any DatabaseManaging
     let action: () -> Void
 
@@ -315,10 +315,10 @@ struct DiagnosticRow: View {
                 title: title,
                 description: description,
                 buttonLabel: "Check",
-                isPending: store.isRunningDiagnostic(kind, for: projectName),
+                isPending: store.isRunningDiagnostic(diagnostic, for: projectName),
                 action: action
             )
-            if let message = store.diagnosticsMessage(for: projectName, kind: kind) {
+            if let message = store.diagnosticsMessage(for: projectName, diagnostic: diagnostic) {
                 Text(message)
                     .font(Theme.Typography.caption)
                     .foregroundStyle(.secondary)

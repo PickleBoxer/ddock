@@ -25,9 +25,13 @@ final class GlobalConfigState {
     var errorMessage: String?
 
     private let ddev: any GlobalConfigExecuting
+    /// System-wide half of ADR-0011 - a global config write is mutually exclusive with every
+    /// project lock in both directions.
+    private let operationLock: ProjectOperationLock
 
-    init(ddev: any GlobalConfigExecuting) {
+    init(ddev: any GlobalConfigExecuting, operationLock: ProjectOperationLock) {
         self.ddev = ddev
+        self.operationLock = operationLock
     }
 
     /// One entry per settable field - kept here rather than as loose strings so no call site can
@@ -75,12 +79,14 @@ final class GlobalConfigState {
     /// On failure, reverts only `field`'s own property from a fresh `fetchGlobalConfig()` -
     /// never the whole section, which would clobber any other field's in-progress unsubmitted edit.
     func apply(_ field: Field, value: String) async {
-        do {
-            try await ddev.setGlobalConfig(flag: field.flagName, value: value)
-            errorMessage = nil
-        } catch {
+        await operationLock.runSystemWide {
+            () async throws(DDEVError) in try await ddev.setGlobalConfig(flag: field.flagName, value: value)
+        }
+        if let error = operationLock.systemWideError {
             errorMessage = error.localizedDescription
             await revert(field)
+        } else {
+            errorMessage = nil
         }
     }
 
@@ -117,12 +123,14 @@ final class GlobalConfigState {
     }
 
     func resetPerformanceMode() async {
-        do {
-            try await ddev.resetPerformanceMode()
+        await operationLock.runSystemWide {
+            () async throws(DDEVError) in try await ddev.resetPerformanceMode()
+        }
+        if let error = operationLock.systemWideError {
+            errorMessage = error.localizedDescription
+        } else {
             performanceMode = "none"
             errorMessage = nil
-        } catch {
-            errorMessage = error.localizedDescription
         }
     }
 }

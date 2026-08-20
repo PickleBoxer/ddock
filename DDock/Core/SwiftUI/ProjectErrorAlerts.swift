@@ -41,6 +41,25 @@ extension View {
             tracker.clearError(for: id)
         }
     }
+
+    /// Same shape as the `OperationTracker` overload above, for `ProjectOperationLock` (ADR-0011) -
+    /// a rejection (project/system-wide busy) surfaces through this exact same path as any other
+    /// action failure.
+    func operationErrorAlert(_ lock: ProjectOperationLock) -> some View {
+        ddevErrorAlert(lock.anyError?.error) {
+            if let id = lock.anyError?.id {
+                lock.clearError(for: id)
+            }
+        }
+    }
+
+    /// Same as ``operationErrorAlert(_:)-(ProjectOperationLock)``, scoped to one project rather
+    /// than the lock's arbitrary pick.
+    func operationErrorAlert(_ lock: ProjectOperationLock, for id: DDEVProjectRecord.ID) -> some View {
+        ddevErrorAlert(lock.error(for: id)) {
+            lock.clearError(for: id)
+        }
+    }
 }
 
 extension Binding where Value == LaunchError? {

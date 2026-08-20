@@ -42,18 +42,21 @@ final class ProjectStore {
     var error: DDEVError? { projectsLoadable.error }
     var isRefreshing: Bool { projectsLoadable.isRefreshing }
 
-    /// Tracks in-flight start/stop/restart calls and their errors, keyed by project - shared across
-    /// every window showing that project, so a pending action is never invisible to one of them.
-    let operationTracker = OperationTracker<DDEVProjectRecord.ID>()
+    /// One lock per project, covering every mutating action against it (ADR-0011) - shared with
+    /// `AddonStore` and Settings' Maintenance/Global panes via `Container`, so a lock acquired
+    /// through any of them is visible to all.
+    let operationLock: ProjectOperationLock
     private let ddev: any ProjectFetchExecuting & ProjectLifecycleExecuting & DatabaseOperationExecuting & ProjectMaintenanceExecuting
     let shareProviderAvailability: ShareProviderAvailability
 
     init(
         ddev: any ProjectFetchExecuting & ProjectLifecycleExecuting & DatabaseOperationExecuting & ProjectMaintenanceExecuting,
-        shareProviderAvailability: ShareProviderAvailability
+        shareProviderAvailability: ShareProviderAvailability,
+        operationLock: ProjectOperationLock
     ) {
         self.ddev = ddev
         self.shareProviderAvailability = shareProviderAvailability
+        self.operationLock = operationLock
     }
 
     func fetchProjects() async {
@@ -124,7 +127,7 @@ final class ProjectStore {
     }
 
     private func perform(_ command: DDEV.LifecycleCommand, for id: DDEVProjectRecord.ID) async {
-        await operationTracker.performAction(id, action: {
+        await operationLock.performAction(.lifecycle(command), for: id, action: {
             () async throws(DDEVError) in try await ddev.perform(command, for: id)
         }, refetch: {
             await self.fetchProjects()
@@ -134,10 +137,16 @@ final class ProjectStore {
 
     // MARK: - Database management
 
-    /// Keyed per project *and* per action (`DatabaseOperationID`), unlike lifecycle's project-only
-    /// tracker - these actions are independent of each other.
-    let databaseOperationTracker = OperationTracker<DatabaseOperationID>()
-    private var diagnosticsMessages: [DatabaseOperationID: String] = [:]
+    /// Read-only, so it's tracked entirely separately from `operationLock` (ADR-0011: "read-only
+    /// fetches never participate in either lock") - just enough bookkeeping to show a spinner and
+    /// capture the result text, mirroring what `OperationTracker` already does.
+    private let diagnosticsTracker = OperationTracker<DiagnosticsKey>()
+    private var diagnosticsMessages: [DiagnosticsKey: String] = [:]
+
+    private struct DiagnosticsKey: Hashable {
+        let projectID: DDEVProjectRecord.ID
+        let diagnostic: DatabaseDiagnostic
+    }
 
     func snapshots(for id: DDEVProjectRecord.ID) -> [DDEVSnapshot] { entries[id]?.snapshots.value ?? [] }
     func isLoadingSnapshots(for id: DDEVProjectRecord.ID) -> Bool { entries[id]?.snapshots.isLoading ?? true }
@@ -150,12 +159,16 @@ final class ProjectStore {
         }
     }
 
-    func diagnosticsMessage(for id: DDEVProjectRecord.ID, kind: DatabaseOperationID.Kind) -> String? {
-        diagnosticsMessages[DatabaseOperationID(projectID: id, kind: kind)]
+    func diagnosticsMessage(for id: DDEVProjectRecord.ID, diagnostic: DatabaseDiagnostic) -> String? {
+        diagnosticsMessages[DiagnosticsKey(projectID: id, diagnostic: diagnostic)]
+    }
+
+    func isRunningDiagnostic(_ diagnostic: DatabaseDiagnostic, for id: DDEVProjectRecord.ID) -> Bool {
+        diagnosticsTracker.isPending(DiagnosticsKey(projectID: id, diagnostic: diagnostic))
     }
 
     func createSnapshot(for id: DDEVProjectRecord.ID, name: String? = nil) async {
-        await performDatabaseOperation(.createSnapshot, for: id, action: {
+        await operationLock.performAction(.createSnapshot, for: id, action: {
             () async throws(DDEVError) in try await ddev.createSnapshot(id, name: name)
         }, refetch: {
             await self.fetchSnapshots(for: id)
@@ -163,7 +176,7 @@ final class ProjectStore {
     }
 
     func restoreSnapshot(for id: DDEVProjectRecord.ID, approot: String, name: String) async {
-        await performDatabaseOperation(.restoreSnapshot(name), for: id, action: {
+        await operationLock.performAction(.restoreSnapshot(name), for: id, action: {
             () async throws(DDEVError) in try await ddev.restoreSnapshot(name: name, approot: approot)
         }, refetch: {
             await self.fetchDetail(for: id)
@@ -171,7 +184,7 @@ final class ProjectStore {
     }
 
     func deleteSnapshot(for id: DDEVProjectRecord.ID, name: String) async {
-        await performDatabaseOperation(.deleteSnapshot(name), for: id, action: {
+        await operationLock.performAction(.deleteSnapshot(name), for: id, action: {
             () async throws(DDEVError) in try await ddev.deleteSnapshot(id, name: name)
         }, refetch: {
             await self.fetchSnapshots(for: id)
@@ -179,13 +192,13 @@ final class ProjectStore {
     }
 
     func exportDatabase(for id: DDEVProjectRecord.ID, to destination: URL, compression: DDEV.ExportCompression) async {
-        await performDatabaseOperation(.exportDatabase, for: id, action: {
+        await operationLock.performAction(.exportDatabase, for: id, action: {
             () async throws(DDEVError) in try await ddev.exportDatabase(id, to: destination, compression: compression)
         }, refetch: {})
     }
 
     func importDatabase(for id: DDEVProjectRecord.ID, from source: URL) async {
-        await performDatabaseOperation(.importDatabase, for: id, action: {
+        await operationLock.performAction(.importDatabase, for: id, action: {
             () async throws(DDEVError) in try await ddev.importDatabase(id, from: source)
         }, refetch: {
             await self.fetchDetail(for: id)
@@ -193,42 +206,60 @@ final class ProjectStore {
     }
 
     func importFiles(for id: DDEVProjectRecord.ID, approot: String, from source: URL) async {
-        await performDatabaseOperation(.importFiles, for: id, action: {
+        await operationLock.performAction(.importFiles, for: id, action: {
             () async throws(DDEVError) in try await ddev.importFiles(approot: approot, from: source)
         }, refetch: {})
     }
 
     /// Read-only diagnostics: no refetch, just capture the message text for display on success.
     func checkDatabaseMatch(for id: DDEVProjectRecord.ID, approot: String) async {
-        let opID = DatabaseOperationID(projectID: id, kind: .checkDatabaseMatch)
-        diagnosticsMessages[opID] = nil
-        await databaseOperationTracker.run(opID) { () async throws(DDEVError) in
-            diagnosticsMessages[opID] = try await ddev.checkDatabaseMatch(approot: approot)
-        }
+        await runDiagnostic(.checkDatabaseMatch, for: id) { () async throws(DDEVError) in try await ddev.checkDatabaseMatch(approot: approot) }
     }
 
     func volumeDatabaseVersion(for id: DDEVProjectRecord.ID, approot: String) async {
-        let opID = DatabaseOperationID(projectID: id, kind: .volumeDatabaseVersion)
-        diagnosticsMessages[opID] = nil
-        await databaseOperationTracker.run(opID) { () async throws(DDEVError) in
-            diagnosticsMessages[opID] = try await ddev.volumeDatabaseVersion(approot: approot)
+        await runDiagnostic(.volumeDatabaseVersion, for: id) { () async throws(DDEVError) in try await ddev.volumeDatabaseVersion(approot: approot) }
+    }
+
+    private func runDiagnostic(
+        _ diagnostic: DatabaseDiagnostic, for id: DDEVProjectRecord.ID, _ query: () async throws(DDEVError) -> String
+    ) async {
+        let key = DiagnosticsKey(projectID: id, diagnostic: diagnostic)
+        diagnosticsMessages[key] = nil
+        await diagnosticsTracker.run(key) { () async throws(DDEVError) in
+            diagnosticsMessages[key] = try await query()
         }
     }
 
-    private func performDatabaseOperation(
-        _ kind: DatabaseOperationID.Kind,
-        for id: DDEVProjectRecord.ID,
-        action: () async throws(DDEVError) -> Void,
-        refetch: () async -> Void
-    ) async {
-        await databaseOperationTracker.performAction(DatabaseOperationID(projectID: id, kind: kind), action: action, refetch: refetch)
+    /// Per ADR-0011: on success, auto-proceeds to the restore rather than requiring a second
+    /// explicit confirmation; on failure, aborts without touching the live database. Both steps run
+    /// under one `operationLock` acquisition (`.restoreSnapshot(snapshot.name)`) rather than two
+    /// separate lock cycles, so nothing else can slip in for this project between "snapshot
+    /// created" and "restore started" - no dedicated combo-spanning id needed.
+    func createSnapshotThenRestore(for id: DDEVProjectRecord.ID, approot: String, snapshot: DDEVSnapshot) async {
+        await operationLock.performAction(.restoreSnapshot(snapshot.name), for: id, action: {
+            () async throws(DDEVError) in
+            try await ddev.createSnapshot(id, name: nil)
+            try await ddev.restoreSnapshot(name: snapshot.name, approot: approot)
+        }, refetch: {
+            await self.fetchSnapshots(for: id)
+            await self.fetchDetail(for: id)
+        })
+    }
+
+    /// See `createSnapshotThenRestore` above - same shape, targeting Import instead of Restore.
+    func createSnapshotThenImportDatabase(for id: DDEVProjectRecord.ID, from source: URL) async {
+        await operationLock.performAction(.importDatabase, for: id, action: {
+            () async throws(DDEVError) in
+            try await ddev.createSnapshot(id, name: nil)
+            try await ddev.importDatabase(id, from: source)
+        }, refetch: {
+            await self.fetchSnapshots(for: id)
+            await self.fetchDetail(for: id)
+        })
     }
 
     // MARK: - Maintenance (Xdebug / XHGui / project deletion)
 
-    /// Kept separate from `operationTracker` - these actions are unrelated to lifecycle state and
-    /// shouldn't make the Start/Stop/Restart buttons spin while one of them is in flight.
-    let maintenanceOperationTracker = OperationTracker<MaintenanceOperationID>()
     var pendingFinderDelete: DDEVProjectRecord.ID?
 
     /// Pure reads, safe from a view body/`Binding` getter (`ProjectActionMenu.xdebugMenuItem`),
@@ -246,7 +277,7 @@ final class ProjectStore {
     }
 
     func toggleXdebug(for id: DDEVProjectRecord.ID, approot: String) async {
-        await maintenanceOperationTracker.performAction(MaintenanceOperationID(projectID: id, kind: .toggleXdebug), action: {
+        await operationLock.performAction(.toggleXdebug, for: id, action: {
             () async throws(DDEVError) in try await ddev.toggleXdebug(approot: approot)
         }, refetch: {
             await self.fetchXdebugStatus(for: id, approot: approot)
@@ -254,7 +285,7 @@ final class ProjectStore {
     }
 
     func setXHGui(enabled: Bool, for id: DDEVProjectRecord.ID, approot: String) async {
-        await maintenanceOperationTracker.performAction(MaintenanceOperationID(projectID: id, kind: .setXHGui(enabled)), action: {
+        await operationLock.performAction(.setXHGui(enabled), for: id, action: {
             () async throws(DDEVError) in try await ddev.setXHGui(enabled: enabled, approot: approot)
         }, refetch: {
             await self.fetchDetail(for: id)
@@ -265,7 +296,7 @@ final class ProjectStore {
     /// deleted project simply stops appearing once `list` no longer reports it, at which point
     /// `mergeListWave(_:)` drops its entry entirely.
     func deleteProject(for id: DDEVProjectRecord.ID) async {
-        await maintenanceOperationTracker.performAction(MaintenanceOperationID(projectID: id, kind: .delete), action: {
+        await operationLock.performAction(.delete, for: id, action: {
             () async throws(DDEVError) in try await ddev.deleteProject(id)
         }, refetch: {
             self.evict(for: id)
@@ -290,7 +321,7 @@ final class ProjectStore {
     }
 
     func setShareDefaultProvider(_ provider: DDEVTerminalCommand.ShareProvider?, for id: DDEVProjectRecord.ID, approot: String) async {
-        await maintenanceOperationTracker.performAction(MaintenanceOperationID(projectID: id, kind: .setShareDefaultProvider(provider)), action: {
+        await operationLock.performAction(.setShareDefaultProvider(provider), for: id, action: {
             () async throws(DDEVError) in try await ddev.setProjectConfig(flag: "share-default-provider", value: provider?.rawValue ?? "", approot: approot)
         }, refetch: {
             await self.fetchShareDefaultProvider(for: id, approot: approot)

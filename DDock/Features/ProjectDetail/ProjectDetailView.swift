@@ -83,8 +83,7 @@ struct ProjectDetailView: View {
         .onChange(of: store.pendingFinderDelete) { _, _ in adoptPendingFinderDelete() }
         .refreshOnAppActivation { await store.fetchDetail(for: projectName) }
         .openInErrorAlert($openInError)
-        .operationErrorAlert(store.operationTracker, for: projectName)
-        .operationErrorAlert(store.maintenanceOperationTracker)
+        .operationErrorAlert(store.operationLock, for: projectName)
         .deleteProjectConfirmation($pendingDelete, store: store)
         // `deleteProjectConfirmation`'s own action already fires the delete; once the project
         // drops out of the list, this window has nothing left to show, so it closes itself.
@@ -102,7 +101,7 @@ struct ProjectDetailView: View {
     /// Gated by `isRunning` - DDEV tolerates a redundant call, but there's no reason to offer one.
     @ViewBuilder
     private func lifecycleButtons(isRunning: Bool) -> some View {
-        if store.operationTracker.isPending(projectName) {
+        if store.operationLock.isLocked(projectName) {
             Button {
             } label: {
                 ProgressView()
