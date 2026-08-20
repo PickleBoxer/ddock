@@ -115,7 +115,7 @@ struct DatabaseDetailView: View {
         case .restore(let snapshot):
             Button("Create Snapshot First") {
                 pendingAction = nil
-                Task { await createSnapshotThenRestore(snapshot) }
+                Task { await store.createSnapshotThenRestore(for: projectName, approot: approot, snapshot: snapshot) }
             }
             Button("Restore", role: .destructive) {
                 pendingAction = nil
@@ -131,7 +131,7 @@ struct DatabaseDetailView: View {
         case .importDatabase(let source):
             Button("Create Snapshot First") {
                 pendingAction = nil
-                Task { await createSnapshotThenImportDatabase(source) }
+                Task { await store.createSnapshotThenImportDatabase(for: projectName, from: source) }
             }
             Button("Import", role: .destructive) {
                 pendingAction = nil
@@ -167,20 +167,6 @@ struct DatabaseDetailView: View {
         return mostRecent.created.formatted(.relative(presentation: .named))
     }
 
-    /// Per ticket 04's decision: on success, auto-proceed to the original action rather than
-    /// requiring a second explicit confirmation; on failure, abort without touching the live
-    /// database and let the snapshot-creation error surface instead.
-    private func createSnapshotThenRestore(_ snapshot: DDEVSnapshot) async {
-        await store.createSnapshot(for: projectName, name: nil)
-        guard !store.snapshotCreationFailed(for: projectName) else { return }
-        await store.restoreSnapshot(for: projectName, approot: approot, name: snapshot.name)
-    }
-
-    private func createSnapshotThenImportDatabase(_ source: URL) async {
-        await store.createSnapshot(for: projectName, name: nil)
-        guard !store.snapshotCreationFailed(for: projectName) else { return }
-        await store.importDatabase(for: projectName, from: source)
-    }
 }
 
 #Preview {

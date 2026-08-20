@@ -14,6 +14,12 @@ struct DatabaseOperationID: Hashable {
         case importFiles
         case checkDatabaseMatch
         case volumeDatabaseVersion
+        /// Spans a "create snapshot, then act" combo's whole duration - see
+        /// `DatabaseManaging.createSnapshotThenRestore(for:approot:snapshot:)`.
+        case snapshotThenRestore(String)
+        /// Spans a "create snapshot, then act" combo's whole duration - see
+        /// `DatabaseManaging.createSnapshotThenImportDatabase(for:from:)`.
+        case snapshotThenImportDatabase
     }
 
     let projectID: DDEVProject.ID

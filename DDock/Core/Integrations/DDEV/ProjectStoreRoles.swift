@@ -127,6 +127,7 @@ extension DatabaseManaging {
 
     func isRestoringSnapshot(_ name: String, for id: DDEVProject.ID) -> Bool {
         databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .restoreSnapshot(name)))
+            || databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .snapshotThenRestore(name)))
     }
 
     func isDeletingSnapshot(_ name: String, for id: DDEVProject.ID) -> Bool {
@@ -139,6 +140,7 @@ extension DatabaseManaging {
 
     func isImportingDatabase(for id: DDEVProject.ID) -> Bool {
         databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .importDatabase))
+            || databaseOperationTracker.isPending(DatabaseOperationID(projectID: id, kind: .snapshotThenImportDatabase))
     }
 
     func isImportingFiles(for id: DDEVProject.ID) -> Bool {
@@ -151,9 +153,32 @@ extension DatabaseManaging {
 
     /// True if the snapshot taken just before a restore/import hand-off failed, so the caller can
     /// abort without touching the live database. See `createSnapshotThenRestore`/
-    /// `createSnapshotThenImportDatabase` in `DatabaseDetailView`.
+    /// `createSnapshotThenImportDatabase` below.
     func snapshotCreationFailed(for id: DDEVProject.ID) -> Bool {
         databaseOperationTracker.error(for: DatabaseOperationID(projectID: id, kind: .createSnapshot)) != nil
+    }
+
+    /// Per ticket 04's decision: on success, auto-proceed to the original action rather than
+    /// requiring a second explicit confirmation; on failure, abort without touching the live
+    /// database and let the snapshot-creation error surface instead. Spans both steps under one
+    /// `snapshotThenRestore` tracker id (in addition to each step's own id) so the target
+    /// snapshot's row stays busy for the combo's whole duration, not just its own step - see
+    /// `isRestoringSnapshot`.
+    func createSnapshotThenRestore(for id: DDEVProject.ID, approot: String, snapshot: DDEVSnapshot) async {
+        await databaseOperationTracker.run(DatabaseOperationID(projectID: id, kind: .snapshotThenRestore(snapshot.name))) {
+            await createSnapshot(for: id, name: nil)
+            guard !snapshotCreationFailed(for: id) else { return }
+            await restoreSnapshot(for: id, approot: approot, name: snapshot.name)
+        }
+    }
+
+    /// See `createSnapshotThenRestore` above - same shape, targeting Import instead of Restore.
+    func createSnapshotThenImportDatabase(for id: DDEVProject.ID, from source: URL) async {
+        await databaseOperationTracker.run(DatabaseOperationID(projectID: id, kind: .snapshotThenImportDatabase)) {
+            await createSnapshot(for: id, name: nil)
+            guard !snapshotCreationFailed(for: id) else { return }
+            await importDatabase(for: id, from: source)
+        }
     }
 }
 
