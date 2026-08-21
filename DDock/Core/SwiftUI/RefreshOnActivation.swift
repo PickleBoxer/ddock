@@ -12,4 +12,17 @@ extension View {
             }
         }
     }
+
+    /// Same as `refreshOnAppActivation(_:)`, but only for a keyed, multi-instance window
+    /// (Project Detail/Logs, one per project) - `title` is that window's own `navigationTitle`
+    /// string. Without this, every open instance would refetch simultaneously on every
+    /// activation, regardless of which one the user actually brought forward. `NSApp.keyWindow`
+    /// is read fresh at the moment activation fires, not captured - it's a live AppKit property,
+    /// not a snapshotted SwiftUI environment value.
+    func refreshOnAppActivation(ifKeyWindowTitle title: String, _ action: @escaping () async -> Void) -> some View {
+        refreshOnAppActivation {
+            guard NSApp.keyWindow?.title == title else { return }
+            await action()
+        }
+    }
 }

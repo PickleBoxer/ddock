@@ -82,7 +82,7 @@ struct ProjectDetailView: View {
         // delete hand-off just brought to the front (the flag flips while `onChange` is watching).
         .task(id: projectName) { adoptPendingFinderDelete() }
         .onChange(of: store.pendingFinderDelete) { _, _ in adoptPendingFinderDelete() }
-        .refreshOnAppActivation { await store.fetchDetail(for: projectName) }
+        .refreshOnAppActivation(ifKeyWindowTitle: projectName) { await store.fetchDetail(for: projectName) }
         .openInErrorAlert($openInError)
         .operationErrorAlert(store.operationLock, for: projectName)
         .deleteProjectConfirmation($pendingDelete, store: store)
