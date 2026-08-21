@@ -1,13 +1,23 @@
 import AppKit
 import SwiftUI
 
+/// Skips a reactivation refresh if the previous one (for this same view) fired more recently
+/// than this - flicking through Cmd-Tab a few times shouldn't refire a fresh command/rebuild on
+/// every single pass, while still being far shorter than how long a user would actually stay
+/// away and expect a resync.
+private let minimumActivationRefreshInterval: Duration = .seconds(2)
+
 extension View {
     /// Re-runs `action` when the app regains activation from a *different* app, not on
     /// switching between this app's own windows. Doesn't run `action` on appear - pair with a
     /// separate on-open fetch.
     func refreshOnAppActivation(_ action: @escaping () async -> Void) -> some View {
         task {
+            let clock = ContinuousClock()
+            var lastRun: ContinuousClock.Instant?
             for await _ in NotificationCenter.default.notifications(named: NSApplication.didBecomeActiveNotification) {
+                if let lastRun, clock.now - lastRun < minimumActivationRefreshInterval { continue }
+                lastRun = clock.now
                 await action()
             }
         }

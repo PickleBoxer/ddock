@@ -143,12 +143,14 @@ private extension NSImage {
     // .resizable()/.frame() modifiers applied in SwiftUI, so the NSImage itself must be pre-scaled.
     // Copied first: NSImage(named:) returns a shared cached instance also used elsewhere
     // (e.g. ProjectDetailView's framework logo), so mutating it in place would resize that too.
-    static var menuBarIcon: NSImage {
+    // `static let`, not `var` - computed once and reused, rather than re-copying and re-scaling
+    // on every `MenuBarExtra` label re-render.
+    static let menuBarIcon: NSImage = {
         guard let source = NSImage(named: "logo-ddev"), let image = source.copy() as? NSImage else {
             return NSImage()
         }
         let height: CGFloat = 18
         image.size = NSSize(width: height * image.size.width / image.size.height, height: height)
         return image
-    }
+    }()
 }
