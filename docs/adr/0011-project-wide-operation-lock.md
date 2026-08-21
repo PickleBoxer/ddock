@@ -28,7 +28,7 @@ both directions. Read-only fetches never participate in either lock.
   keep a target row busy across two sequential calls — become unnecessary. The project lock is
   already held across both calls for free; that special-casing should be deleted, not ported
   forward.
-- `MaintenanceOperationID`, `AddonOperationID`, and the plain `OperationTracker<DDEVProject.ID>`
+- `MaintenanceOperationID`, `AddonOperationID`, and the plain `OperationTracker<DDEVProjectRecord.ID>`
   used for lifecycle collapse into one project-scoped lock type; per-action identity (which
   specific button should show a spinner) is still tracked for UI purposes, but the reject-on-
   conflict check happens at the project level, not the action-kind level.

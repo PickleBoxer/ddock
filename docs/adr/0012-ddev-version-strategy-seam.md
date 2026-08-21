@@ -2,9 +2,13 @@
 
 DDock now resolves the installed `ddev` binary's version once per launch (cached for the session,
 the same rationale as `UserEnvironment.shared` in ADR-0003) and routes command-argument
-construction — plus interpretation of the one narrow file-read exception noted in ADR-0010
-(`share_default_provider`) — through a version-gated strategy type, with exactly one conformance
-today covering the currently-documented DDEV version. This is a deliberate exception to this
+construction — plus interpretation of the Project Config page's file-sourced fields, the file-read
+exception noted in ADR-0010 — through a version-gated strategy type, with exactly one conformance
+today covering the currently-documented DDEV version. (At the time this ADR was written, the
+Project Config page didn't yet exist and `share_default_provider` was the only known file-sourced
+field; ticket 07 later filled the seam's two requirements in — parsing the full file-sourced field
+set, and joining a list field's edited values into the string `ddev config` expects — as its first
+real consumer.) This is a deliberate exception to this
 project's usual stance against building flexibility ahead of need — made on explicit request, so
 that a future DDEV release changing either surface becomes a new conformance rather than edits
 scattered through existing decode/command code, rather than waiting until a second version's actual

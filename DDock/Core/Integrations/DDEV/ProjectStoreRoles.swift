@@ -19,9 +19,11 @@ protocol ProjectDetailCaching: AnyObject {
     func detailError(for id: DDEVProjectRecord.ID) -> DDEVError?
     func isRefreshingDetail(for id: DDEVProjectRecord.ID) -> Bool
     func fetchDetail(for id: DDEVProjectRecord.ID) async
-    /// Evicts every window-scoped cache for `id` (detail, snapshots, share-default-provider).
-    /// Deliberately excludes the live Xdebug status - it's also fed by the persistent List row's
-    /// Debug menu, so evicting it here would blank that row's Xdebug state while the app keeps running.
+    /// Evicts every window-scoped cache for `id` (detail, snapshots). Deliberately excludes the
+    /// live Xdebug status - it's also fed by the persistent List row's Debug menu, so evicting it
+    /// here would blank that row's Xdebug state while the app keeps running. The Project Config
+    /// page (ticket 07) isn't part of this at all - it reads fresh every time it opens, never
+    /// cached here to begin with.
     func evict(for id: DDEVProjectRecord.ID)
 }
 
@@ -139,7 +141,7 @@ extension DatabaseManaging {
 extension ProjectStore: ProjectListing, ProjectDetailCaching, ProjectLifecycleControlling, DatabaseManaging, ProjectMaintaining {}
 
 /// What the List/menu-bar surfaces need from `ProjectStore`: the project list, lifecycle actions,
-/// and maintenance actions (Xdebug/XHGui/delete/share-provider).
+/// and maintenance actions (Xdebug/XHGui/delete).
 typealias ProjectListStore = any ProjectListing & ProjectLifecycleControlling & ProjectMaintaining
 
 /// What a Project Detail window needs from `ProjectStore`: every role slice.

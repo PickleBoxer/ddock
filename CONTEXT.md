@@ -179,21 +179,24 @@ The base single-value stale-while-revalidate fetch-state wrapper.
 
 **KeyedLoadable**:
 A `Loadable` per key, created lazily. Historically what every per-project cache in `ProjectStore`
-used separately (detail, snapshots, Xdebug status) — `ProjectStore` is moving to a single
-`[DDEVProject.ID: Project]` dictionary instead, so a project's detail, snapshots, and live Xdebug
-status are fields on one entry rather than siblings across separate keyed caches that could, in
-principle, disagree about the same project. The Project Config page's fields (including
-`share_default_provider`) are deliberately *not* part of this dictionary at all — they're read
-fresh only while that page is open, never cached alongside the rest of a project's state (see
-Project Config page above). `AddonStore`'s installed-add-ons cache stays its own `KeyedLoadable`,
-since it's a genuinely separate concern (add-ons, not project state).
+used separately (detail, snapshots, Xdebug status) — `ProjectStore` now holds a single
+`[DDEVProjectRecord.ID: ProjectEntry]` dictionary instead, so a project's detail, snapshots, and
+live Xdebug status are fields on one entry rather than siblings across separate keyed caches that
+could, in principle, disagree about the same project. The Project Config page's fields (including
+`share_default_provider`, absorbed into it) are deliberately *not* part of this dictionary at all —
+they're read fresh only while that page is open, never cached alongside the rest of a project's
+state (see Project Config page above). `AddonStore`'s installed-add-ons cache stays its own
+`KeyedLoadable`, since it's a genuinely separate concern (add-ons, not project state).
 
 **OperationTracker**:
-The generic per-operation-ID busy-tracking type behind every async DDEV action's spinner/
-disabled-state. Being replaced by the Project operation lock (below) for the reject-on-conflict
-check itself, while still tracking per-action identity for spinner targeting — see ADR-0011 for
-the full reasoning, including which existing types (`DatabaseOperationID`, `MaintenanceOperationID`,
-`AddonOperationID`, and the combo-spanning special cases built on top of them) this removes.
+The generic per-operation-ID busy-tracking type behind an async action's spinner/disabled-state.
+Replaced by the Project operation lock (below) everywhere that lock now covers — every mutating
+project/system-wide action reads `currentOperation(for:)`/`isLocked(_:)` directly off the lock for
+spinner targeting, no `OperationTracker` involved — except one read-only survivor,
+`ProjectStore`'s own `diagnosticsTracker`, which was never a lock candidate in the first place
+(read-only fetches never participate in either lock, ADR-0011). See ADR-0011 for the full
+reasoning behind which types this removed (`DatabaseOperationID`, `MaintenanceOperationID`,
+`AddonOperationID`, and the combo-spanning special cases built on top of them).
 
 ### App shell
 
