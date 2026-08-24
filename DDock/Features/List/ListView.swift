@@ -29,77 +29,39 @@ struct ListView: View {
 
     var body: some View {
         NavigationStack {
-            content
-                .searchable(text: $searchText, placement: .toolbar, prompt: "Search Projects")
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            addProject()
-                        } label: {
-                            Label("Add Project", systemImage: "plus")
-                        }
-                        .help("Add Project")
+            ListContent(
+                store: store, searchText: searchText, selection: $selection, sortOrder: $sortOrder,
+                openInError: $openInError, pendingDelete: $pendingDelete, onSelectDetail: openProjectDetail
+            )
+            .searchable(text: $searchText, placement: .toolbar, prompt: "Search Projects")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        addProject()
+                    } label: {
+                        Label("Add Project", systemImage: "plus")
                     }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            Task {
-                                isManualRefreshing = true
-                                await store.fetchProjects()
-                                isManualRefreshing = false
-                            }
-                        } label: {
-                            Label("Refresh", systemImage: "arrow.clockwise")
-                                .symbolEffect(.rotate, options: .repeating, isActive: isManualRefreshing)
-                        }
-                        .disabled(store.isRefreshing)
-                        .help("Refresh")
-                    }
+                    .help("Add Project")
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        Task {
+                            isManualRefreshing = true
+                            await store.fetchProjects()
+                            isManualRefreshing = false
+                        }
+                    } label: {
+                        Label("Refresh", systemImage: "arrow.clockwise")
+                            .symbolEffect(.rotate, options: .repeating, isActive: isManualRefreshing)
+                    }
+                    .disabled(store.isRefreshing)
+                    .help("Refresh")
+                }
+            }
         }
         .openInErrorAlert($openInError)
         .operationErrorAlert(store.operationLock)
         .deleteProjectConfirmation($pendingDelete, store: store)
-    }
-
-    @ViewBuilder
-    private func rowMenu(for project: DDEVProjectRecord) -> some View {
-        ProjectActionMenu.rowMenu(
-            for: project, store: store, openInError: $openInError, pendingDelete: $pendingDelete,
-            onSelectDetail: { openProjectDetail(project) }
-        )
-    }
-
-    /// Padding lives inside each label - `.accessoryBar`'s hover background wraps the label's own
-    /// bounds, so padding outside the button would never grow the hit zone.
-    @ViewBuilder
-    private func rowActions(for project: DDEVProjectRecord) -> some View {
-        HStack(spacing: 0) {
-            rowActionButton(title: "Project Info", systemImage: "info.circle") {
-                openProjectDetail(project)
-            }
-            rowActionButton(title: "Open in Terminal", systemImage: "terminal") {
-                Task { await OpenInActionSet.perform(.terminal, approot: project.approot, openInError: $openInError) }
-            }
-            rowActionButton(title: "Open in Finder", systemImage: "folder") {
-                Task { await OpenInActionSet.perform(.finder, approot: project.approot, openInError: $openInError) }
-            }
-            rowActionButton(title: "Open in Editor", systemImage: "chevron.left.forwardslash.chevron.right") {
-                Task { await OpenInActionSet.perform(.editor, approot: project.approot, openInError: $openInError) }
-            }
-        }
-        .font(.body)
-        .padding(.trailing, 8)
-    }
-
-    private func rowActionButton(title: String, systemImage: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: systemImage)
-                .labelStyle(.iconOnly)
-                .padding(.horizontal, 4)
-                .padding(.vertical, 10)
-        }
-        .buttonStyle(.accessoryBar)
-        .help(title)
     }
 
     private func openProjectDetail(_ project: DDEVProjectRecord) {
@@ -127,118 +89,267 @@ struct ListView: View {
             }
         }
     }
+}
 
-    @ViewBuilder
-    private var content: some View {
+/// Routes between loading/error/empty/search-empty/table states. Split out of `ListView.body` so
+/// the `Table`'s large generic signature (see `ProjectsTable`) isn't compounded with `ListView`'s
+/// own `NavigationStack`/toolbar/alert-modifier type - each stays its own small, independently
+/// cached view type instead of one combined mega-type.
+private struct ListContent: View {
+    let store: ProjectListStore
+    let searchText: String
+    @Binding var selection: DDEVProjectRecord.ID?
+    @Binding var sortOrder: [KeyPathComparator<DDEVProjectRecord>]
+    @Binding var openInError: LaunchError?
+    @Binding var pendingDelete: DDEVProjectRecord.ID?
+    let onSelectDetail: (DDEVProjectRecord) -> Void
+
+    private var filteredProjects: [DDEVProjectRecord] {
+        guard !searchText.isEmpty else { return store.projects }
+        return store.projects.filter {
+            $0.name.localizedCaseInsensitiveContains(searchText)
+                || ($0.primaryURL?.localizedCaseInsensitiveContains(searchText) ?? false)
+        }
+    }
+
+    private var sortedProjects: [DDEVProjectRecord] {
+        filteredProjects.sorted(using: sortOrder)
+    }
+
+    var body: some View {
         if store.isLoading {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let error = store.error {
-            ContentUnavailableView {
-                Label("Error Loading Projects", systemImage: error.symbolName)
-            } description: {
-                Text(error.localizedDescription)
-            } actions: {
-                switch error {
-                case .notInstalled:
-                    Link("Install DDEV", destination: URL(string: "https://ddev.com/get-started/")!)
-                case .invalidOutput, .commandFailed:
-                    Button("Retry") {
-                        Task { await store.fetchProjects() }
-                    }
-                }
-            }
+            ProjectListErrorView(error: error, onRetry: { Task { await store.fetchProjects() } })
         } else if store.projects.isEmpty {
-            ContentUnavailableView {
-                Label {
-                    Text("No Projects")
-                } icon: {
-                    Image("logo-ddev")
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: 48, height: 48)
-                        .foregroundStyle(.secondary)
-                }
-            } description: {
-                Text("DDEV projects will appear here once you have some set up.")
-            }
+            ProjectListEmptyView()
         } else if filteredProjects.isEmpty {
             ContentUnavailableView.search(text: searchText)
         } else {
-            Table(of: DDEVProjectRecord.self, selection: $selection, sortOrder: $sortOrder) {
-                TableColumn("Status", sortUsing: KeyPathComparator(\.status.sortRank)) { project in
-                    Group {
-                        if store.operationLock.isLocked(project.id) {
-                            ProgressView()
-                                .controlSize(.small)
-                                .accessibilityLabel("Action in progress")
-                        } else {
-                            Image(systemName: project.status.symbolName)
-                                .foregroundStyle(project.status.tint)
-                                .font(.callout)
-                                .accessibilityLabel(project.status.displayName)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .center)
-                }
-                .width(36)
+            ProjectsTable(
+                store: store, projects: sortedProjects, selection: $selection, sortOrder: $sortOrder,
+                openInError: $openInError, pendingDelete: $pendingDelete, onSelectDetail: onSelectDetail
+            )
+        }
+    }
+}
 
-                TableColumn("Name", sortUsing: KeyPathComparator(\.name)) { project in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(project.name)
-                        Text(project.location)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.vertical, 6)
-                }
+private struct ProjectListErrorView: View {
+    let error: DDEVError
+    let onRetry: () -> Void
 
-                TableColumn("Domain") { project in
-                    HStack(spacing: 4) {
-                        if let url = project.primaryURL, !url.isEmpty {
-                            if url.hasPrefix("https") {
-                                Image(systemName: "lock.fill")
-                                    .font(.caption2)
-                                    .accessibilityLabel("Secure connection")
-                            }
-                            Text(url)
-                        } else {
-                            Text("–")
-                        }
-                    }
-                    .foregroundStyle(.secondary)
-                }
-
-                TableColumn("Type", sortUsing: KeyPathComparator(\.type)) { project in
-                    ProjectTypeBadge(type: project.type, size: .compact)
-                }
-                .width(70)
-
-                TableColumn("Actions") { project in
-                    rowActions(for: project)
-                }
-                .width(148)
-            } rows: {
-                ForEach(sortedProjects) { project in
-                    TableRow(project)
-                        .contextMenu { rowMenu(for: project) }
-                }
-            }
-            .tint(.gray)
-            .tableStyle(.bordered(alternatesRowBackgrounds: false))
-            .scrollContentBackground(.hidden)
-            // Highlighting a row (click or arrow keys) and opening its Detail window are separate
-            // signals - opening used to hang off `selection` itself, so arrow-key navigation opened
-            // a window on every keystroke. Return commits the highlighted row, matching Finder/Mail/
-            // Xcode's navigator convention; the "Project Info" row action remains the click path.
-            .onKeyPress(.return) {
-                guard let selection, let project = sortedProjects.first(where: { $0.id == selection }) else {
-                    return .ignored
-                }
-                openProjectDetail(project)
-                return .handled
+    var body: some View {
+        ContentUnavailableView {
+            Label("Error Loading Projects", systemImage: error.symbolName)
+        } description: {
+            Text(error.localizedDescription)
+        } actions: {
+            switch error {
+            case .notInstalled:
+                Link("Install DDEV", destination: URL(string: "https://ddev.com/get-started/")!)
+            case .invalidOutput, .commandFailed:
+                Button("Retry", action: onRetry)
             }
         }
+    }
+}
+
+private struct ProjectListEmptyView: View {
+    var body: some View {
+        ContentUnavailableView {
+            Label {
+                Text("No Projects")
+            } icon: {
+                Image("logo-ddev")
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 48, height: 48)
+                    .foregroundStyle(.secondary)
+            }
+        } description: {
+            Text("DDEV projects will appear here once you have some set up.")
+        }
+    }
+}
+
+/// The projects table itself, isolated in its own type - its `Table<DDEVProjectRecord, ...>`
+/// generic signature (five columns, a context menu, per-row actions) is by far the most complex
+/// type in this feature, so keeping it out of `ListView`/`ListContent`'s own types keeps their
+/// SwiftUI Attribute Graph nodes and Swift generic-metadata cache entries small and reusable
+/// instead of folding this table's full complexity into every ancestor's type.
+private struct ProjectsTable: View {
+    let store: ProjectListStore
+    let projects: [DDEVProjectRecord]
+    @Binding var selection: DDEVProjectRecord.ID?
+    @Binding var sortOrder: [KeyPathComparator<DDEVProjectRecord>]
+    @Binding var openInError: LaunchError?
+    @Binding var pendingDelete: DDEVProjectRecord.ID?
+    let onSelectDetail: (DDEVProjectRecord) -> Void
+
+    var body: some View {
+        Table(of: DDEVProjectRecord.self, selection: $selection, sortOrder: $sortOrder) {
+            TableColumn("Status", sortUsing: KeyPathComparator(\.status.sortRank)) { project in
+                ProjectStatusCell(project: project, isPending: store.operationLock.isLocked(project.id))
+            }
+            .width(36)
+
+            TableColumn("Name", sortUsing: KeyPathComparator(\.name)) { project in
+                ProjectNameCell(project: project)
+            }
+
+            TableColumn("Domain") { project in
+                ProjectDomainCell(project: project)
+            }
+
+            TableColumn("Type", sortUsing: KeyPathComparator(\.type)) { project in
+                ProjectTypeBadge(type: project.type, size: .compact)
+            }
+            .width(70)
+
+            TableColumn("Actions") { project in
+                ProjectRowActions(project: project, openInError: $openInError, onSelectDetail: onSelectDetail)
+            }
+            .width(148)
+        } rows: {
+            ForEach(projects) { project in
+                TableRow(project)
+                    .contextMenu {
+                        ProjectRowContextMenu(
+                            project: project, store: store, openInError: $openInError, pendingDelete: $pendingDelete,
+                            onSelectDetail: onSelectDetail
+                        )
+                    }
+            }
+        }
+        .tint(.gray)
+        .tableStyle(.bordered(alternatesRowBackgrounds: false))
+        .scrollContentBackground(.hidden)
+        // Highlighting a row (click or arrow keys) and opening its Detail window are separate
+        // signals - opening used to hang off `selection` itself, so arrow-key navigation opened
+        // a window on every keystroke. Return commits the highlighted row, matching Finder/Mail/
+        // Xcode's navigator convention; the "Project Info" row action remains the click path.
+        .onKeyPress(.return) {
+            guard let selection, let project = projects.first(where: { $0.id == selection }) else {
+                return .ignored
+            }
+            onSelectDetail(project)
+            return .handled
+        }
+    }
+}
+
+private struct ProjectStatusCell: View {
+    let project: DDEVProjectRecord
+    let isPending: Bool
+
+    var body: some View {
+        Group {
+            if isPending {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityLabel("Action in progress")
+            } else {
+                Image(systemName: project.status.symbolName)
+                    .foregroundStyle(project.status.tint)
+                    .font(.callout)
+                    .accessibilityLabel(project.status.displayName)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .center)
+    }
+}
+
+private struct ProjectNameCell: View {
+    let project: DDEVProjectRecord
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(project.name)
+            Text(project.location)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 6)
+    }
+}
+
+private struct ProjectDomainCell: View {
+    let project: DDEVProjectRecord
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let url = project.primaryURL, !url.isEmpty {
+                if url.hasPrefix("https") {
+                    Image(systemName: "lock.fill")
+                        .font(.caption2)
+                        .accessibilityLabel("Secure connection")
+                }
+                Text(url)
+            } else {
+                Text("–")
+            }
+        }
+        .foregroundStyle(.secondary)
+    }
+}
+
+/// Padding lives inside each label - `.accessoryBar`'s hover background wraps the label's own
+/// bounds, so padding outside the button would never grow the hit zone.
+private struct ProjectRowActions: View {
+    let project: DDEVProjectRecord
+    @Binding var openInError: LaunchError?
+    let onSelectDetail: (DDEVProjectRecord) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ProjectRowActionButton(title: "Project Info", systemImage: "info.circle") {
+                onSelectDetail(project)
+            }
+            ProjectRowActionButton(title: "Open in Terminal", systemImage: "terminal") {
+                Task { await OpenInActionSet.perform(.terminal, approot: project.approot, openInError: $openInError) }
+            }
+            ProjectRowActionButton(title: "Open in Finder", systemImage: "folder") {
+                Task { await OpenInActionSet.perform(.finder, approot: project.approot, openInError: $openInError) }
+            }
+            ProjectRowActionButton(title: "Open in Editor", systemImage: "chevron.left.forwardslash.chevron.right") {
+                Task { await OpenInActionSet.perform(.editor, approot: project.approot, openInError: $openInError) }
+            }
+        }
+        .font(.body)
+        .padding(.trailing, 8)
+    }
+}
+
+private struct ProjectRowActionButton: View {
+    let title: String
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .labelStyle(.iconOnly)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 10)
+        }
+        .buttonStyle(.accessoryBar)
+        .help(title)
+    }
+}
+
+private struct ProjectRowContextMenu: View {
+    let project: DDEVProjectRecord
+    let store: ProjectListStore
+    @Binding var openInError: LaunchError?
+    @Binding var pendingDelete: DDEVProjectRecord.ID?
+    let onSelectDetail: (DDEVProjectRecord) -> Void
+
+    var body: some View {
+        ProjectActionMenu.rowMenu(
+            for: project, store: store, openInError: $openInError, pendingDelete: $pendingDelete,
+            onSelectDetail: { onSelectDetail(project) }
+        )
     }
 }
 

@@ -8,7 +8,6 @@ struct ProjectDetailView: View {
     let addonStore: AddonStore
     let ddev: any ProjectConfigExecuting
     let projectName: String
-    @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
     @State private var openInError: LaunchError?
     @State private var pendingDelete: DDEVProjectRecord.ID?
@@ -26,41 +25,44 @@ struct ProjectDetailView: View {
 
     var body: some View {
         NavigationStack {
-            content
-                .navigationTitle(projectName)
-                .navigationSubtitle(project?.status.displayName ?? "")
-                .navigationDestination(for: ProjectDetailDestination.self) { destination in
-                    destinationView(for: destination)
+            ProjectDetailContent(
+                projectName: projectName, project: project, store: store, addonStore: addonStore,
+                pendingDelete: $pendingDelete
+            )
+            .navigationTitle(projectName)
+            .navigationSubtitle(project?.status.displayName ?? "")
+            .navigationDestination(for: ProjectDetailDestination.self) { destination in
+                ProjectDetailDestinationRouter(projectName: projectName, project: project, ddev: ddev, store: store, destination: destination)
+            }
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        Task {
+                            isManualRefreshing = true
+                            await store.fetchDetail(for: projectName)
+                            isManualRefreshing = false
+                        }
+                    } label: {
+                        Label("Refresh", systemImage: "arrow.clockwise")
+                            .symbolEffect(.rotate, options: .repeating, isActive: isManualRefreshing)
+                    }
+                    .disabled(store.isRefreshingDetail(for: projectName))
+                    .help("Refresh")
                 }
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            Task {
-                                isManualRefreshing = true
-                                await store.fetchDetail(for: projectName)
-                                isManualRefreshing = false
-                            }
-                        } label: {
-                            Label("Refresh", systemImage: "arrow.clockwise")
-                                .symbolEffect(.rotate, options: .repeating, isActive: isManualRefreshing)
-                        }
-                        .disabled(store.isRefreshingDetail(for: projectName))
-                        .help("Refresh")
-                    }
-                    if let project {
-                        ToolbarSpacer(.fixed, placement: .primaryAction)
-                        ToolbarItemGroup(placement: .primaryAction) {
-                            lifecycleButtons(isRunning: project.isRunning)
-                        }
-                    }
-                    if let project {
-                        ToolbarItem(placement: .principal) {
-                            ProjectQuickConnectToolbarGroup(
-                                project: project, windowWidth: windowWidth, store: store, openInError: $openInError
-                            )
-                        }
+                if let project {
+                    ToolbarSpacer(.fixed, placement: .primaryAction)
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        ProjectLifecycleButtons(projectName: projectName, store: store, isRunning: project.isRunning)
                     }
                 }
+                if let project {
+                    ToolbarItem(placement: .principal) {
+                        ProjectQuickConnectToolbarGroup(
+                            project: project, windowWidth: windowWidth, store: store, openInError: $openInError
+                        )
+                    }
+                }
+            }
         }
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width
@@ -87,9 +89,12 @@ struct ProjectDetailView: View {
         .operationErrorAlert(store.operationLock, for: projectName)
         .deleteProjectConfirmation($pendingDelete, store: store)
         // `deleteProjectConfirmation`'s own action already fires the delete; once the project
-        // drops out of the list, this window has nothing left to show, so it closes itself.
-        .onChange(of: store.projects.contains(where: { $0.id == projectName })) { _, stillExists in
-            if !stillExists { dismiss() }
+        // drops out of the store, this window has nothing left to show, so it closes itself.
+        // `store.detail(for:)` is a direct dictionary lookup - not `store.projects.contains(...)`,
+        // which would rebuild and copy the *entire* project array (every project's full record,
+        // describe wave included) on every single render just to check this one project.
+        .onChange(of: store.detail(for: projectName) == nil) { _, noLongerExists in
+            if noLongerExists { dismiss() }
         }
     }
 
@@ -98,10 +103,15 @@ struct ProjectDetailView: View {
         store.pendingFinderDelete = nil
         pendingDelete = projectName
     }
+}
 
-    /// Gated by `isRunning` - DDEV tolerates a redundant call, but there's no reason to offer one.
-    @ViewBuilder
-    private func lifecycleButtons(isRunning: Bool) -> some View {
+/// Gated by `isRunning` - DDEV tolerates a redundant call, but there's no reason to offer one.
+private struct ProjectLifecycleButtons: View {
+    let projectName: String
+    let store: ProjectDetailStore
+    let isRunning: Bool
+
+    var body: some View {
         if store.operationLock.isLocked(projectName) {
             Button {
             } label: {
@@ -135,72 +145,93 @@ struct ProjectDetailView: View {
             .help("Start")
         }
     }
+}
 
-    @ViewBuilder
-    private var content: some View {
-        Group {
-            if let project {
-                Form {
+/// Routes between the loaded form, loading spinner, and error states. Split out of
+/// `ProjectDetailView.body` so the `Form`'s section/row tree - `ProjectDetailRowsSection` alone
+/// composes half a dozen conditionally-shown row types - doesn't compound into the same type as
+/// `ProjectDetailView`'s own `NavigationStack`/toolbar/alert-modifier stack.
+private struct ProjectDetailContent: View {
+    let projectName: String
+    let project: DDEVProjectRecord?
+    let store: ProjectDetailStore
+    let addonStore: AddonStore
+    @Binding var pendingDelete: DDEVProjectRecord.ID?
+
+    var body: some View {
+        if let project {
+            Form {
+                Section {
+                    ProjectIdentityCard(projectName: projectName, project: project)
+                }
+
+                Section {
+                    ProjectDetailRowsSection(projectName: projectName, project: project, addonStore: addonStore)
+                }
+
+                if project.describeWave != nil {
                     Section {
-                        ProjectIdentityCard(projectName: projectName, project: project)
-                    }
-
-                    Section {
-                        detailRows(project: project)
-                    }
-
-                    if project.describeWave != nil {
-                        Section {
-                            XdebugToggleRow(projectName: projectName, project: project, store: store)
-                            XHGuiToggleRow(projectName: projectName, project: project, store: store)
-                            ProjectConfigRow(projectName: projectName, isLocked: store.operationLock.isLocked(projectName))
-                            if let mailpitURL = project.mailpitHTTPSURL ?? project.mailpitURL {
-                                MailpitLinkRow(url: mailpitURL, isRunning: project.isRunning)
-                            }
+                        XdebugToggleRow(projectName: projectName, project: project, store: store)
+                        XHGuiToggleRow(projectName: projectName, project: project, store: store)
+                        ProjectConfigRow(projectName: projectName, isLocked: store.operationLock.isLocked(projectName))
+                        if let mailpitURL = project.mailpitHTTPSURL ?? project.mailpitURL {
+                            MailpitLinkRow(url: mailpitURL, isRunning: project.isRunning)
                         }
                     }
+                }
 
-                    // Moved out of the toolbar - rarely used, so it doesn't need permanent
-                    // one-click real estate; a scroll away at the bottom of the page instead.
-                    Section {
-                        LabeledActionRow(
-                            title: "Delete Project",
-                            description: "Removes its containers and configuration. A database snapshot is created first.",
-                            buttonLabel: "Delete",
-                            role: .destructive,
-                            isPending: false,
-                            action: { pendingDelete = projectName }
-                        )
-                    }
+                // Moved out of the toolbar - rarely used, so it doesn't need permanent
+                // one-click real estate; a scroll away at the bottom of the page instead.
+                Section {
+                    LabeledActionRow(
+                        title: "Delete Project",
+                        description: "Removes its containers and configuration. A database snapshot is created first.",
+                        buttonLabel: "Delete",
+                        role: .destructive,
+                        isPending: false,
+                        action: { pendingDelete = projectName }
+                    )
                 }
-                .formStyle(.grouped)
-            } else if store.isLoadingDetail(for: projectName) {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let error = store.detailError(for: projectName) {
-                VStack(spacing: 8) {
-                    Text("Error Loading Details")
-                        .font(.headline)
-                        .foregroundStyle(Theme.Colors.error)
-                    Text(error.localizedDescription)
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                    Button("Retry") {
-                        Task { await store.fetchDetail(for: projectName) }
-                    }
-                }
-                .padding()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .formStyle(.grouped)
+        } else if store.isLoadingDetail(for: projectName) {
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let error = store.detailError(for: projectName) {
+            ProjectDetailErrorView(error: error, onRetry: { Task { await store.fetchDetail(for: projectName) } })
         }
     }
+}
 
-    /// Every project has all three rows, so the labels render immediately; only the trailing
-    /// value waits on the describe wave. Database/URLs can still turn out absent once loaded, in
-    /// which case the row simply drops out rather than resolving to a value.
-    @ViewBuilder
-    private func detailRows(project: DDEVProjectRecord) -> some View {
+private struct ProjectDetailErrorView: View {
+    let error: DDEVError
+    let onRetry: () -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text("Error Loading Details")
+                .font(.headline)
+                .foregroundStyle(Theme.Colors.error)
+            Text(error.localizedDescription)
+                .font(Theme.Typography.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button("Retry", action: onRetry)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Every project has all three rows, so the labels render immediately; only the trailing
+/// value waits on the describe wave. Database/URLs can still turn out absent once loaded, in
+/// which case the row simply drops out rather than resolving to a value.
+private struct ProjectDetailRowsSection: View {
+    let projectName: String
+    let project: DDEVProjectRecord
+    let addonStore: AddonStore
+
+    var body: some View {
         if let describeWave = project.describeWave {
             NavigationLink(value: ProjectDetailDestination.servicesList) {
                 ServicesSummaryRow(services: describeWave.services)
@@ -235,13 +266,19 @@ struct ProjectDetailView: View {
             }
         }
 
-        addonsRow
+        AddonsRow(projectName: projectName, addonStore: addonStore)
     }
+}
 
-    /// A `Button`, not a `NavigationLink` - this opens the separate singleton Add-ons window
-    /// rather than pushing a destination. No add-on state is fetched/cached here; the launcher
-    /// only hands off which project the Add-ons window should pre-select.
-    private var addonsRow: some View {
+/// A `Button`, not a `NavigationLink` - this opens the separate singleton Add-ons window
+/// rather than pushing a destination. No add-on state is fetched/cached here; the launcher
+/// only hands off which project the Add-ons window should pre-select.
+private struct AddonsRow: View {
+    let projectName: String
+    let addonStore: AddonStore
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
         Button {
             addonStore.pendingSelection = projectName
             openWindow(id: WindowID.addonManager)
@@ -257,9 +294,16 @@ struct ProjectDetailView: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Add-ons")
     }
+}
 
-    @ViewBuilder
-    private func destinationView(for destination: ProjectDetailDestination) -> some View {
+private struct ProjectDetailDestinationRouter: View {
+    let projectName: String
+    let project: DDEVProjectRecord?
+    let ddev: any ProjectConfigExecuting
+    let store: ProjectDetailStore
+    let destination: ProjectDetailDestination
+
+    var body: some View {
         if let project, let describeWave = project.describeWave {
             switch destination {
             case .service(let name):

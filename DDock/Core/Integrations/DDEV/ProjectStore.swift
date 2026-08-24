@@ -11,13 +11,17 @@ import Observation
 @MainActor
 private final class ProjectEntry {
     var record: DDEVProjectRecord
-    var detail: Loadable<DDEVProjectRecord.DescribeFields?>
+    /// Load state only - `Void`, not `DescribeFields?`. The fetched value itself is applied
+    /// straight onto `record.describeWave` inside `fetchDetail`'s own closure, which is the only
+    /// place anything reads it; storing it a second time here as `Loadable`'s own `value` would
+    /// just be a duplicate copy of the same payload for no consumer.
+    var detail: Loadable<Void>
     var snapshots: Loadable<[DDEVSnapshot]>
     let xdebugStatus = Loadable<Bool>(emptyValue: false)
 
     init(record: DDEVProjectRecord) {
         self.record = record
-        detail = Loadable(emptyValue: nil)
+        detail = Loadable(emptyValue: ())
         snapshots = Loadable(emptyValue: [])
     }
 }
@@ -94,19 +98,19 @@ final class ProjectStore {
     func fetchDetail(for id: DDEVProjectRecord.ID) async {
         guard let entry = entries[id] else { return }
         await entry.detail.fetch { [self] () async throws(DDEVError) in
-            try await ddev.describe(id)
-        }
-        if let fields = entry.detail.value {
-            entry.record.apply(fields)
+            entry.record.apply(try await ddev.describe(id))
         }
     }
 
-    /// Called when a Project Detail window closes (or its project is deleted), so these
-    /// window-scoped caches don't grow unbounded as the user browses many projects over the app's
-    /// lifetime. Deliberately excludes `xdebugStatus` - see `ProjectMaintaining`'s doc comment.
+    /// Called when a project is deleted, so its now-meaningless describe-wave/snapshots don't
+    /// linger for the moment before `fetchProjects()` drops the entry entirely. Not called on
+    /// ordinary Project Detail window close - `fetchDetail(for:)` always re-fetches fresh on
+    /// open regardless of what's cached, so evicting on close bought no freshness, only a
+    /// guaranteed blank reload on every reopen. Deliberately excludes `xdebugStatus` - see
+    /// `ProjectMaintaining`'s doc comment.
     func evict(for id: DDEVProjectRecord.ID) {
         guard let entry = entries[id] else { return }
-        entry.detail = Loadable(emptyValue: nil)
+        entry.detail = Loadable(emptyValue: ())
         entry.snapshots = Loadable(emptyValue: [])
         entry.record.describeWave = nil
     }

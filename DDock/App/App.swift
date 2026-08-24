@@ -104,7 +104,11 @@ struct DDockApp: App {
         .defaultLaunchBehavior(.suppressed)
         .handlesExternalEvents(matching: [])
 
-        // Keyed, several open side by side - unlike the singleton Windows, closing one fully tears down its state.
+        // Keyed, several open side by side. Deliberately doesn't evict `projectStore`'s
+        // describe-wave/snapshots cache on close - `ProjectDetailView`'s own `.task(id:)` always
+        // re-fetches fresh on open regardless of what's cached (`Loadable` never skips a fetch
+        // just because a value already exists), so evicting on close bought no freshness, only a
+        // guaranteed blank reload on every reopen of a project you'd already looked at.
         WindowGroup(id: WindowID.projectDetail, for: DDEVProjectRecord.ID.self) { $projectID in
             if let projectID {
                 ProjectDetailView(
@@ -113,7 +117,6 @@ struct DDockApp: App {
                 )
                     .frame(minWidth: 480, minHeight: 380)
                     .dockWorthyWindow(appDelegate)
-                    .onDisappear { appDelegate.projectStore.evict(for: projectID) }
             }
         }
         .windowResizability(.contentMinSize)
