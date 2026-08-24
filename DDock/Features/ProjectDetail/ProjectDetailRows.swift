@@ -7,7 +7,6 @@ enum ProjectDetailDestination: Hashable {
     case servicesList
     case database
     case urls
-    case projectConfig
 }
 
 /// The subtitle sharpens with PHP/performance-mode once the describe wave has loaded; until then
@@ -125,20 +124,26 @@ struct ProjectDetailRow<Trailing: View>: View {
 }
 
 /// The aggregate "Services" row shown on Project Detail's overview, before drilling into
-/// `ServicesListView`.
+/// `ServicesListView`. `services` is `nil` until the describe wave loads - the row itself stays
+/// structurally identical throughout (a `NavigationLink` wrapping this same shape); only the
+/// trailing value swaps in for the spinner, rather than the row's own identity flipping.
 struct ServicesSummaryRow: View {
-    let services: [String: DDEVServiceDetail]
+    let services: [String: DDEVServiceDetail]?
 
     var body: some View {
-        let runningCount = services.values.filter(\.isRunning).count
+        let runningCount = services?.values.filter(\.isRunning).count ?? 0
         ProjectDetailRow(
             icon: "square.stack.3d.up.fill",
-            tint: runningCount == services.count ? Theme.Colors.success : .secondary,
+            tint: services != nil && runningCount == services?.count ? Theme.Colors.success : .secondary,
             title: "Services"
         ) {
-            Text("\(runningCount)/\(services.count) running")
-                .foregroundStyle(.secondary)
-                .font(Theme.Typography.caption)
+            if let services {
+                Text("\(runningCount)/\(services.count) running")
+                    .foregroundStyle(.secondary)
+                    .font(Theme.Typography.caption)
+            } else {
+                ProgressView().controlSize(.small)
+            }
         }
     }
 }
@@ -234,7 +239,10 @@ struct XHGuiToggleRow: View {
     var body: some View {
         let isEnabled = project.describeWave?.xhguiStatus == "enabled"
         let isRunning = project.isRunning
-        let isBusy = store.isTogglingXHGui(currentlyEnabled: isEnabled, for: projectName)
+        // Until the describe wave loads, `isEnabled` defaults to `false` with no way to tell that
+        // apart from a genuinely-off project - show the same spinner used for toggling so the row
+        // never claims a known state it doesn't actually have yet.
+        let isBusy = project.describeWave == nil || store.isTogglingXHGui(currentlyEnabled: isEnabled, for: projectName)
         HStack {
             TintedIcon(systemImage: "gauge.with.dots.needle.67percent", tint: isEnabled ? Theme.Colors.success : .secondary)
             VStack(alignment: .leading, spacing: 2) {
@@ -266,23 +274,24 @@ struct XHGuiToggleRow: View {
     }
 }
 
-/// Opens the Project Config page (ticket 07) - pushed like Services/Database/URLs above, not a
-/// standalone window. Disabled while a mutation is already in flight for this project (ADR-0011);
-/// the page's own writes go through the very same `operationLock`, so this is the entry point's
-/// half of "a mutation already in flight rejects opening/saving," the other half being
-/// `ProjectConfigState.commit(_:)` itself rejecting a racing second write.
+/// Opens the Project Config page (ticket 07) as a sheet (ADR-0013) - not pushed like
+/// Services/Database/URLs above, since its Draft/Save surface needs SwiftUI-controlled dismissal
+/// (see `ProjectConfigView`'s own doc comment). Disabled while a mutation is already in flight for
+/// this project (ADR-0011); the page's own writes go through the very same `operationLock`.
 struct ProjectConfigRow: View {
-    let projectName: String
     let isLocked: Bool
+    let onOpen: () -> Void
 
     var body: some View {
-        NavigationLink(value: ProjectDetailDestination.projectConfig) {
+        Button(action: onOpen) {
             ProjectDetailRow(icon: "slider.horizontal.3", tint: .secondary, title: "Project Config") {
                 Image(systemName: "chevron.right")
                     .foregroundStyle(.secondary)
                     .font(Theme.Typography.caption)
             }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .disabled(isLocked)
     }
 }

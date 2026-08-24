@@ -11,6 +11,7 @@ struct ProjectDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var openInError: LaunchError?
     @State private var pendingDelete: DDEVProjectRecord.ID?
+    @State private var isPresentingProjectConfig = false
     /// Separate from `store.isRefreshingDetail(for:)`, which is also true for background fetches -
     /// this spins only for the button's own tap.
     @State private var isManualRefreshing = false
@@ -27,12 +28,20 @@ struct ProjectDetailView: View {
         NavigationStack {
             ProjectDetailContent(
                 projectName: projectName, project: project, store: store, addonStore: addonStore,
-                pendingDelete: $pendingDelete
+                pendingDelete: $pendingDelete, isPresentingProjectConfig: $isPresentingProjectConfig
             )
             .navigationTitle(projectName)
             .navigationSubtitle(project?.status.displayName ?? "")
             .navigationDestination(for: ProjectDetailDestination.self) { destination in
-                ProjectDetailDestinationRouter(projectName: projectName, project: project, ddev: ddev, store: store, destination: destination)
+                ProjectDetailDestinationRouter(projectName: projectName, project: project, store: store, destination: destination)
+            }
+            .sheet(isPresented: $isPresentingProjectConfig) {
+                if let project {
+                    ProjectConfigView(
+                        projectName: projectName, approot: project.approot, ddev: ddev, store: store,
+                        shareProviderAvailability: store.shareProviderAvailability
+                    )
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -54,8 +63,6 @@ struct ProjectDetailView: View {
                     ToolbarItemGroup(placement: .primaryAction) {
                         ProjectLifecycleButtons(projectName: projectName, store: store, isRunning: project.isRunning)
                     }
-                }
-                if let project {
                     ToolbarItem(placement: .principal) {
                         ProjectQuickConnectToolbarGroup(
                             project: project, windowWidth: windowWidth, store: store, openInError: $openInError
@@ -157,6 +164,7 @@ private struct ProjectDetailContent: View {
     let store: ProjectDetailStore
     let addonStore: AddonStore
     @Binding var pendingDelete: DDEVProjectRecord.ID?
+    @Binding var isPresentingProjectConfig: Bool
 
     var body: some View {
         if let project {
@@ -169,14 +177,17 @@ private struct ProjectDetailContent: View {
                     ProjectDetailRowsSection(projectName: projectName, project: project, addonStore: addonStore)
                 }
 
-                if project.describeWave != nil {
-                    Section {
-                        XdebugToggleRow(projectName: projectName, project: project, store: store)
-                        XHGuiToggleRow(projectName: projectName, project: project, store: store)
-                        ProjectConfigRow(projectName: projectName, isLocked: store.operationLock.isLocked(projectName))
-                        if let mailpitURL = project.mailpitHTTPSURL ?? project.mailpitURL {
-                            MailpitLinkRow(url: mailpitURL, isRunning: project.isRunning)
-                        }
+                // Not gated on `project.describeWave != nil` - only `XHGuiToggleRow` actually reads
+                // it (and shows its own loading spinner while doing so); Xdebug's value comes from
+                // a separate `xdebugStatus` load, and Config/Mailpit need no fetched data at all,
+                // so gating the whole section on the describe wave just delayed rows that were
+                // already ready to show.
+                Section {
+                    XdebugToggleRow(projectName: projectName, project: project, store: store)
+                    XHGuiToggleRow(projectName: projectName, project: project, store: store)
+                    ProjectConfigRow(isLocked: store.operationLock.isLocked(projectName)) { isPresentingProjectConfig = true }
+                    if let mailpitURL = project.mailpitHTTPSURL ?? project.mailpitURL {
+                        MailpitLinkRow(url: mailpitURL, isRunning: project.isRunning)
                     }
                 }
 
@@ -232,15 +243,10 @@ private struct ProjectDetailRowsSection: View {
     let addonStore: AddonStore
 
     var body: some View {
-        if let describeWave = project.describeWave {
-            NavigationLink(value: ProjectDetailDestination.servicesList) {
-                ServicesSummaryRow(services: describeWave.services)
-            }
-        } else {
-            ProjectDetailRow(icon: "square.stack.3d.up.fill", tint: .secondary, title: "Services") {
-                ProgressView().controlSize(.small)
-            }
+        NavigationLink(value: ProjectDetailDestination.servicesList) {
+            ServicesSummaryRow(services: project.describeWave?.services)
         }
+        .disabled(project.describeWave == nil)
 
         if let describeWave = project.describeWave {
             if let db = describeWave.databaseInfo {
@@ -299,7 +305,6 @@ private struct AddonsRow: View {
 private struct ProjectDetailDestinationRouter: View {
     let projectName: String
     let project: DDEVProjectRecord?
-    let ddev: any ProjectConfigExecuting
     let store: ProjectDetailStore
     let destination: ProjectDetailDestination
 
@@ -323,11 +328,6 @@ private struct ProjectDetailDestinationRouter: View {
                 }
             case .urls:
                 ProjectURLsDetailView(projectName: projectName, urls: describeWave.urls)
-            case .projectConfig:
-                ProjectConfigView(
-                    projectName: projectName, approot: project.approot, ddev: ddev, operationLock: store.operationLock,
-                    detailStore: store, shareProviderAvailability: store.shareProviderAvailability
-                )
             }
         }
     }

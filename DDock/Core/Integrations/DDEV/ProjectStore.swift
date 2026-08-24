@@ -72,22 +72,35 @@ final class ProjectStore {
 
     /// Rebuilds `entries` from a fresh list-wave decode: a project already known keeps its existing
     /// `ProjectEntry` (and thus its describe wave, snapshots, and live Xdebug status) with only its
-    /// list-wave fields refreshed; a genuinely new project gets a fresh entry; a project that's
-    /// disappeared (deleted, or removed outside DDock's knowledge) is dropped, pruning its
+    /// list-wave fields refreshed *in place*; a genuinely new project gets a fresh entry; a project
+    /// that's disappeared (deleted, or removed outside DDock's knowledge) is dropped, pruning its
     /// window-scoped caches along with it.
+    ///
+    /// Deliberately never reassigns `entries` itself unless the set of project ids actually
+    /// changed - `@Observable` tracks whole-property access, so `entries[id]` reads from *every*
+    /// open Project Detail window register as a dependency on the whole dictionary. Every routine
+    /// list refresh (e.g. on app reactivation) used to reassign `entries` unconditionally, which
+    /// invalidated every open Detail window at once regardless of which project actually changed.
+    /// Mutating `existing.record` in place instead only triggers Observation on that one
+    /// `ProjectEntry` instance, so a refresh with the same project set - the common case - never
+    /// touches `entries` and costs nothing for windows showing other projects.
     private func mergeListWave(_ freshRecords: [DDEVProjectRecord]) {
         order = freshRecords.map(\.id)
-        var merged: [DDEVProjectRecord.ID: ProjectEntry] = [:]
+
         for var fresh in freshRecords {
             if let existing = entries[fresh.id] {
                 fresh.describeWave = existing.record.describeWave
                 existing.record = fresh
-                merged[fresh.id] = existing
             } else {
-                merged[fresh.id] = ProjectEntry(record: fresh)
+                entries[fresh.id] = ProjectEntry(record: fresh)
             }
         }
-        entries = merged
+
+        let freshIDs = Set(order)
+        let staleIDs = entries.keys.filter { !freshIDs.contains($0) }
+        for staleID in staleIDs {
+            entries.removeValue(forKey: staleID)
+        }
     }
 
     func detail(for id: DDEVProjectRecord.ID) -> DDEVProjectRecord? { entries[id]?.record }
