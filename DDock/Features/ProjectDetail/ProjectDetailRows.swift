@@ -7,6 +7,7 @@ enum ProjectDetailDestination: Hashable {
     case servicesList
     case database
     case urls
+    case projectConfig
 }
 
 /// The subtitle sharpens with PHP/performance-mode once the describe wave has loaded; until then
@@ -274,24 +275,23 @@ struct XHGuiToggleRow: View {
     }
 }
 
-/// Opens the Project Config page (ticket 07) as a sheet (ADR-0013) - not pushed like
-/// Services/Database/URLs above, since its Draft/Save surface needs SwiftUI-controlled dismissal
-/// (see `ProjectConfigView`'s own doc comment). Disabled while a mutation is already in flight for
-/// this project (ADR-0011); the page's own writes go through the very same `operationLock`.
+/// Opens the Project Config page (ticket 07) - pushed like Services/Database/URLs above, at the
+/// cost that a dirty Draft can be silently discarded by the system back button/gesture: macOS
+/// gives no way to intercept a `NavigationStack` pop before it happens, unlike a sheet (see
+/// ADR-0013's original reasoning, which this deliberately trades away for navigation consistency
+/// with the other detail pages). The explicit "Close" toolbar button on `ProjectConfigView` still
+/// gates on the dirty draft - only the system-provided back affordance bypasses it. Disabled while
+/// a mutation is already in flight for this project (ADR-0011); the page's own writes go through
+/// the very same `operationLock`.
 struct ProjectConfigRow: View {
     let isLocked: Bool
-    let onOpen: () -> Void
 
     var body: some View {
-        Button(action: onOpen) {
+        NavigationLink(value: ProjectDetailDestination.projectConfig) {
             ProjectDetailRow(icon: "slider.horizontal.3", tint: .secondary, title: "Project Config") {
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(.secondary)
-                    .font(Theme.Typography.caption)
+                EmptyView()
             }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .disabled(isLocked)
     }
 }

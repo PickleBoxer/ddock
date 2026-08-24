@@ -11,7 +11,6 @@ struct ProjectDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var openInError: LaunchError?
     @State private var pendingDelete: DDEVProjectRecord.ID?
-    @State private var isPresentingProjectConfig = false
     /// Separate from `store.isRefreshingDetail(for:)`, which is also true for background fetches -
     /// this spins only for the button's own tap.
     @State private var isManualRefreshing = false
@@ -28,20 +27,12 @@ struct ProjectDetailView: View {
         NavigationStack {
             ProjectDetailContent(
                 projectName: projectName, project: project, store: store, addonStore: addonStore,
-                pendingDelete: $pendingDelete, isPresentingProjectConfig: $isPresentingProjectConfig
+                pendingDelete: $pendingDelete
             )
             .navigationTitle(projectName)
             .navigationSubtitle(project?.status.displayName ?? "")
             .navigationDestination(for: ProjectDetailDestination.self) { destination in
-                ProjectDetailDestinationRouter(projectName: projectName, project: project, store: store, destination: destination)
-            }
-            .sheet(isPresented: $isPresentingProjectConfig) {
-                if let project {
-                    ProjectConfigView(
-                        projectName: projectName, approot: project.approot, ddev: ddev, store: store,
-                        shareProviderAvailability: store.shareProviderAvailability
-                    )
-                }
+                ProjectDetailDestinationRouter(projectName: projectName, project: project, ddev: ddev, store: store, destination: destination)
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -164,7 +155,6 @@ private struct ProjectDetailContent: View {
     let store: ProjectDetailStore
     let addonStore: AddonStore
     @Binding var pendingDelete: DDEVProjectRecord.ID?
-    @Binding var isPresentingProjectConfig: Bool
 
     var body: some View {
         if let project {
@@ -185,7 +175,7 @@ private struct ProjectDetailContent: View {
                 Section {
                     XdebugToggleRow(projectName: projectName, project: project, store: store)
                     XHGuiToggleRow(projectName: projectName, project: project, store: store)
-                    ProjectConfigRow(isLocked: store.operationLock.isLocked(projectName)) { isPresentingProjectConfig = true }
+                    ProjectConfigRow(isLocked: store.operationLock.isLocked(projectName))
                     MailpitLinkRow(approot: project.approot, isRunning: project.isRunning, store: store)
                 }
 
@@ -303,14 +293,20 @@ private struct AddonsRow: View {
 private struct ProjectDetailDestinationRouter: View {
     let projectName: String
     let project: DDEVProjectRecord?
+    let ddev: any ProjectConfigExecuting
     let store: ProjectDetailStore
     let destination: ProjectDetailDestination
 
     var body: some View {
-        if let project, let describeWave = project.describeWave {
+        if let project {
             switch destination {
+            case .projectConfig:
+                ProjectConfigView(
+                    projectName: projectName, approot: project.approot, ddev: ddev, store: store,
+                    shareProviderAvailability: store.shareProviderAvailability
+                )
             case .service(let name):
-                if let service = describeWave.services[name] {
+                if let describeWave = project.describeWave, let service = describeWave.services[name] {
                     ServiceDetailView(
                         projectName: projectName,
                         name: name,
@@ -319,13 +315,17 @@ private struct ProjectDetailDestinationRouter: View {
                     )
                 }
             case .servicesList:
-                ServicesListView(projectName: projectName, services: describeWave.services)
+                if let describeWave = project.describeWave {
+                    ServicesListView(projectName: projectName, services: describeWave.services)
+                }
             case .database:
-                if let db = describeWave.databaseInfo {
+                if let describeWave = project.describeWave, let db = describeWave.databaseInfo {
                     DatabaseDetailView(db: db, projectName: projectName, approot: project.approot, store: store)
                 }
             case .urls:
-                ProjectURLsDetailView(projectName: projectName, urls: describeWave.urls)
+                if let describeWave = project.describeWave {
+                    ProjectURLsDetailView(projectName: projectName, urls: describeWave.urls)
+                }
             }
         }
     }

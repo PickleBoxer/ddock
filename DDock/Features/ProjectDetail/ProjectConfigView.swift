@@ -1,10 +1,13 @@
 import SwiftUI
 
-/// A sheet (ADR-0013), not a pushed `NavigationStack` destination - macOS gives no way to
-/// intercept the system back button before it pops, so a Draft/Save surface that needs to gate
-/// leaving on unsaved changes needs a presentation SwiftUI actually lets us control the dismissal
-/// of. Replaces the former narrow `share_default_provider` picker with the curated `ddev config`
-/// flag surface described in `.scratch/ddev-integration-refactor/issues/07-project-config-page.md`.
+/// A pushed `NavigationStack` destination, like Services/Database/URLs - deliberately accepting
+/// that macOS gives no way to intercept the system back button/gesture before it pops, so a dirty
+/// Draft can be silently discarded that way (see `ProjectDetailRows.ProjectConfigRow`'s doc
+/// comment; ADR-0013 originally chose a sheet specifically to avoid this gap, traded away here for
+/// navigation consistency with the other detail pages). The explicit "Close" toolbar button below
+/// still gates on `state.isDirty` - only the system-provided back affordance bypasses it.
+/// Replaces the former narrow `share_default_provider` picker with the curated `ddev config` flag
+/// surface described in `.scratch/ddev-integration-refactor/issues/07-project-config-page.md`.
 /// Both reads (describe-sourced, file-sourced) are forced fresh on every appearance via
 /// `state.load()`, mirroring the "edit surfaces read fresh" principle applied everywhere else in
 /// this effort.
@@ -32,72 +35,69 @@ struct ProjectConfigView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Identity") {
-                    textRow("Project Type", text: $state.projectType)
-                    textRow("Docroot", text: $state.docroot)
-                }
-
-                Section("Runtime") {
-                    textRow("PHP Version", text: $state.phpVersion)
-                    textRow("Node.js Version", text: $state.nodejsVersion)
-                    webserverTypeRow
-                    textRow("Database", text: $state.database, placeholder: "type:version")
-                }
-
-                Section("Xdebug & Performance") {
-                    toggleRow("Xdebug Enabled", isOn: $state.xdebugEnabled)
-                    performanceModeRow
-                    xhprofModeRow
-                    toggleRow("Fail on Hook Failure", isOn: $state.failOnHookFail)
-                }
-
-                Section("Hostnames") {
-                    textRow("Additional Hostnames", text: $state.additionalHostnames, placeholder: "comma-separated")
-                    textRow("Additional FQDNs", text: $state.additionalFQDNs, placeholder: "comma-separated")
-                    toggleRow("Use DNS When Possible", isOn: $state.useDNSWhenPossible)
-                }
-
-                Section("Composer & Corepack") {
-                    textRow("Composer Version", text: $state.composerVersion)
-                    textRow("Composer Root", text: $state.composerRoot)
-                    toggleRow("Corepack Enable", isOn: $state.corepackEnable)
-                }
-
-                Section("Environment & Uploads") {
-                    textRow("Web Environment", text: $state.webEnvironment, placeholder: "KEY=value, comma-separated")
-                    textRow("Upload Dirs", text: $state.uploadDirs, placeholder: "comma-separated")
-                }
-
-                Section("Sharing") {
-                    shareDefaultProviderRow
-                }
+        Form {
+            Section("Identity") {
+                textRow("Project Type", text: $state.projectType)
+                textRow("Docroot", text: $state.docroot)
             }
-            .formStyle(.grouped)
-            .navigationTitle("Project Config")
-            .navigationSubtitle(projectName)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", action: requestClose)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    HStack {
-                        if store.operationLock.currentOperation(for: projectName) == .setProjectConfig {
-                            ProgressView().controlSize(.small)
-                        }
-                        Button("Save") { Task { await state.save() } }
-                            .disabled(!state.isDirty || store.operationLock.isLocked(projectName))
+
+            Section("Runtime") {
+                textRow("PHP Version", text: $state.phpVersion)
+                textRow("Node.js Version", text: $state.nodejsVersion)
+                webserverTypeRow
+                textRow("Database", text: $state.database, placeholder: "type:version")
+            }
+
+            Section("Xdebug & Performance") {
+                toggleRow("Xdebug Enabled", isOn: $state.xdebugEnabled)
+                performanceModeRow
+                xhprofModeRow
+                toggleRow("Fail on Hook Failure", isOn: $state.failOnHookFail)
+            }
+
+            Section("Hostnames") {
+                textRow("Additional Hostnames", text: $state.additionalHostnames, placeholder: "comma-separated")
+                textRow("Additional FQDNs", text: $state.additionalFQDNs, placeholder: "comma-separated")
+                toggleRow("Use DNS When Possible", isOn: $state.useDNSWhenPossible)
+            }
+
+            Section("Composer & Corepack") {
+                textRow("Composer Version", text: $state.composerVersion)
+                textRow("Composer Root", text: $state.composerRoot)
+                toggleRow("Corepack Enable", isOn: $state.corepackEnable)
+            }
+
+            Section("Environment & Uploads") {
+                textRow("Web Environment", text: $state.webEnvironment, placeholder: "KEY=value, comma-separated")
+                textRow("Upload Dirs", text: $state.uploadDirs, placeholder: "comma-separated")
+            }
+
+            Section("Sharing") {
+                shareDefaultProviderRow
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Project Config")
+        .navigationSubtitle(projectName)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Close", action: requestClose)
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                HStack {
+                    if store.operationLock.currentOperation(for: projectName) == .setProjectConfig {
+                        ProgressView().controlSize(.small)
                     }
-                }
-            }
-            .safeAreaInset(edge: .top) {
-                if state.showRestartBanner && state.isRunning {
-                    restartBanner
+                    Button("Save") { Task { await state.save() } }
+                        .disabled(!state.isDirty || store.operationLock.isLocked(projectName))
                 }
             }
         }
-        .interactiveDismissDisabled(state.isDirty)
+        .safeAreaInset(edge: .top) {
+            if state.showRestartBanner && state.isRunning {
+                restartBanner
+            }
+        }
         .task { await state.load() }
         .operationErrorAlert(store.operationLock, for: projectName)
         .confirmationDialog(
