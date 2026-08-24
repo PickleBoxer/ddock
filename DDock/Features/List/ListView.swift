@@ -215,10 +215,16 @@ private struct ProjectsTable: View {
             ForEach(projects) { project in
                 TableRow(project)
                     .contextMenu {
+                        // `.id(project.status)` forces this content to be rebuilt fresh whenever
+                        // status changes, rather than reusing whatever `NSTableView` cached for
+                        // this row's menu from an earlier state (see `ProjectRowContextMenu`'s doc
+                        // comment) - `TableRow` itself doesn't conform to `View`, so this has to
+                        // live on the menu content, not the row.
                         ProjectRowContextMenu(
                             project: project, store: store, openInError: $openInError, pendingDelete: $pendingDelete,
                             onSelectDetail: onSelectDetail
                         )
+                        .id(project.status)
                     }
             }
         }
@@ -338,6 +344,12 @@ private struct ProjectRowActionButton: View {
     }
 }
 
+/// Table's `TableRow(_:).contextMenu { }` is bridged onto `NSTableView`'s per-row menu/cell-reuse
+/// machinery, which can hand back a menu built from a `project` value that's a render pass behind
+/// live store state - unlike the menu-bar panel's plain hosted `.contextMenu`, which re-runs its
+/// content closure on every ordinary SwiftUI body re-evaluation. Re-deriving from `store.projects`
+/// here, rather than trusting the value the `ForEach` closure captured, guards against that
+/// staleness regardless of exactly when AppKit decides to re-invoke this body.
 private struct ProjectRowContextMenu: View {
     let project: DDEVProjectRecord
     let store: ProjectListStore
@@ -346,9 +358,10 @@ private struct ProjectRowContextMenu: View {
     let onSelectDetail: (DDEVProjectRecord) -> Void
 
     var body: some View {
+        let liveProject = store.projects.first { $0.id == project.id } ?? project
         ProjectActionMenu.rowMenu(
-            for: project, store: store, openInError: $openInError, pendingDelete: $pendingDelete,
-            onSelectDetail: { onSelectDetail(project) }
+            for: liveProject, store: store, openInError: $openInError, pendingDelete: $pendingDelete,
+            onSelectDetail: { onSelectDetail(liveProject) }
         )
     }
 }

@@ -23,6 +23,17 @@ struct ProjectDetailView: View {
         store.detail(for: projectName)
     }
 
+    /// Sequences the describe wave first so `isRunning` reflects the freshest known state before
+    /// deciding whether the status checks are safe to fire at all - `ddev xdebug status` silently
+    /// auto-starts a stopped project.
+    private func refreshEverything() async {
+        await store.fetchDetail(for: projectName)
+        guard let project = store.detail(for: projectName), project.isRunning else { return }
+        await store.fetchXdebugStatus(for: projectName, approot: project.approot)
+        await store.fetchXHGuiStatus(for: projectName, approot: project.approot)
+        await store.fetchXhprofStatus(for: projectName, approot: project.approot)
+    }
+
     var body: some View {
         NavigationStack {
             ProjectDetailContent(
@@ -32,19 +43,22 @@ struct ProjectDetailView: View {
             .navigationTitle(projectName)
             .navigationSubtitle(project?.status.displayName ?? "")
             .navigationDestination(for: ProjectDetailDestination.self) { destination in
-                ProjectDetailDestinationRouter(projectName: projectName, project: project, ddev: ddev, store: store, destination: destination)
+                ProjectDetailDestinationRouter(
+                    projectName: projectName, project: project, ddev: ddev, store: store,
+                    destination: destination)
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         Task {
                             isManualRefreshing = true
-                            await store.fetchDetail(for: projectName)
+                            await refreshEverything()
                             isManualRefreshing = false
                         }
                     } label: {
                         Label("Refresh", systemImage: "arrow.clockwise")
-                            .symbolEffect(.rotate, options: .repeating, isActive: isManualRefreshing)
+                            .symbolEffect(
+                                .rotate, options: .repeating, isActive: isManualRefreshing)
                     }
                     .disabled(store.isRefreshingDetail(for: projectName))
                     .help("Refresh")
@@ -52,11 +66,14 @@ struct ProjectDetailView: View {
                 if let project {
                     ToolbarSpacer(.fixed, placement: .primaryAction)
                     ToolbarItemGroup(placement: .primaryAction) {
-                        ProjectLifecycleButtons(projectName: projectName, store: store, isRunning: project.isRunning)
+                        ProjectLifecycleButtons(
+                            projectName: projectName, store: store, isRunning: project.isRunning
+                        )
                     }
                     ToolbarItem(placement: .principal) {
                         ProjectQuickConnectToolbarGroup(
-                            project: project, windowWidth: windowWidth, store: store, openInError: $openInError
+                            project: project, windowWidth: windowWidth, store: store,
+                            openInError: $openInError
                         )
                     }
                 }
@@ -77,12 +94,28 @@ struct ProjectDetailView: View {
                 await store.fetchXdebugStatus(for: projectName, approot: project.approot)
             }
         }
+        // Same caution as above, for `ddev xhgui status`/`ddev xhprof status`. Both fire
+        // unconditionally rather than waiting on `describeWave.xhprofMode` (loaded separately by
+        // the `fetchDetail` task above) to know which one `ProfilingToggleRow` will use - one extra
+        // cheap command is simpler than coordinating across independent `.task`s.
+        .task(id: projectName) {
+            if let project, project.isRunning {
+                await store.fetchXHGuiStatus(for: projectName, approot: project.approot)
+            }
+        }
+        .task(id: projectName) {
+            if let project, project.isRunning {
+                await store.fetchXhprofStatus(for: projectName, approot: project.approot)
+            }
+        }
         // Covers both a freshly-opened window (flag already set before this view's first
         // appearance, so only the immediate check fires) and an already-open one Finder Sync's
         // delete hand-off just brought to the front (the flag flips while `onChange` is watching).
         .task(id: projectName) { adoptPendingFinderDelete() }
         .onChange(of: store.pendingFinderDelete) { _, _ in adoptPendingFinderDelete() }
-        .refreshOnAppActivation(ifKeyWindowTitle: projectName) { await store.fetchDetail(for: projectName) }
+        .refreshOnAppActivation(ifKeyWindowTitle: projectName) {
+            await refreshEverything()
+        }
         .openInErrorAlert($openInError)
         .operationErrorAlert(store.operationLock, for: projectName)
         .deleteProjectConfirmation($pendingDelete, store: store)
@@ -164,19 +197,20 @@ private struct ProjectDetailContent: View {
                 }
 
                 Section {
-                    ProjectDetailRowsSection(projectName: projectName, project: project, addonStore: addonStore)
+                    ProjectDetailRowsSection(
+                        projectName: projectName, project: project, addonStore: addonStore)
                 }
 
-                // Not gated on `project.describeWave != nil` - only `XHGuiToggleRow` actually reads
-                // it (and shows its own loading spinner while doing so); Xdebug's value comes from
-                // a separate `xdebugStatus` load, and Config/Mailpit need no fetched data at all,
-                // so gating the whole section on the describe wave just delayed rows that were
-                // already ready to show.
+                // Not gated on `project.describeWave != nil`: only `ProfilingToggleRow` reads it
+                // (to pick XHGui vs XHProf, showing its own loading spinner meanwhile); Xdebug's
+                // value comes from a separate `xdebugStatus` load, and Config/Mailpit need no
+                // fetched data at all.
                 Section {
                     XdebugToggleRow(projectName: projectName, project: project, store: store)
-                    XHGuiToggleRow(projectName: projectName, project: project, store: store)
+                    ProfilingToggleRow(projectName: projectName, project: project, store: store)
                     ProjectConfigRow(isLocked: store.operationLock.isLocked(projectName))
-                    MailpitLinkRow(approot: project.approot, isRunning: project.isRunning, store: store)
+                    MailpitLinkRow(
+                        approot: project.approot, isRunning: project.isRunning, store: store)
                 }
 
                 // Moved out of the toolbar - rarely used, so it doesn't need permanent
@@ -184,7 +218,8 @@ private struct ProjectDetailContent: View {
                 Section {
                     LabeledActionRow(
                         title: "Delete Project",
-                        description: "Removes its containers and configuration. A database snapshot is created first.",
+                        description:
+                            "Removes its containers and configuration. A database snapshot is created first.",
                         buttonLabel: "Delete",
                         role: .destructive,
                         isPending: false,
@@ -197,7 +232,8 @@ private struct ProjectDetailContent: View {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let error = store.detailError(for: projectName) {
-            ProjectDetailErrorView(error: error, onRetry: { Task { await store.fetchDetail(for: projectName) } })
+            ProjectDetailErrorView(
+                error: error, onRetry: { Task { await store.fetchDetail(for: projectName) } })
         }
     }
 }
@@ -306,7 +342,9 @@ private struct ProjectDetailDestinationRouter: View {
                     shareProviderAvailability: store.shareProviderAvailability
                 )
             case .service(let name):
-                if let describeWave = project.describeWave, let service = describeWave.services[name] {
+                if let describeWave = project.describeWave,
+                    let service = describeWave.services[name]
+                {
                     ServiceDetailView(
                         projectName: projectName,
                         name: name,
@@ -320,7 +358,8 @@ private struct ProjectDetailDestinationRouter: View {
                 }
             case .database:
                 if let describeWave = project.describeWave, let db = describeWave.databaseInfo {
-                    DatabaseDetailView(db: db, projectName: projectName, approot: project.approot, store: store)
+                    DatabaseDetailView(
+                        db: db, projectName: projectName, approot: project.approot, store: store)
                 }
             case .urls:
                 if let describeWave = project.describeWave {

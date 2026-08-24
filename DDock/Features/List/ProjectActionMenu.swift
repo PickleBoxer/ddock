@@ -41,9 +41,10 @@ enum ProjectActionMenu {
     /// Compose Config were confirmed live not to need the project running; the other three
     /// diagnostics silently auto-start it if it isn't, so they're gated instead.
     @ViewBuilder
-    static func debug(for project: DDEVProjectRecord, store: any ProjectMaintaining, openInError: Binding<LaunchError?>) -> some View {
+    static func debug(for project: DDEVProjectRecord, store: any ProjectMaintaining & ProjectDetailCaching, openInError: Binding<LaunchError?>) -> some View {
         Menu("Debug", systemImage: "stethoscope") {
             xdebugMenuItem(for: project, store: store)
+            profilingMenuItem(for: project, store: store)
             Divider()
             debugButton("Diagnose", command: DDEVTerminalCommand.ProjectDiagnostic.diagnose, project: project, openInError: openInError)
             debugButton("Xdebug Diagnose", command: DDEVTerminalCommand.ProjectDiagnostic.xdebugDiagnose, project: project, requiresRunning: true, openInError: openInError)
@@ -55,25 +56,108 @@ enum ProjectActionMenu {
 
     /// A `Toggle`, not a `Button`, so the menu shows Xdebug's actual state via its checkmark rather
     /// than acting blind - this pays for a `status` check (`.task` fires it each time the Debug
-    /// submenu opens), same as Project Detail's own toggle. Skipped entirely while stopped: `ddev
-    /// xdebug status` itself silently auto-starts the project, so merely opening this menu must not
-    /// trigger it - the toggle just shows disabled/unchecked instead.
-    @ViewBuilder
+    /// submenu opens), same as Project Detail's own toggle. The title also spells out On/Off
+    /// explicitly rather than relying on the checkmark alone.
     private static func xdebugMenuItem(for project: DDEVProjectRecord, store: any ProjectMaintaining) -> some View {
-        Group {
-            if project.isRunning && store.isLoadingXdebugStatus(for: project.id) {
-                Text("Checking Xdebug Status…")
-            } else {
-                Toggle("Xdebug" + (project.isRunning ? "" : RunningRequirement.menuTitleSuffix), isOn: Binding(
-                    get: { store.xdebugEnabled(for: project.id) },
-                    set: { _ in Task { await store.toggleXdebug(for: project.id, approot: project.approot) } }
-                ))
-                .disabled(!project.isRunning)
+        XdebugMenuToggle(project: project, store: store)
+    }
+
+    /// A real `View`, not inlined into the static `@ViewBuilder` helper above, so it can hold its
+    /// own `@State` - see `ProjectDetailRows.XdebugToggleRow`'s doc comment for why `isOn`/
+    /// `isSyncingFromStore` replace a `Binding(get:set:)` built from the store directly. Skipped
+    /// entirely while stopped: `ddev xdebug status` itself silently auto-starts the project, so
+    /// merely opening this menu must not trigger it - the toggle just shows disabled/unchecked
+    /// instead.
+    private struct XdebugMenuToggle: View {
+        let project: DDEVProjectRecord
+        let store: any ProjectMaintaining
+        @State private var isOn = false
+        @State private var isSyncingFromStore = false
+
+        var body: some View {
+            Group {
+                if project.isRunning && store.isLoadingXdebugStatus(for: project.id) {
+                    Text("Checking Xdebug Status…")
+                } else {
+                    Toggle("Xdebug (\(isOn ? "On" : "Off"))" + (project.isRunning ? "" : RunningRequirement.menuTitleSuffix), isOn: $isOn)
+                        .disabled(!project.isRunning)
+                }
+            }
+            .task {
+                guard project.isRunning else { return }
+                await store.fetchXdebugStatus(for: project.id, approot: project.approot)
+            }
+            .onChange(of: store.xdebugEnabled(for: project.id), initial: true) { _, newValue in
+                isSyncingFromStore = true
+                isOn = newValue
+            }
+            .onChange(of: isOn) { _, newValue in
+                guard !isSyncingFromStore else {
+                    isSyncingFromStore = false
+                    return
+                }
+                Task { await store.setXdebug(enabled: newValue, for: project.id, approot: project.approot) }
             }
         }
-        .task {
-            guard project.isRunning else { return }
-            await store.fetchXdebugStatus(for: project.id, approot: project.approot)
+    }
+
+    /// The XHGui/XHProf counterpart to `XdebugMenuToggle` - see `ProfilingTarget`'s doc comment for
+    /// why there are two possible underlying commands.
+    private static func profilingMenuItem(for project: DDEVProjectRecord, store: any ProjectMaintaining & ProjectDetailCaching) -> some View {
+        ProfilingMenuToggle(project: project, store: store)
+    }
+
+    /// Needs `ProjectDetailCaching`'s `fetchDetail`/`detail(for:)` - unlike Xdebug, knowing which
+    /// command to drive requires the project's effective `xhprof_mode`, which only the describe
+    /// wave carries (`ProjectListStore` is widened to include this solely for this toggle). Reuses
+    /// whatever's already loaded rather than re-fetching the whole describe wave on every menu
+    /// open - unlike the cheap Xdebug/XHGui/XHProf status checks below, `ddev describe` is heavy
+    /// enough that repeating it on every Debug-submenu open isn't worth it for a field that only
+    /// changes via a Project Config save.
+    private struct ProfilingMenuToggle: View {
+        let project: DDEVProjectRecord
+        let store: any ProjectMaintaining & ProjectDetailCaching
+        @State private var isOn = false
+        @State private var isSyncingFromStore = false
+
+        private var target: ProfilingTarget? {
+            ProfilingTarget(xhprofMode: store.detail(for: project.id)?.describeWave?.xhprofMode)
+        }
+
+        var body: some View {
+            Group {
+                if project.isRunning && store.isLoadingDetail(for: project.id) {
+                    Text("Checking Profiling Status…")
+                } else if let target {
+                    Toggle(
+                        "\(target.title) (\(isOn ? "On" : "Off"))" + (project.isRunning ? "" : RunningRequirement.menuTitleSuffix),
+                        isOn: $isOn
+                    )
+                    .disabled(!project.isRunning)
+                } else {
+                    Text("Profiling Not Configured")
+                }
+            }
+            .task {
+                guard project.isRunning else { return }
+                if store.detail(for: project.id)?.describeWave == nil {
+                    await store.fetchDetail(for: project.id)
+                }
+                await store.fetchXHGuiStatus(for: project.id, approot: project.approot)
+                await store.fetchXhprofStatus(for: project.id, approot: project.approot)
+            }
+            .onChange(of: target?.isEnabled(for: project.id, store: store) ?? false, initial: true) { _, newValue in
+                isSyncingFromStore = true
+                isOn = newValue
+            }
+            .onChange(of: isOn) { _, newValue in
+                guard !isSyncingFromStore else {
+                    isSyncingFromStore = false
+                    return
+                }
+                guard let target else { return }
+                Task { await target.setEnabled(newValue, for: project.id, approot: project.approot, store: store) }
+            }
         }
     }
 
@@ -102,7 +186,7 @@ enum ProjectActionMenu {
 
     /// The full per-row menu: info, lifecycle, debug, open-in, copy, and maintenance sections in
     /// that order. Shared by the List window's row context menu and the menu-bar panel's per-row
-    /// menu, which previously composed this same sequence byte-for-byte independently.
+    /// menu, so both stay in sync.
     ///
     /// `onSelectDetail` opens this row's Project Detail window - the List window no longer opens
     /// it as a side effect of `Table` selection (that made arrow-key navigation open a window on

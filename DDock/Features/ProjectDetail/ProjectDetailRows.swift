@@ -191,22 +191,28 @@ struct URLsSummaryRow: View {
     }
 }
 
-/// `ddev xdebug toggle` always flips regardless of known state, so the toggle's `set` ignores
-/// the new value it's handed and just fires the toggle - `store.xdebugEnabled` is the only
-/// source of truth once the status check (or a refetch after toggling) resolves. Disabled
-/// while stopped, matching the `.task` on `ProjectDetailView` that skips the status check in the
-/// first place.
+/// A plain `Button`, not a `Toggle` - a `Toggle`'s native `NSSwitch` is expensive for AppKit to
+/// redraw on this screen specifically, and this row shows on/off via its own label and tint
+/// instead. `ddev xdebug` has an explicit on/off, so this drives the desired state directly via
+/// `store.setXdebug` rather than a blind toggle-and-refetch. `isOn` mirrors `store.xdebugEnabled`
+/// one-way, synced through `onChange` rather than a `Binding(get:set:)` built in the body.
+/// `isSyncingFromStore` guards the sync write from re-triggering the same effect that calls
+/// `store.setXdebug` - without it, every status refresh would re-issue the command. Disabled while
+/// stopped, matching the `.task` on `ProjectDetailView` that skips the status check in the first
+/// place.
 struct XdebugToggleRow: View {
     let projectName: String
     let project: DDEVProjectRecord
     let store: any ProjectMaintaining
+    @State private var isOn = false
+    @State private var isSyncingFromStore = false
 
     var body: some View {
         let isRunning = project.isRunning
-        let isBusy = store.isTogglingXdebug(for: projectName)
+        let isBusy = store.isTogglingXdebug(currentlyEnabled: store.xdebugEnabled(for: projectName), for: projectName)
             || (isRunning && store.isLoadingXdebugStatus(for: projectName))
         HStack {
-            TintedIcon(systemImage: "ladybug.fill", tint: store.xdebugEnabled(for: projectName) ? Theme.Colors.success : .secondary)
+            TintedIcon(systemImage: "ladybug.fill", tint: isOn ? Theme.Colors.success : .secondary)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Xdebug")
                 Text("Step debugging for PHP, connected to your IDE.")
@@ -217,72 +223,93 @@ struct XdebugToggleRow: View {
             if isBusy {
                 ProgressView().controlSize(.small)
             } else {
-                Toggle("Xdebug", isOn: Binding(
-                    get: { store.xdebugEnabled(for: projectName) },
-                    set: { _ in Task { await store.toggleXdebug(for: projectName, approot: project.approot) } }
-                ))
-                .labelsHidden()
-                .disabled(!isRunning)
-                .help(isRunning ? "" : RunningRequirement.tooltip)
+                Button(isOn ? "On" : "Off") { isOn.toggle() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(!isRunning)
+                    .help(isRunning ? "" : RunningRequirement.tooltip)
             }
+        }
+        .onChange(of: store.xdebugEnabled(for: projectName), initial: true) { _, newValue in
+            isSyncingFromStore = true
+            isOn = newValue
+        }
+        .onChange(of: isOn) { _, newValue in
+            guard !isSyncingFromStore else {
+                isSyncingFromStore = false
+                return
+            }
+            Task { await store.setXdebug(enabled: newValue, for: projectName, approot: project.approot) }
         }
     }
 }
 
-/// Also drives xhprof, which shares this same switch in the default configuration - see
-/// `DDEV.setXHGui`. "Open" stays visible even when disabled/stopped, rather than disappearing,
-/// so the feature stays discoverable.
-struct XHGuiToggleRow: View {
+/// DDEV has two independent profiling features sharing one row - see `ProfilingTarget`'s doc
+/// comment for which one and why. `target` is the only thing here that reads `describeWave`, and
+/// only as a single already-loaded field check, not a loading-state gate, so this row's `isBusy`
+/// stays independent of the describe wave. A plain `Button`, not a `Toggle` - see
+/// `XdebugToggleRow`'s doc comment for why. `isOn`/`isSyncingFromStore` mirror `target`'s live
+/// status one-way, same as `XdebugToggleRow`. "Open" stays visible even when disabled/stopped,
+/// rather than disappearing, so the feature stays discoverable.
+struct ProfilingToggleRow: View {
     let projectName: String
     let project: DDEVProjectRecord
     let store: any ProjectMaintaining
+    @State private var isOn = false
+    @State private var isSyncingFromStore = false
+
+    private var target: ProfilingTarget? { ProfilingTarget(xhprofMode: project.describeWave?.xhprofMode) }
 
     var body: some View {
-        let isEnabled = project.describeWave?.xhguiStatus == "enabled"
         let isRunning = project.isRunning
-        // Until the describe wave loads, `isEnabled` defaults to `false` with no way to tell that
-        // apart from a genuinely-off project - show the same spinner used for toggling so the row
-        // never claims a known state it doesn't actually have yet.
-        let isBusy = project.describeWave == nil || store.isTogglingXHGui(currentlyEnabled: isEnabled, for: projectName)
+        let isBusy = target.map { $0.isLoadingStatus(for: projectName, store: store) || $0.isToggling(for: projectName, store: store) } ?? true
+        let tooltip = isRunning ? "" : RunningRequirement.tooltip
         HStack {
-            TintedIcon(systemImage: "gauge.with.dots.needle.67percent", tint: isEnabled ? Theme.Colors.success : .secondary)
+            TintedIcon(systemImage: "gauge.with.dots.needle.67percent", tint: isOn ? Theme.Colors.success : .secondary)
             VStack(alignment: .leading, spacing: 2) {
-                Text("XHGui Profiling")
-                Text("Records request performance for review in XHGui's web UI.")
+                Text(target?.title ?? "Profiling")
+                Text(target?.description ?? "Records request performance for review.")
                     .font(Theme.Typography.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            if let url = project.xhguiHTTPSURL ?? project.xhguiURL {
+            if let url = target?.openURL(for: project) {
                 Button("Open") { WorkspaceLauncher.openInBrowser(urlString: url) }
                     .buttonStyle(.borderless)
                     .font(Theme.Typography.caption)
-                    .disabled(!(isEnabled && isRunning))
-                    .help(isEnabled && isRunning ? "" : RunningRequirement.tooltip)
+                    .disabled(!(isOn && isRunning))
+                    .help(tooltip)
             }
-            if isBusy {
+            if target == nil || isBusy {
                 ProgressView().controlSize(.small)
             } else {
-                Toggle("XHGui Profiling", isOn: Binding(
-                    get: { isEnabled },
-                    set: { newValue in Task { await store.setXHGui(enabled: newValue, for: projectName, approot: project.approot) } }
-                ))
-                .labelsHidden()
-                .disabled(!isRunning)
-                .help(isRunning ? "" : RunningRequirement.tooltip)
+                Button(isOn ? "On" : "Off") { isOn.toggle() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(!isRunning)
+                    .help(tooltip)
             }
+        }
+        .onChange(of: target?.isEnabled(for: projectName, store: store) ?? false, initial: true) { _, newValue in
+            isSyncingFromStore = true
+            isOn = newValue
+        }
+        .onChange(of: isOn) { _, newValue in
+            guard !isSyncingFromStore else {
+                isSyncingFromStore = false
+                return
+            }
+            guard let target else { return }
+            Task { await target.setEnabled(newValue, for: projectName, approot: project.approot, store: store) }
         }
     }
 }
 
-/// Opens the Project Config page (ticket 07) - pushed like Services/Database/URLs above, at the
-/// cost that a dirty Draft can be silently discarded by the system back button/gesture: macOS
-/// gives no way to intercept a `NavigationStack` pop before it happens, unlike a sheet (see
-/// ADR-0013's original reasoning, which this deliberately trades away for navigation consistency
-/// with the other detail pages). The explicit "Close" toolbar button on `ProjectConfigView` still
-/// gates on the dirty draft - only the system-provided back affordance bypasses it. Disabled while
-/// a mutation is already in flight for this project (ADR-0011); the page's own writes go through
-/// the very same `operationLock`.
+/// Pushed like Services/Database/URLs above, so a dirty Draft can be silently discarded by the
+/// system back button/gesture - macOS gives no way to intercept a `NavigationStack` pop before it
+/// happens. The explicit "Close" toolbar button on `ProjectConfigView` still gates on the dirty
+/// draft; only the system-provided back affordance bypasses it. Disabled while a mutation is
+/// already in flight for this project - the page's own writes go through the same `operationLock`.
 struct ProjectConfigRow: View {
     let isLocked: Bool
 

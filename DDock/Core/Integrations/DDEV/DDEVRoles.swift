@@ -46,12 +46,15 @@ protocol DatabaseOperationExecuting: AnyObject {
     func volumeDatabaseVersion(approot: String) async throws(DDEVError) -> String
 }
 
-/// `DDEV`'s per-project maintenance slice: Xdebug/XHGui toggles and project deletion.
+/// `DDEV`'s per-project maintenance slice: Xdebug/XHGui/XHProf toggles and project deletion.
 /// `ProjectStore` depends on this, not the whole class.
 protocol ProjectMaintenanceExecuting: AnyObject {
-    func toggleXdebug(approot: String) async throws(DDEVError)
+    func setXdebug(enabled: Bool, approot: String) async throws(DDEVError)
     func xdebugStatus(approot: String) async throws(DDEVError) -> Bool
     func setXHGui(enabled: Bool, approot: String) async throws(DDEVError)
+    func xhguiStatus(approot: String) async throws(DDEVError) -> Bool
+    func setXhprof(enabled: Bool, approot: String) async throws(DDEVError)
+    func xhprofStatus(approot: String) async throws(DDEVError) -> Bool
     func deleteProject(_ projectName: String) async throws(DDEVError)
 }
 

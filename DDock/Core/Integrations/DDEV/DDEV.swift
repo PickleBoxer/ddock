@@ -243,8 +243,10 @@ final class DDEV: ToolIntegration {
 
     // MARK: - Xdebug / XHGui / project deletion
 
-    func toggleXdebug(approot: String) async throws(DDEVError) {
-        try await runCommand(["xdebug", "toggle"], currentDirectoryURL: URL(fileURLWithPath: approot, isDirectory: true))
+    /// `ddev xdebug` has an explicit `on`/`off` (unlike some ddev subcommands), so this drives it
+    /// with the desired state directly - no blind `toggle`-then-refetch needed.
+    func setXdebug(enabled: Bool, approot: String) async throws(DDEVError) {
+        try await runCommand(["xdebug", enabled ? "on" : "off"], currentDirectoryURL: URL(fileURLWithPath: approot, isDirectory: true))
     }
 
     /// `describe`'s own `xdebug_enabled` field has been observed stale after toggling (DDEV
@@ -254,10 +256,31 @@ final class DDEV: ToolIntegration {
         return text.localizedCaseInsensitiveContains("enabled")
     }
 
-    /// Also drives `xhprof`, which shares the same underlying switch in the default
-    /// `xhprof_mode=xhgui` configuration - there's no independent xhprof on/off to expose.
+    /// Only does anything when the project's effective `xhprof_mode` is `xhgui` - see
+    /// `ProjectDetailRows.ProfilingToggleRow`'s doc comment. `xhprof_mode=prepend` uses the
+    /// separate `setXhprof`/`xhprofStatus` pair below instead.
     func setXHGui(enabled: Bool, approot: String) async throws(DDEVError) {
         try await runCommand(["xhgui", enabled ? "on" : "off"], currentDirectoryURL: URL(fileURLWithPath: approot, isDirectory: true))
+    }
+
+    /// A dedicated live check, mirroring `xdebugStatus` - not sourced from `describe`'s
+    /// `xhgui_status` field, so a row/menu item showing this doesn't need the heavier describe
+    /// wave loaded at all.
+    func xhguiStatus(approot: String) async throws(DDEVError) -> Bool {
+        let text = try await runDiagnostic(["xhgui", "status"], approot: approot)
+        return text.localizedCaseInsensitiveContains("enabled")
+    }
+
+    /// The `xhprof_mode=prepend` counterpart to `setXHGui`/`xhguiStatus` above - a genuinely
+    /// separate DDEV feature, not another name for the same switch, despite both existing to serve
+    /// the same underlying `xhprof` PECL extension.
+    func setXhprof(enabled: Bool, approot: String) async throws(DDEVError) {
+        try await runCommand(["xhprof", enabled ? "on" : "off"], currentDirectoryURL: URL(fileURLWithPath: approot, isDirectory: true))
+    }
+
+    func xhprofStatus(approot: String) async throws(DDEVError) -> Bool {
+        let text = try await runDiagnostic(["xhprof", "status"], approot: approot)
+        return text.localizedCaseInsensitiveContains("enabled")
     }
 
     /// `--yes` skips ddev's own interactive confirmation, matching `deleteSnapshot`'s convention -

@@ -13,8 +13,9 @@ nonisolated enum ProjectOperation: Hashable, Sendable {
     case exportDatabase
     case importDatabase
     case importFiles
-    case toggleXdebug
+    case setXdebug(Bool)
     case setXHGui(Bool)
+    case setXhprof(Bool)
     case delete
     /// The associated value is the add-on source (`owner/repo`, a raw URL, or an installed
     /// manifest's own `repository`) - see `AddonRow.installSource`.

@@ -20,10 +20,10 @@ protocol ProjectDetailCaching: AnyObject {
     func isRefreshingDetail(for id: DDEVProjectRecord.ID) -> Bool
     func fetchDetail(for id: DDEVProjectRecord.ID) async
     /// Evicts every window-scoped cache for `id` (detail, snapshots). Deliberately excludes the
-    /// live Xdebug status - it's also fed by the persistent List row's Debug menu, so evicting it
-    /// here would blank that row's Xdebug state while the app keeps running. The Project Config
-    /// page (ticket 07) isn't part of this at all - it reads fresh every time it opens, never
-    /// cached here to begin with.
+    /// live Xdebug/XHGui/XHProf status - each is also fed by the persistent List row's Debug menu,
+    /// so evicting it here would blank that row's state while the app keeps running. The Project
+    /// Config page isn't part of this at all - it reads fresh every time it opens, never cached
+    /// here to begin with.
     func evict(for id: DDEVProjectRecord.ID)
 }
 
@@ -70,9 +70,10 @@ protocol DatabaseManaging: AnyObject {
     func createSnapshotThenImportDatabase(for id: DDEVProjectRecord.ID, from source: URL) async
 }
 
-/// `ProjectStore`'s maintenance slice: Xdebug's toggle-with-known-state, XHGui's toggle (also
-/// driving xhprof, which shares the same switch in the default configuration), and project
-/// deletion. Kept separate from `DatabaseManaging` since none of this is database-specific.
+/// `ProjectStore`'s maintenance slice: Xdebug's toggle-with-known-state, XHGui's and XHProf's
+/// toggles (two independent profiling features gated by the project's effective `xhprof_mode` -
+/// see `ProjectDetailRows.ProfilingToggleRow`), and project deletion. Kept separate from
+/// `DatabaseManaging` since none of this is database-specific.
 @MainActor
 protocol ProjectMaintaining: AnyObject {
     var operationLock: ProjectOperationLock { get }
@@ -83,8 +84,19 @@ protocol ProjectMaintaining: AnyObject {
     func xdebugEnabled(for id: DDEVProjectRecord.ID) -> Bool
     func isLoadingXdebugStatus(for id: DDEVProjectRecord.ID) -> Bool
     func fetchXdebugStatus(for id: DDEVProjectRecord.ID, approot: String) async
-    func toggleXdebug(for id: DDEVProjectRecord.ID, approot: String) async
+    func setXdebug(enabled: Bool, for id: DDEVProjectRecord.ID, approot: String) async
+    /// Mirrors the Xdebug trio above - a dedicated live `ddev xhgui status` load, not sourced from
+    /// the describe wave, so a row/menu item showing this doesn't need it loaded at all.
+    func xhguiEnabled(for id: DDEVProjectRecord.ID) -> Bool
+    func isLoadingXHGuiStatus(for id: DDEVProjectRecord.ID) -> Bool
+    func fetchXHGuiStatus(for id: DDEVProjectRecord.ID, approot: String) async
     func setXHGui(enabled: Bool, for id: DDEVProjectRecord.ID, approot: String) async
+    /// The `xhprof_mode=prepend` counterpart to the XHGui trio above - same shape, genuinely
+    /// separate underlying DDEV feature.
+    func xhprofEnabled(for id: DDEVProjectRecord.ID) -> Bool
+    func isLoadingXhprofStatus(for id: DDEVProjectRecord.ID) -> Bool
+    func fetchXhprofStatus(for id: DDEVProjectRecord.ID, approot: String) async
+    func setXhprof(enabled: Bool, for id: DDEVProjectRecord.ID, approot: String) async
     func deleteProject(for id: DDEVProjectRecord.ID) async
 
     /// Detection/install state for the optional share-provider binaries - gates the ngrok/
@@ -96,14 +108,21 @@ protocol ProjectMaintaining: AnyObject {
 /// Named busy-state queries over `operationLock`, so callers (row views) don't construct
 /// `ProjectOperation` values themselves to ask "is this row's action pending?".
 extension ProjectMaintaining {
-    func isTogglingXdebug(for id: DDEVProjectRecord.ID) -> Bool {
-        operationLock.currentOperation(for: id) == .toggleXdebug
+    /// `currentlyEnabled` is the value *before* toggling - the pending operation targets the
+    /// opposite state, matching `isTogglingXHGui`'s shape below.
+    func isTogglingXdebug(currentlyEnabled: Bool, for id: DDEVProjectRecord.ID) -> Bool {
+        operationLock.currentOperation(for: id) == .setXdebug(!currentlyEnabled)
     }
 
     /// `currentlyEnabled` is the value *before* toggling - the pending operation targets the
-    /// opposite state, matching `XHGuiToggleRow`'s `Toggle` semantics.
+    /// opposite state, matching `ProfilingToggleRow`'s on/off semantics.
     func isTogglingXHGui(currentlyEnabled: Bool, for id: DDEVProjectRecord.ID) -> Bool {
         operationLock.currentOperation(for: id) == .setXHGui(!currentlyEnabled)
+    }
+
+    /// The `xhprof_mode=prepend` counterpart to `isTogglingXHGui` above.
+    func isTogglingXhprof(currentlyEnabled: Bool, for id: DDEVProjectRecord.ID) -> Bool {
+        operationLock.currentOperation(for: id) == .setXhprof(!currentlyEnabled)
     }
 }
 
@@ -141,8 +160,11 @@ extension DatabaseManaging {
 extension ProjectStore: ProjectListing, ProjectDetailCaching, ProjectLifecycleControlling, DatabaseManaging, ProjectMaintaining {}
 
 /// What the List/menu-bar surfaces need from `ProjectStore`: the project list, lifecycle actions,
-/// and maintenance actions (Xdebug/XHGui/delete).
-typealias ProjectListStore = any ProjectListing & ProjectLifecycleControlling & ProjectMaintaining
+/// and maintenance actions (Xdebug/XHGui/XHProf/delete). Includes `ProjectDetailCaching` solely
+/// for `fetchDetail(for:)` - the Debug submenu's profiling toggle needs a project's *effective*
+/// `xhprof_mode` (`describeWave.xhprofMode`) to know whether to drive XHGui or XHProf, the same way
+/// `ProfilingToggleRow` does on Project Detail.
+typealias ProjectListStore = any ProjectListing & ProjectDetailCaching & ProjectLifecycleControlling & ProjectMaintaining
 
 /// What a Project Detail window needs from `ProjectStore`: every role slice.
 typealias ProjectDetailStore = any ProjectListing & ProjectDetailCaching & ProjectLifecycleControlling

@@ -2,11 +2,10 @@ import Foundation
 import Observation
 
 /// One project's full accumulated state: its record (list-wave fields, plus the describe wave once
-/// fetched) alongside the window-scoped loadables that used to be siblings across three separate
-/// `KeyedLoadable` dictionaries (detail, snapshots, live Xdebug status). A class, not a struct - so
-/// mutating one project's state (toggling its Xdebug, fetching its snapshots) only triggers
-/// Observation on this one instance, not on `ProjectStore.entries` as a whole; only a routine
-/// list-wave refresh (which legitimately can change any project) invalidates the whole dictionary.
+/// fetched) alongside its window-scoped loadables (detail, snapshots, live Xdebug/XHGui/XHProf
+/// status). A class, not a struct - so mutating one project's state (its Xdebug status, its
+/// snapshots) only triggers Observation on this one instance, not on `ProjectStore.entries` as a
+/// whole.
 @Observable
 @MainActor
 private final class ProjectEntry {
@@ -18,6 +17,8 @@ private final class ProjectEntry {
     var detail: Loadable<Void>
     var snapshots: Loadable<[DDEVSnapshot]>
     let xdebugStatus = Loadable<Bool>(emptyValue: false)
+    let xhguiStatus = Loadable<Bool>(emptyValue: false)
+    let xhprofStatus = Loadable<Bool>(emptyValue: false)
 
     init(record: DDEVProjectRecord) {
         self.record = record
@@ -29,11 +30,10 @@ private final class ProjectEntry {
 /// Single source of truth for DDEV project state: the list, each project's fetched detail, and
 /// lifecycle actions - shared by every List/Project Detail surface so none of them can disagree.
 ///
-/// A project's list data, detail data, snapshots, and live Xdebug status are all fields on one
-/// `ProjectEntry` in `entries`, not siblings across separate keyed caches (ticket 03). Reading
-/// through `entries[id]` is always non-mutating (no `KeyedLoadable`-style lazy-insert-on-read), so
-/// there's no separate "peek" accessor needed to keep view-body reads safe - `entries` is only ever
-/// populated by `mergeListWave(_:)`, an explicit write during `fetchProjects()`.
+/// A project's list data, detail data, snapshots, and live Xdebug/XHGui/XHProf status are all
+/// fields on one `ProjectEntry` in `entries`. Reading through `entries[id]` is always non-mutating,
+/// so there's no separate "peek" accessor needed to keep view-body reads safe - `entries` is only
+/// ever populated by `mergeListWave(_:)`, an explicit write during `fetchProjects()`.
 @Observable
 @MainActor
 final class ProjectStore {
@@ -78,12 +78,12 @@ final class ProjectStore {
     ///
     /// Deliberately never reassigns `entries` itself unless the set of project ids actually
     /// changed - `@Observable` tracks whole-property access, so `entries[id]` reads from *every*
-    /// open Project Detail window register as a dependency on the whole dictionary. Every routine
-    /// list refresh (e.g. on app reactivation) used to reassign `entries` unconditionally, which
-    /// invalidated every open Detail window at once regardless of which project actually changed.
-    /// Mutating `existing.record` in place instead only triggers Observation on that one
-    /// `ProjectEntry` instance, so a refresh with the same project set - the common case - never
-    /// touches `entries` and costs nothing for windows showing other projects.
+    /// open Project Detail window register as a dependency on the whole dictionary, and reassigning
+    /// it on every routine list refresh (e.g. app reactivation) would invalidate every open Detail
+    /// window at once regardless of which project actually changed. Mutating `existing.record` in
+    /// place instead only triggers Observation on that one `ProjectEntry` instance, so a refresh
+    /// with the same project set - the common case - never touches `entries` and costs nothing for
+    /// windows showing other projects.
     private func mergeListWave(_ freshRecords: [DDEVProjectRecord]) {
         order = freshRecords.map(\.id)
 
@@ -292,19 +292,47 @@ final class ProjectStore {
         }
     }
 
-    func toggleXdebug(for id: DDEVProjectRecord.ID, approot: String) async {
-        await operationLock.performAction(.toggleXdebug, for: id, action: {
-            () async throws(DDEVError) in try await ddev.toggleXdebug(approot: approot)
+    func setXdebug(enabled: Bool, for id: DDEVProjectRecord.ID, approot: String) async {
+        await operationLock.performAction(.setXdebug(enabled), for: id, action: {
+            () async throws(DDEVError) in try await ddev.setXdebug(enabled: enabled, approot: approot)
         }, refetch: {
             await self.fetchXdebugStatus(for: id, approot: approot)
         })
+    }
+
+    func xhguiEnabled(for id: DDEVProjectRecord.ID) -> Bool { entries[id]?.xhguiStatus.value ?? false }
+    func isLoadingXHGuiStatus(for id: DDEVProjectRecord.ID) -> Bool { entries[id]?.xhguiStatus.isLoading ?? true }
+
+    func fetchXHGuiStatus(for id: DDEVProjectRecord.ID, approot: String) async {
+        guard let entry = entries[id] else { return }
+        await entry.xhguiStatus.fetch { [self] () async throws(DDEVError) in
+            try await ddev.xhguiStatus(approot: approot)
+        }
     }
 
     func setXHGui(enabled: Bool, for id: DDEVProjectRecord.ID, approot: String) async {
         await operationLock.performAction(.setXHGui(enabled), for: id, action: {
             () async throws(DDEVError) in try await ddev.setXHGui(enabled: enabled, approot: approot)
         }, refetch: {
-            await self.fetchDetail(for: id)
+            await self.fetchXHGuiStatus(for: id, approot: approot)
+        })
+    }
+
+    func xhprofEnabled(for id: DDEVProjectRecord.ID) -> Bool { entries[id]?.xhprofStatus.value ?? false }
+    func isLoadingXhprofStatus(for id: DDEVProjectRecord.ID) -> Bool { entries[id]?.xhprofStatus.isLoading ?? true }
+
+    func fetchXhprofStatus(for id: DDEVProjectRecord.ID, approot: String) async {
+        guard let entry = entries[id] else { return }
+        await entry.xhprofStatus.fetch { [self] () async throws(DDEVError) in
+            try await ddev.xhprofStatus(approot: approot)
+        }
+    }
+
+    func setXhprof(enabled: Bool, for id: DDEVProjectRecord.ID, approot: String) async {
+        await operationLock.performAction(.setXhprof(enabled), for: id, action: {
+            () async throws(DDEVError) in try await ddev.setXhprof(enabled: enabled, approot: approot)
+        }, refetch: {
+            await self.fetchXhprofStatus(for: id, approot: approot)
         })
     }
 

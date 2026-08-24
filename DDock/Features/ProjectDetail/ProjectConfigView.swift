@@ -1,16 +1,11 @@
 import SwiftUI
 
-/// A pushed `NavigationStack` destination, like Services/Database/URLs - deliberately accepting
-/// that macOS gives no way to intercept the system back button/gesture before it pops, so a dirty
-/// Draft can be silently discarded that way (see `ProjectDetailRows.ProjectConfigRow`'s doc
-/// comment; ADR-0013 originally chose a sheet specifically to avoid this gap, traded away here for
-/// navigation consistency with the other detail pages). The explicit "Close" toolbar button below
-/// still gates on `state.isDirty` - only the system-provided back affordance bypasses it.
-/// Replaces the former narrow `share_default_provider` picker with the curated `ddev config` flag
-/// surface described in `.scratch/ddev-integration-refactor/issues/07-project-config-page.md`.
-/// Both reads (describe-sourced, file-sourced) are forced fresh on every appearance via
-/// `state.load()`, mirroring the "edit surfaces read fresh" principle applied everywhere else in
-/// this effort.
+/// A pushed `NavigationStack` destination, like Services/Database/URLs - macOS gives no way to
+/// intercept the system back button/gesture before it pops, so a dirty Draft can be silently
+/// discarded that way (see `ProjectDetailRows.ProjectConfigRow`'s doc comment). The explicit
+/// "Close" toolbar button below still gates on `state.isDirty` - only the system-provided back
+/// affordance bypasses it. Both reads (describe-sourced, file-sourced) are forced fresh on every
+/// appearance via `state.load()`, so edits always start from the project's current state.
 struct ProjectConfigView: View {
     let projectName: String
     let store: any ProjectDetailCaching & ProjectLifecycleControlling
