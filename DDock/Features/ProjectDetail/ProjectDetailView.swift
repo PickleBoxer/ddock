@@ -186,9 +186,7 @@ private struct ProjectDetailContent: View {
                     XdebugToggleRow(projectName: projectName, project: project, store: store)
                     XHGuiToggleRow(projectName: projectName, project: project, store: store)
                     ProjectConfigRow(isLocked: store.operationLock.isLocked(projectName)) { isPresentingProjectConfig = true }
-                    if let mailpitURL = project.mailpitHTTPSURL ?? project.mailpitURL {
-                        MailpitLinkRow(url: mailpitURL, isRunning: project.isRunning)
-                    }
+                    MailpitLinkRow(approot: project.approot, isRunning: project.isRunning, store: store)
                 }
 
                 // Moved out of the toolbar - rarely used, so it doesn't need permanent

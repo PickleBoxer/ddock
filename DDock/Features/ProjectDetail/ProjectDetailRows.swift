@@ -296,13 +296,18 @@ struct ProjectConfigRow: View {
     }
 }
 
+/// A static action, not a data-dependent link - `ddev mailpit` opens the project's Mailpit page
+/// itself, so this row needs nothing from the describe wave (or even the list wave's own
+/// `mailpitURL`/`mailpitHTTPSURL`) to know where to go, and is always shown rather than
+/// conditionally appearing once a URL is known.
 struct MailpitLinkRow: View {
-    let url: String
+    let approot: String
     let isRunning: Bool
+    let store: any ProjectLifecycleControlling
 
     var body: some View {
         Button {
-            WorkspaceLauncher.openInBrowser(urlString: url)
+            Task { await store.launchGUIClient("mailpit", at: approot) }
         } label: {
             HStack {
                 TintedIcon(systemImage: "envelope.fill", tint: .pink)
