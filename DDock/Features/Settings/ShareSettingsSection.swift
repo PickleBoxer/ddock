@@ -1,7 +1,9 @@
 import SwiftUI
 
 /// DDEV's sharing config (`ddev config global --share-default-provider`) plus detecting/
-/// installing the `ngrok`/`cloudflared` binaries and their credentials.
+/// installing the `ngrok`/`cloudflared` binaries and their credentials. `state` is injected, not
+/// owned - hoisted to `SettingsView` and shared with `GlobalSettingsSection` (ADR-0013) so a Draft
+/// started here is still visible, and gated on, after switching to Global or closing the window.
 struct ShareSettingsSection: View {
     /// Kept in sync by hand with this section's `.id(_:)` anchors below - see `SettingsSearchIndex.swift`.
     static let searchEntries: [SettingsSearchEntry] = [
@@ -12,23 +14,12 @@ struct ShareSettingsSection: View {
         .init(id: "sharing.cloudflaredLogin", label: "Cloudflared Login", category: .sharing),
     ]
 
-    let ddev: any GlobalConfigExecuting
+    @Bindable var state: GlobalConfigState
     let shareProviderAvailability: ShareProviderAvailability
     var highlightedID: String?
 
-    @State private var state: GlobalConfigState
     @State private var ngrokAuthtoken = ""
     @State private var openInError: LaunchError?
-
-    init(
-        ddev: any GlobalConfigExecuting, shareProviderAvailability: ShareProviderAvailability,
-        operationLock: ProjectOperationLock, projectListing: any ProjectListing, highlightedID: String? = nil
-    ) {
-        self.ddev = ddev
-        self.shareProviderAvailability = shareProviderAvailability
-        self.highlightedID = highlightedID
-        _state = State(initialValue: GlobalConfigState(ddev: ddev, operationLock: operationLock, projectListing: projectListing))
-    }
 
     var body: some View {
         Group {
@@ -119,10 +110,7 @@ struct ShareSettingsSection: View {
     private var shareDefaultProviderBinding: Binding<String> {
         Binding(
             get: { state.shareDefaultProvider.isEmpty ? DDEVTerminalCommand.ShareProvider.ngrok.rawValue : state.shareDefaultProvider },
-            set: { newValue in
-                state.shareDefaultProvider = newValue
-                Task { await state.apply(.shareDefaultProvider, value: newValue) }
-            }
+            set: { newValue in state.shareDefaultProvider = newValue }
         )
     }
 

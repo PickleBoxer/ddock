@@ -1,5 +1,8 @@
 import SwiftUI
 
+/// `state` is injected, not owned - hoisted to `SettingsView` and shared with `ShareSettingsSection`
+/// (ADR-0013) so a Draft started here is still visible, and gated on, after switching to Sharing
+/// or closing the window.
 struct GlobalSettingsSection: View {
     /// Kept in sync by hand with this section's `.id(_:)` anchors below - see `SettingsSearchIndex.swift`.
     static let searchEntries: [SettingsSearchEntry] = [
@@ -14,20 +17,8 @@ struct GlobalSettingsSection: View {
         .init(id: "global.hardenedImages", label: "Use Hardened Images", category: .global),
     ]
 
-    let ddev: any GlobalConfigExecuting
+    @Bindable var state: GlobalConfigState
     var highlightedID: String?
-
-    @State private var state: GlobalConfigState
-    @FocusState private var focusedField: GlobalConfigState.Field?
-
-    init(
-        ddev: any GlobalConfigExecuting, operationLock: ProjectOperationLock, projectListing: any ProjectListing,
-        highlightedID: String? = nil
-    ) {
-        self.ddev = ddev
-        self.highlightedID = highlightedID
-        _state = State(initialValue: GlobalConfigState(ddev: ddev, operationLock: operationLock, projectListing: projectListing))
-    }
 
     var body: some View {
         Group {
@@ -37,7 +28,7 @@ struct GlobalSettingsSection: View {
                 LabeledContent("Performance Mode") {
                     loadableValue {
                         HStack {
-                            Picker("", selection: performanceModeBinding) {
+                            Picker("", selection: $state.performanceMode) {
                                 Text("None").tag("none")
                                 Text("Mutagen").tag("mutagen")
                             }
@@ -58,8 +49,6 @@ struct GlobalSettingsSection: View {
                         TextField("", text: $state.routerHTTPPort)
                             .labelsHidden()
                             .frame(width: 80)
-                            .focused($focusedField, equals: .routerHTTPPort)
-                            .onSubmit { Task { await state.commit(.routerHTTPPort) } }
                     }
                 }
                 .id("global.routerHTTPPort")
@@ -70,8 +59,6 @@ struct GlobalSettingsSection: View {
                         TextField("", text: $state.routerHTTPSPort)
                             .labelsHidden()
                             .frame(width: 80)
-                            .focused($focusedField, equals: .routerHTTPSPort)
-                            .onSubmit { Task { await state.commit(.routerHTTPSPort) } }
                     }
                 }
                 .id("global.routerHTTPSPort")
@@ -79,7 +66,7 @@ struct GlobalSettingsSection: View {
 
                 LabeledContent("Bind All Interfaces") {
                     loadableValue {
-                        Toggle("", isOn: routerBindAllInterfacesBinding)
+                        Toggle("", isOn: $state.routerBindAllInterfaces)
                             .labelsHidden()
                     }
                 }
@@ -93,8 +80,6 @@ struct GlobalSettingsSection: View {
                         TextField("", text: $state.mailpitHTTPPort)
                             .labelsHidden()
                             .frame(width: 80)
-                            .focused($focusedField, equals: .mailpitHTTPPort)
-                            .onSubmit { Task { await state.commit(.mailpitHTTPPort) } }
                     }
                 }
                 .id("global.mailpitHTTPPort")
@@ -105,8 +90,6 @@ struct GlobalSettingsSection: View {
                         TextField("", text: $state.mailpitHTTPSPort)
                             .labelsHidden()
                             .frame(width: 80)
-                            .focused($focusedField, equals: .mailpitHTTPSPort)
-                            .onSubmit { Task { await state.commit(.mailpitHTTPSPort) } }
                     }
                 }
                 .id("global.mailpitHTTPSPort")
@@ -116,7 +99,7 @@ struct GlobalSettingsSection: View {
             Section("Other") {
                 LabeledContent("Instrumentation Opt-In") {
                     loadableValue {
-                        Toggle("", isOn: instrumentationOptInBinding)
+                        Toggle("", isOn: $state.instrumentationOptIn)
                             .labelsHidden()
                     }
                 }
@@ -128,8 +111,6 @@ struct GlobalSettingsSection: View {
                         TextField("", text: $state.projectTLD)
                             .labelsHidden()
                             .frame(width: 120)
-                            .focused($focusedField, equals: .projectTLD)
-                            .onSubmit { Task { await state.commit(.projectTLD) } }
                     }
                 }
                 .id("global.projectTLD")
@@ -137,7 +118,7 @@ struct GlobalSettingsSection: View {
 
                 LabeledContent("Use Hardened Images") {
                     loadableValue {
-                        Toggle("", isOn: useHardenedImagesBinding)
+                        Toggle("", isOn: $state.useHardenedImages)
                             .labelsHidden()
                     }
                 }
@@ -152,13 +133,6 @@ struct GlobalSettingsSection: View {
             }
         }
         .task { await state.load() }
-        // Commits whichever text field just lost focus (the "blur" half of "apply on blur/Enter" -
-        // `.onSubmit` above covers Enter, which doesn't itself change focus).
-        .onChange(of: focusedField) { oldValue, _ in
-            if let oldValue {
-                Task { await state.commit(oldValue) }
-            }
-        }
     }
 
     @ViewBuilder
@@ -169,48 +143,5 @@ struct GlobalSettingsSection: View {
         } else {
             value()
         }
-    }
-
-    // Toggles/picker commit immediately via a custom `Binding`, not `.onChange(of:)` - see
-    // `GlobalConfigState`'s doc comment for why `.onChange` would also fire from `load()`.
-
-    private var performanceModeBinding: Binding<String> {
-        Binding(
-            get: { state.performanceMode },
-            set: { newValue in
-                state.performanceMode = newValue
-                Task { await state.apply(.performanceMode, value: newValue) }
-            }
-        )
-    }
-
-    private var routerBindAllInterfacesBinding: Binding<Bool> {
-        Binding(
-            get: { state.routerBindAllInterfaces },
-            set: { newValue in
-                state.routerBindAllInterfaces = newValue
-                Task { await state.apply(.routerBindAllInterfaces, value: newValue ? "true" : "false") }
-            }
-        )
-    }
-
-    private var instrumentationOptInBinding: Binding<Bool> {
-        Binding(
-            get: { state.instrumentationOptIn },
-            set: { newValue in
-                state.instrumentationOptIn = newValue
-                Task { await state.apply(.instrumentationOptIn, value: newValue ? "true" : "false") }
-            }
-        )
-    }
-
-    private var useHardenedImagesBinding: Binding<Bool> {
-        Binding(
-            get: { state.useHardenedImages },
-            set: { newValue in
-                state.useHardenedImages = newValue
-                Task { await state.apply(.useHardenedImages, value: newValue ? "true" : "false") }
-            }
-        )
     }
 }

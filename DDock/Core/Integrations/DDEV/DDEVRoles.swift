@@ -4,7 +4,9 @@ import Foundation
 /// reset. Settings' Global and Sharing panes depend on this, not the whole `DDEV` class.
 protocol GlobalConfigExecuting: AnyObject {
     func fetchGlobalConfig() async throws(DDEVError) -> DDEVGlobalConfig
-    func setGlobalConfig(flag: String, value: String) async throws(DDEVError)
+    /// One batched `ddev config global` invocation covering every changed field in a Draft Save
+    /// (ADR-0013) - `flags` keys are bare flag names, never prefixed with `--`.
+    func setGlobalConfig(_ flags: [String: String]) async throws(DDEVError)
     func resetPerformanceMode() async throws(DDEVError)
 }
 
@@ -53,14 +55,23 @@ protocol ProjectMaintenanceExecuting: AnyObject {
     func deleteProject(_ projectName: String) async throws(DDEVError)
 }
 
+/// One `ddev config` flag's value for a batched Project Config Draft save (ADR-0013) - `.list`
+/// values are joined via the current DDEV-version strategy (ADR-0012), matching how the per-field
+/// write this replaces used to join them.
+enum ProjectConfigFlagValue {
+    case scalar(String)
+    case list([String])
+}
+
 /// `DDEV`'s Project Config page slice (ticket 07): a fresh, uncached read of a project's
-/// file-sourced fields, plus the scalar/list write every field on that page shares (including
+/// file-sourced fields, plus the batched write every field on that page shares (including
 /// `share_default_provider`, absorbed from the former `ProjectMaintenanceExecuting` picker).
 /// `ProjectConfigState` depends on this, not the whole class.
 protocol ProjectConfigExecuting: AnyObject {
     func fetchProjectConfigFileFields(approot: String) async -> DDEVProjectConfigFileFields
-    func setProjectConfig(flag: String, value: String, approot: String) async throws(DDEVError)
-    func setProjectConfig(flag: String, values: [String], approot: String) async throws(DDEVError)
+    /// One batched `ddev config` invocation covering every changed field in a Draft Save
+    /// (ADR-0013) - `flags` keys are bare flag names, never prefixed with `--`.
+    func setProjectConfig(_ flags: [String: ProjectConfigFlagValue], approot: String) async throws(DDEVError)
 }
 
 /// `DDEV`'s add-on slice: catalog fetch and per-project install/remove. `AddonStore` depends on

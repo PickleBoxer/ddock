@@ -20,9 +20,10 @@ nonisolated enum ProjectOperation: Hashable, Sendable {
     /// manifest's own `repository`) - see `AddonRow.installSource`.
     case installAddon(String)
     case removeAddon(String)
-    /// The Project Config page's per-field write (ticket 07), including `share_default_provider` -
-    /// the associated value is the bare `ddev config` flag name (never prefixed with `--`).
-    case setProjectConfig(flag: String)
+    /// The Project Config page's batched Draft save (ticket 07, ADR-0013), including
+    /// `share_default_provider` - one lock acquisition covers every changed field in a single
+    /// `ddev config` invocation, not one per field.
+    case setProjectConfig
 }
 
 /// Identifies one of `ProjectStore`'s two read-only database diagnostics, purely to key its own

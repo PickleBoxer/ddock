@@ -9,12 +9,14 @@ struct SettingsCategoryDetail: View {
     let toolchain: Toolchain
     let ddev: DDEV
     let shareProviderAvailability: ShareProviderAvailability
-    let operationLock: ProjectOperationLock
-    let projectListing: any ProjectListing
+    /// Shared, hoisted to `SettingsView` (ADR-0013) - see `GlobalConfigState`'s own doc comment.
+    let globalConfigState: GlobalConfigState
     var onRunOnboarding: () -> Void
     @Binding var pendingScrollID: String?
     @Binding var highlightedID: String?
     @Binding var highlightResetTask: Task<Void, Never>?
+
+    private var operationLock: ProjectOperationLock { globalConfigState.operationLock }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -24,6 +26,11 @@ struct SettingsCategoryDetail: View {
             .formStyle(.grouped)
             .onChange(of: pendingScrollID) {
                 scrollToPendingIfNeeded(proxy: proxy)
+            }
+            .safeAreaInset(edge: .bottom) {
+                if category == .global || category == .sharing {
+                    GlobalConfigSaveBar(state: globalConfigState)
+                }
             }
         }
         .navigationTitle(category.title)
@@ -42,14 +49,11 @@ struct SettingsCategoryDetail: View {
             ProjectsSettingsSection(highlightedID: highlightedID)
                 .onAppear { scrollToPendingIfNeeded(proxy: proxy) }
         case .global:
-            GlobalSettingsSection(
-                ddev: ddev, operationLock: operationLock, projectListing: projectListing, highlightedID: highlightedID
-            )
+            GlobalSettingsSection(state: globalConfigState, highlightedID: highlightedID)
                 .onAppear { scrollToPendingIfNeeded(proxy: proxy) }
         case .sharing:
             ShareSettingsSection(
-                ddev: ddev, shareProviderAvailability: shareProviderAvailability, operationLock: operationLock,
-                projectListing: projectListing, highlightedID: highlightedID
+                state: globalConfigState, shareProviderAvailability: shareProviderAvailability, highlightedID: highlightedID
             )
                 .onAppear { scrollToPendingIfNeeded(proxy: proxy) }
         case .maintenance:

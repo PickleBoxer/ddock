@@ -312,10 +312,14 @@ final class DDEV: ToolIntegration {
         }
     }
 
-    /// `flag` is a bare `ddev config global` flag name (e.g. `"router-http-port"`), never prefixed
-    /// with `--` by the caller - this is the one place that assembles the actual CLI argument.
-    func setGlobalConfig(flag: String, value: String) async throws(DDEVError) {
-        try await runCommand(["config", "global", "--\(flag)=\(value)"], currentDirectoryURL: nil)
+    /// `flags` keys are bare `ddev config global` flag names (e.g. `"router-http-port"`), never
+    /// prefixed with `--` by the caller - this is the one place that assembles the actual CLI
+    /// arguments. Every changed field from a Draft Save lands in this single invocation (ADR-0013),
+    /// never one call per field.
+    func setGlobalConfig(_ flags: [String: String]) async throws(DDEVError) {
+        guard !flags.isEmpty else { return }
+        let args = flags.map { "--\($0.key)=\($0.value)" }
+        try await runCommand(["config", "global"] + args, currentDirectoryURL: nil)
     }
 
     func resetPerformanceMode() async throws(DDEVError) {
@@ -323,19 +327,21 @@ final class DDEV: ToolIntegration {
     }
 
     /// Per-project counterpart to `setGlobalConfig` - confirmed live that this is a surgical
-    /// single-line write to `.ddev/config.yaml` despite ddev's own "reconfiguring the project"
-    /// banner. An empty `value` clears a previously-set override back to inheriting the global
-    /// default.
-    func setProjectConfig(flag: String, value: String, approot: String) async throws(DDEVError) {
-        try await runCommand(["config", "--\(flag)=\(value)"], currentDirectoryURL: URL(fileURLWithPath: approot, isDirectory: true))
-    }
-
-    /// The Project Config page's list-valued fields (ticket 07) - joins `values` into the single
-    /// string `ddev config` expects for that flag via the current DDEV-version strategy
-    /// (ADR-0012), then writes through the same command as the scalar overload above.
-    func setProjectConfig(flag: String, values: [String], approot: String) async throws(DDEVError) {
+    /// single-invocation write to `.ddev/config.yaml` despite ddev's own "reconfiguring the
+    /// project" banner. An empty scalar value clears a previously-set override back to inheriting
+    /// the global default. `.list` values are joined into the single string `ddev config` expects
+    /// for that flag via the current DDEV-version strategy (ADR-0012).
+    func setProjectConfig(_ flags: [String: ProjectConfigFlagValue], approot: String) async throws(DDEVError) {
+        guard !flags.isEmpty else { return }
         let strategy = await Self.currentVersionStrategy()
-        try await setProjectConfig(flag: flag, value: strategy.joinedConfigValue(values), approot: approot)
+        let args = flags.map { name, value -> String in
+            let stringValue = switch value {
+            case .scalar(let string): string
+            case .list(let values): strategy.joinedConfigValue(values)
+            }
+            return "--\(name)=\(stringValue)"
+        }
+        try await runCommand(["config"] + args, currentDirectoryURL: URL(fileURLWithPath: approot, isDirectory: true))
     }
 
     /// No ddev command exposes a project's file-sourced declared configuration as data - `describe

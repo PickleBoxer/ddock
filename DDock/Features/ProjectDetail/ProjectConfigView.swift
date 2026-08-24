@@ -1,96 +1,153 @@
 import SwiftUI
 
-/// A pushed `NavigationStack` destination (ticket 07), not a standalone window - replaces the
-/// former narrow `share_default_provider` picker with the curated `ddev config` flag surface
-/// described in `.scratch/ddev-integration-refactor/issues/07-project-config-page.md`. Both reads
-/// (describe-sourced, file-sourced) are forced fresh on every appearance via `state.load()`,
-/// mirroring the "edit surfaces read fresh" principle applied everywhere else in this effort.
+/// A sheet (ADR-0013), not a pushed `NavigationStack` destination - macOS gives no way to
+/// intercept the system back button before it pops, so a Draft/Save surface that needs to gate
+/// leaving on unsaved changes needs a presentation SwiftUI actually lets us control the dismissal
+/// of. Replaces the former narrow `share_default_provider` picker with the curated `ddev config`
+/// flag surface described in `.scratch/ddev-integration-refactor/issues/07-project-config-page.md`.
+/// Both reads (describe-sourced, file-sourced) are forced fresh on every appearance via
+/// `state.load()`, mirroring the "edit surfaces read fresh" principle applied everywhere else in
+/// this effort.
 struct ProjectConfigView: View {
     let projectName: String
-    let operationLock: ProjectOperationLock
+    let store: any ProjectDetailCaching & ProjectLifecycleControlling
     let shareProviderAvailability: ShareProviderAvailability
 
     @State private var state: ProjectConfigState
-    @FocusState private var focusedField: ProjectConfigState.Field?
+    @State private var pendingClose = false
+    @Environment(\.dismiss) private var dismiss
 
     private static let useGlobalDefaultTag = "useGlobalDefault"
 
     init(
         projectName: String, approot: String, ddev: any ProjectConfigExecuting,
-        operationLock: ProjectOperationLock, detailStore: any ProjectDetailCaching,
-        shareProviderAvailability: ShareProviderAvailability
+        store: any ProjectDetailCaching & ProjectLifecycleControlling, shareProviderAvailability: ShareProviderAvailability
     ) {
         self.projectName = projectName
-        self.operationLock = operationLock
+        self.store = store
         self.shareProviderAvailability = shareProviderAvailability
         _state = State(initialValue: ProjectConfigState(
-            id: projectName, approot: approot, ddev: ddev, operationLock: operationLock, detailStore: detailStore
+            id: projectName, approot: approot, ddev: ddev, operationLock: store.operationLock, detailStore: store
         ))
     }
 
     var body: some View {
-        Form {
-            Section("Identity") {
-                textRow("Project Type", text: $state.projectType, field: .projectType)
-                textRow("Docroot", text: $state.docroot, field: .docroot)
-            }
+        NavigationStack {
+            Form {
+                Section("Identity") {
+                    textRow("Project Type", text: $state.projectType)
+                    textRow("Docroot", text: $state.docroot)
+                }
 
-            Section("Runtime") {
-                textRow("PHP Version", text: $state.phpVersion, field: .phpVersion)
-                textRow("Node.js Version", text: $state.nodejsVersion, field: .nodejsVersion)
-                webserverTypeRow
-                textRow("Database", text: $state.database, field: .database, placeholder: "type:version")
-            }
+                Section("Runtime") {
+                    textRow("PHP Version", text: $state.phpVersion)
+                    textRow("Node.js Version", text: $state.nodejsVersion)
+                    webserverTypeRow
+                    textRow("Database", text: $state.database, placeholder: "type:version")
+                }
 
-            Section("Xdebug & Performance") {
-                toggleRow("Xdebug Enabled", isOn: xdebugEnabledBinding)
-                performanceModeRow
-                xhprofModeRow
-                toggleRow("Fail on Hook Failure", isOn: failOnHookFailBinding)
-            }
+                Section("Xdebug & Performance") {
+                    toggleRow("Xdebug Enabled", isOn: $state.xdebugEnabled)
+                    performanceModeRow
+                    xhprofModeRow
+                    toggleRow("Fail on Hook Failure", isOn: $state.failOnHookFail)
+                }
 
-            Section("Hostnames") {
-                textRow(
-                    "Additional Hostnames", text: $state.additionalHostnames, field: .additionalHostnames,
-                    placeholder: "comma-separated"
-                )
-                textRow(
-                    "Additional FQDNs", text: $state.additionalFQDNs, field: .additionalFQDNs,
-                    placeholder: "comma-separated"
-                )
-                toggleRow("Use DNS When Possible", isOn: useDNSWhenPossibleBinding)
-            }
+                Section("Hostnames") {
+                    textRow("Additional Hostnames", text: $state.additionalHostnames, placeholder: "comma-separated")
+                    textRow("Additional FQDNs", text: $state.additionalFQDNs, placeholder: "comma-separated")
+                    toggleRow("Use DNS When Possible", isOn: $state.useDNSWhenPossible)
+                }
 
-            Section("Composer & Corepack") {
-                textRow("Composer Version", text: $state.composerVersion, field: .composerVersion)
-                textRow("Composer Root", text: $state.composerRoot, field: .composerRoot)
-                toggleRow("Corepack Enable", isOn: corepackEnableBinding)
-            }
+                Section("Composer & Corepack") {
+                    textRow("Composer Version", text: $state.composerVersion)
+                    textRow("Composer Root", text: $state.composerRoot)
+                    toggleRow("Corepack Enable", isOn: $state.corepackEnable)
+                }
 
-            Section("Environment & Uploads") {
-                textRow(
-                    "Web Environment", text: $state.webEnvironment, field: .webEnvironment,
-                    placeholder: "KEY=value, comma-separated"
-                )
-                textRow("Upload Dirs", text: $state.uploadDirs, field: .uploadDirs, placeholder: "comma-separated")
-            }
+                Section("Environment & Uploads") {
+                    textRow("Web Environment", text: $state.webEnvironment, placeholder: "KEY=value, comma-separated")
+                    textRow("Upload Dirs", text: $state.uploadDirs, placeholder: "comma-separated")
+                }
 
-            Section("Sharing") {
-                shareDefaultProviderRow
+                Section("Sharing") {
+                    shareDefaultProviderRow
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Project Config")
+            .navigationSubtitle(projectName)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", action: requestClose)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    HStack {
+                        if store.operationLock.currentOperation(for: projectName) == .setProjectConfig {
+                            ProgressView().controlSize(.small)
+                        }
+                        Button("Save") { Task { await state.save() } }
+                            .disabled(!state.isDirty || store.operationLock.isLocked(projectName))
+                    }
+                }
+            }
+            .safeAreaInset(edge: .top) {
+                if state.showRestartBanner && state.isRunning {
+                    restartBanner
+                }
             }
         }
-        .formStyle(.grouped)
-        .navigationTitle("Project Config")
-        .navigationSubtitle(projectName)
+        .interactiveDismissDisabled(state.isDirty)
         .task { await state.load() }
-        .operationErrorAlert(operationLock, for: projectName)
-        // Commits whichever text field just lost focus (the "blur" half of "apply on blur/Enter" -
-        // `.onSubmit` on each row covers Enter, which doesn't itself change focus).
-        .onChange(of: focusedField) { oldValue, _ in
-            if let oldValue {
-                Task { await state.commit(oldValue) }
+        .operationErrorAlert(store.operationLock, for: projectName)
+        .confirmationDialog(
+            "Unsaved Changes", isPresented: $pendingClose
+        ) {
+            Button("Save") { Task { await saveThenClose() } }
+            Button("Discard", role: .destructive) {
+                state.discardDraft()
+                dismiss()
             }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You have unsaved changes to this project's configuration.")
         }
+    }
+
+    private func requestClose() {
+        if state.isDirty {
+            pendingClose = true
+        } else {
+            dismiss()
+        }
+    }
+
+    private func saveThenClose() async {
+        await state.save()
+        if store.operationLock.error(for: projectName) == nil {
+            dismiss()
+        }
+    }
+
+    private var restartBanner: some View {
+        HStack {
+            Label("Restart this project for these changes to take effect.", systemImage: "arrow.triangle.2.circlepath")
+                .font(Theme.Typography.caption)
+                .foregroundStyle(Theme.Colors.caution)
+            Spacer()
+            Button("Restart Project") {
+                state.showRestartBanner = false
+                Task { await store.restart(for: projectName) }
+            }
+            .controlSize(.small)
+            Button("Dismiss", systemImage: "xmark") {
+                state.showRestartBanner = false
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.plain)
+        }
+        .padding()
+        .background(.bar)
     }
 
     @ViewBuilder
@@ -102,14 +159,12 @@ struct ProjectConfigView: View {
         }
     }
 
-    private func textRow(_ title: String, text: Binding<String>, field: ProjectConfigState.Field, placeholder: String = "") -> some View {
+    private func textRow(_ title: String, text: Binding<String>, placeholder: String = "") -> some View {
         LabeledContent(title) {
             loadableValue {
                 TextField(placeholder, text: text)
                     .labelsHidden()
                     .multilineTextAlignment(.trailing)
-                    .focused($focusedField, equals: field)
-                    .onSubmit { Task { await state.commit(field) } }
             }
         }
     }
@@ -126,7 +181,7 @@ struct ProjectConfigView: View {
     private var webserverTypeRow: some View {
         LabeledContent("Webserver Type") {
             loadableValue {
-                Picker("", selection: webserverTypeBinding) {
+                Picker("", selection: $state.webserverType) {
                     Text("nginx-fpm").tag("nginx-fpm")
                     Text("apache-fpm").tag("apache-fpm")
                     Text("generic").tag("generic")
@@ -141,7 +196,7 @@ struct ProjectConfigView: View {
     private var performanceModeRow: some View {
         LabeledContent("Performance Mode") {
             loadableValue {
-                Picker("", selection: performanceModeBinding) {
+                Picker("", selection: $state.performanceMode) {
                     Text("Global Default").tag("global")
                     Text("None").tag("none")
                     Text("Mutagen").tag("mutagen")
@@ -154,7 +209,7 @@ struct ProjectConfigView: View {
     private var xhprofModeRow: some View {
         LabeledContent("XHProf Mode") {
             loadableValue {
-                Picker("", selection: xhprofModeBinding) {
+                Picker("", selection: $state.xhprofMode) {
                     Text("Global Default").tag("global")
                     Text("Prepend").tag("prepend")
                     Text("XHGui").tag("xhgui")
@@ -182,80 +237,6 @@ struct ProjectConfigView: View {
         }
     }
 
-    // Toggles/pickers commit immediately via a custom `Binding`, not `.onChange(of:)` - mirrors
-    // `GlobalSettingsSection`'s existing rationale: `.onChange` would also fire when `load()`
-    // populates these same properties on first appear.
-
-    private var xdebugEnabledBinding: Binding<Bool> {
-        Binding(
-            get: { state.xdebugEnabled },
-            set: { newValue in
-                state.xdebugEnabled = newValue
-                Task { await state.commit(.xdebugEnabled) }
-            }
-        )
-    }
-
-    private var failOnHookFailBinding: Binding<Bool> {
-        Binding(
-            get: { state.failOnHookFail },
-            set: { newValue in
-                state.failOnHookFail = newValue
-                Task { await state.commit(.failOnHookFail) }
-            }
-        )
-    }
-
-    private var useDNSWhenPossibleBinding: Binding<Bool> {
-        Binding(
-            get: { state.useDNSWhenPossible },
-            set: { newValue in
-                state.useDNSWhenPossible = newValue
-                Task { await state.commit(.useDNSWhenPossible) }
-            }
-        )
-    }
-
-    private var corepackEnableBinding: Binding<Bool> {
-        Binding(
-            get: { state.corepackEnable },
-            set: { newValue in
-                state.corepackEnable = newValue
-                Task { await state.commit(.corepackEnable) }
-            }
-        )
-    }
-
-    private var webserverTypeBinding: Binding<String> {
-        Binding(
-            get: { state.webserverType },
-            set: { newValue in
-                state.webserverType = newValue
-                Task { await state.commit(.webserverType) }
-            }
-        )
-    }
-
-    private var performanceModeBinding: Binding<String> {
-        Binding(
-            get: { state.performanceMode },
-            set: { newValue in
-                state.performanceMode = newValue
-                Task { await state.commit(.performanceMode) }
-            }
-        )
-    }
-
-    private var xhprofModeBinding: Binding<String> {
-        Binding(
-            get: { state.xhprofMode },
-            set: { newValue in
-                state.xhprofMode = newValue
-                Task { await state.commit(.xhprofMode) }
-            }
-        )
-    }
-
     /// An empty stored value means never explicitly set - `ddev` falls back to the global default.
     private var shareDefaultProviderBinding: Binding<String> {
         Binding(
@@ -263,7 +244,6 @@ struct ProjectConfigView: View {
             set: { newValue in
                 let provider = DDEVTerminalCommand.ShareProvider(rawValue: newValue)
                 state.shareDefaultProvider = provider?.rawValue ?? ""
-                Task { await state.commit(.shareDefaultProvider) }
             }
         )
     }

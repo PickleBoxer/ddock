@@ -223,4 +223,16 @@ panel, Project Detail toolbar).
 `*Store` names raw persisted storage; `*State` names its `@Observable` binding mirror (e.g.
 `ProjectFoldersStore`/`ProjectFoldersState`). One exception: `GlobalConfigState` has no matching
 `*Store` — its backing storage is DDEV's own `ddev config global`, not a DDock-owned
-persistence layer.
+persistence layer. `ProjectConfigState`/`GlobalConfigState` are a further exception to "mirror":
+they hold a **Draft** (below), which by design is allowed to diverge from disk until Save
+commits it — see ADR-0013.
+
+**Draft**:
+The in-memory edited values shown on the global Settings surface or the Project Config page,
+held in `ProjectConfigState`/`GlobalConfigState` until the user clicks Save. May diverge from the
+last-loaded snapshot of what `ddev config`/`ddev config global` actually has on disk — unlike the
+rest of DDock's declared configuration, which is never allowed to diverge from a command-sourced
+read (see Declared configuration, above). Save sends only the fields that differ from the
+snapshot, as flags on one batched `ddev config`/`ddev config global` invocation; every field is
+then reloaded fresh from source regardless of whether that invocation succeeded, discarding the
+Draft either way. See ADR-0013.
