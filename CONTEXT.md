@@ -85,6 +85,20 @@ the CLI rather than reproducing every flag as a GUI control. Every field's write
 source, goes through `ddev config --flag=value` (confirmed surgical and safe, unlike the bare `-j`
 invocation used only for reading).
 
+**Completion-sourced values**:
+The valid-value set for a constrained Global Settings or Project Config field, obtained by
+invoking `ddev __complete config [global] --<flag>=` — DDEV's own (undocumented) shell-completion
+introspection command — against the user's installed `ddev` binary, rather than mirrored from docs
+or a network source. Falls back to a small hardcoded list, captured once at implementation time,
+if the call errors or returns something unparseable. See ADR-0014.
+_Avoid_: hardcoded enum, static version list (only true of the fallback, not the primary source)
+
+**Project-root boundary**:
+The constraint applied to every path-valued Project Config field (docroot, Composer root, upload
+dirs): a folder picker rooted at the project directory, with the chosen path validated as a
+descendant of it after selection. No path-valued field accepts a manually typed path. See
+ADR-0014.
+
 **Live state**:
 Anything that reflects what's actually running right now rather than what's configured: container/
 service status, mutagen sync state, router state, resolved URLs, Xdebug's actual runtime toggle.

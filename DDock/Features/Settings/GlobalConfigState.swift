@@ -84,6 +84,26 @@ final class GlobalConfigState {
 
     var isDirty: Bool { currentSnapshot != snapshot }
 
+    /// Gates Save alongside `isDirty` (ADR-0014, Q16): an invalid port or TLD blocks Save outright
+    /// rather than allowing a save with just a warning, consistent with `ProjectConfigState`.
+    var isValid: Bool {
+        isRouterHTTPPortValid && isRouterHTTPSPortValid && isMailpitHTTPPortValid && isMailpitHTTPSPortValid
+            && arePortsDistinct && isProjectTLDValid
+    }
+
+    var isRouterHTTPPortValid: Bool { DDEVConfigValidation.isValidPort(routerHTTPPort) }
+    var isRouterHTTPSPortValid: Bool { DDEVConfigValidation.isValidPort(routerHTTPSPort) }
+    var isMailpitHTTPPortValid: Bool { DDEVConfigValidation.isValidPort(mailpitHTTPPort) }
+    var isMailpitHTTPSPortValid: Bool { DDEVConfigValidation.isValidPort(mailpitHTTPSPort) }
+    var isProjectTLDValid: Bool { DDEVConfigValidation.isValidTLD(projectTLD) }
+
+    /// DDEV would otherwise fail to start with a port collision - checked here so the user sees it
+    /// before Save, not after `ddev start`.
+    var arePortsDistinct: Bool {
+        let ports = [routerHTTPPort, routerHTTPSPort, mailpitHTTPPort, mailpitHTTPSPort]
+        return Set(ports).count == ports.count
+    }
+
     /// Whether any known project is currently running - gates the restart banner, matching
     /// `ProjectConfigState.isRunning`'s per-project equivalent.
     var hasRunningProjects: Bool { projectListing.projects.contains { $0.isRunning } }
@@ -112,6 +132,7 @@ final class GlobalConfigState {
     /// `ddev config global` invocation (ADR-0013) - never one call per field. Reloads every field
     /// from source afterward regardless of success or failure.
     func save() async {
+        guard isValid else { return }
         let dirtyFields = Field.allCases.filter(differsFromSnapshot)
         guard !dirtyFields.isEmpty else { return }
         let flags = Dictionary(uniqueKeysWithValues: dirtyFields.map { ($0.flagName, stringValue(for: $0)) })

@@ -6,7 +6,7 @@ import SwiftUI
 struct ProjectDetailView: View {
     let store: ProjectDetailStore
     let addonStore: AddonStore
-    let ddev: any ProjectConfigExecuting
+    let ddev: any ProjectConfigExecuting & DDEVConfigValueSourcing
     let projectName: String
     @Environment(\.dismiss) private var dismiss
     @State private var openInError: LaunchError?
@@ -329,7 +329,7 @@ private struct AddonsRow: View {
 private struct ProjectDetailDestinationRouter: View {
     let projectName: String
     let project: DDEVProjectRecord?
-    let ddev: any ProjectConfigExecuting
+    let ddev: any ProjectConfigExecuting & DDEVConfigValueSourcing
     let store: ProjectDetailStore
     let destination: ProjectDetailDestination
 

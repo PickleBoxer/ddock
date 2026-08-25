@@ -91,6 +91,7 @@ struct SettingsView: View {
             )
         ) {
             Button("Save") { Task { await saveThenProceed() } }
+                .disabled(!globalConfigState.isValid)
             Button("Discard", role: .destructive) {
                 globalConfigState.discardDraft()
                 proceed()

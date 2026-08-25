@@ -86,5 +86,13 @@ protocol AddonExecuting: AnyObject {
     func removeAddon(_ name: String, for projectName: String) async throws(DDEVError)
 }
 
+/// `DDEV`'s config-value-source slice (ADR-0014): the valid-value set for a constrained Project
+/// Config field, read directly from the installed `ddev` binary rather than mirrored from docs or a
+/// network source. `ProjectConfigState` depends on this, not the whole class.
+protocol DDEVConfigValueSourcing: AnyObject {
+    func validConfigValues(for field: DDEVConfigField) async -> [String]
+}
+
 extension DDEV: GlobalConfigExecuting, MaintenanceExecuting, ProjectFetchExecuting, ProjectLifecycleExecuting,
-    DatabaseOperationExecuting, ProjectMaintenanceExecuting, AddonExecuting, ProjectConfigExecuting {}
+    DatabaseOperationExecuting, ProjectMaintenanceExecuting, AddonExecuting, ProjectConfigExecuting,
+    DDEVConfigValueSourcing {}

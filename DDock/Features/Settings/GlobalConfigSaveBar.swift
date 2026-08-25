@@ -30,7 +30,7 @@ struct GlobalConfigSaveBar: View {
                 }
                 Button("Save") { Task { await state.save() } }
                     .buttonStyle(.borderedProminent)
-                    .disabled(!state.isDirty || state.operationLock.isSystemWideLocked)
+                    .disabled(!state.isDirty || !state.isValid || state.operationLock.isSystemWideLocked)
             }
         }
         .padding()

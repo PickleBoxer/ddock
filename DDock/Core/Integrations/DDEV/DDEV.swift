@@ -386,6 +386,29 @@ final class DDEV: ToolIntegration {
         DDEVVersionStrategyResolver.strategy(for: await DDEVVersionResolver.shared.resolvedVersion())
     }
 
+    // MARK: - Config value sourcing (ADR-0014)
+
+    /// The valid-value set for `field`, read from the installed `ddev` binary's own hidden
+    /// shell-completion introspection command (`ddev __complete config --<flag>=`) rather than
+    /// mirrored from docs or a network source - falls back to `field.fallbackValues` if the call
+    /// errors or returns something unparseable (missing `ddev`, or a future/past version that
+    /// changed this flag's shape).
+    func validConfigValues(for field: DDEVConfigField) async -> [String] {
+        guard let path = await pathResolver.resolve() else { return field.fallbackValues }
+        guard let output = try? await Shell.run(path, ["__complete", "config", "--\(field.rawValue)="]),
+              output.exitCode == 0
+        else { return field.fallbackValues }
+        let values = Self.parseCompletionValues(output.stdout)
+        return values.isEmpty ? field.fallbackValues : values
+    }
+
+    /// `ddev __complete` prints one valid value per line on stdout, followed by a `:<n>` shell
+    /// directive line (its human-readable counterpart goes to stderr, confirmed live) - only that
+    /// trailing line needs filtering out.
+    private static func parseCompletionValues(_ stdout: String) -> [String] {
+        stdout.split(separator: "\n").map(String.init).filter { !$0.hasPrefix(":") }
+    }
+
     // MARK: - Maintenance
 
     func poweroff() async throws(DDEVError) {

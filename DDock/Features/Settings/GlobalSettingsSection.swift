@@ -26,7 +26,7 @@ struct GlobalSettingsSection: View {
             // so they render immediately. Only the value side of each row waits on `state.load()`.
             Section("Performance") {
                 LabeledContent("Performance Mode") {
-                    loadableValue {
+                    LoadableContent(isLoading: state.isLoading) {
                         HStack {
                             Picker("", selection: $state.performanceMode) {
                                 Text("None").tag("none")
@@ -45,27 +45,29 @@ struct GlobalSettingsSection: View {
 
             Section("Router") {
                 LabeledContent("Router HTTP Port") {
-                    loadableValue {
-                        TextField("", text: $state.routerHTTPPort)
-                            .labelsHidden()
-                            .frame(width: 80)
+                    LoadableContent(isLoading: state.isLoading) {
+                        ValidatedTextField(
+                            text: $state.routerHTTPPort, isValid: state.isRouterHTTPPortValid && state.arePortsDistinct,
+                            errorText: portErrorText(state.isRouterHTTPPortValid), width: 80
+                        )
                     }
                 }
                 .id("global.routerHTTPPort")
                 .listRowBackground(searchHighlightBackground("global.routerHTTPPort", highlightedID: highlightedID))
 
                 LabeledContent("Router HTTPS Port") {
-                    loadableValue {
-                        TextField("", text: $state.routerHTTPSPort)
-                            .labelsHidden()
-                            .frame(width: 80)
+                    LoadableContent(isLoading: state.isLoading) {
+                        ValidatedTextField(
+                            text: $state.routerHTTPSPort, isValid: state.isRouterHTTPSPortValid && state.arePortsDistinct,
+                            errorText: portErrorText(state.isRouterHTTPSPortValid), width: 80
+                        )
                     }
                 }
                 .id("global.routerHTTPSPort")
                 .listRowBackground(searchHighlightBackground("global.routerHTTPSPort", highlightedID: highlightedID))
 
                 LabeledContent("Bind All Interfaces") {
-                    loadableValue {
+                    LoadableContent(isLoading: state.isLoading) {
                         Toggle("", isOn: $state.routerBindAllInterfaces)
                             .labelsHidden()
                     }
@@ -76,20 +78,22 @@ struct GlobalSettingsSection: View {
 
             Section("Mailpit") {
                 LabeledContent("Mailpit HTTP Port") {
-                    loadableValue {
-                        TextField("", text: $state.mailpitHTTPPort)
-                            .labelsHidden()
-                            .frame(width: 80)
+                    LoadableContent(isLoading: state.isLoading) {
+                        ValidatedTextField(
+                            text: $state.mailpitHTTPPort, isValid: state.isMailpitHTTPPortValid && state.arePortsDistinct,
+                            errorText: portErrorText(state.isMailpitHTTPPortValid), width: 80
+                        )
                     }
                 }
                 .id("global.mailpitHTTPPort")
                 .listRowBackground(searchHighlightBackground("global.mailpitHTTPPort", highlightedID: highlightedID))
 
                 LabeledContent("Mailpit HTTPS Port") {
-                    loadableValue {
-                        TextField("", text: $state.mailpitHTTPSPort)
-                            .labelsHidden()
-                            .frame(width: 80)
+                    LoadableContent(isLoading: state.isLoading) {
+                        ValidatedTextField(
+                            text: $state.mailpitHTTPSPort, isValid: state.isMailpitHTTPSPortValid && state.arePortsDistinct,
+                            errorText: portErrorText(state.isMailpitHTTPSPortValid), width: 80
+                        )
                     }
                 }
                 .id("global.mailpitHTTPSPort")
@@ -98,7 +102,7 @@ struct GlobalSettingsSection: View {
 
             Section("Other") {
                 LabeledContent("Instrumentation Opt-In") {
-                    loadableValue {
+                    LoadableContent(isLoading: state.isLoading) {
                         Toggle("", isOn: $state.instrumentationOptIn)
                             .labelsHidden()
                     }
@@ -107,17 +111,18 @@ struct GlobalSettingsSection: View {
                 .listRowBackground(searchHighlightBackground("global.instrumentation", highlightedID: highlightedID))
 
                 LabeledContent("Project TLD") {
-                    loadableValue {
-                        TextField("", text: $state.projectTLD)
-                            .labelsHidden()
-                            .frame(width: 120)
+                    LoadableContent(isLoading: state.isLoading) {
+                        ValidatedTextField(
+                            text: $state.projectTLD, isValid: state.isProjectTLDValid,
+                            errorText: "Enter a valid TLD, e.g. \"ddev.site\".", width: 120
+                        )
                     }
                 }
                 .id("global.projectTLD")
                 .listRowBackground(searchHighlightBackground("global.projectTLD", highlightedID: highlightedID))
 
                 LabeledContent("Use Hardened Images") {
-                    loadableValue {
+                    LoadableContent(isLoading: state.isLoading) {
                         Toggle("", isOn: $state.useHardenedImages)
                             .labelsHidden()
                     }
@@ -135,13 +140,7 @@ struct GlobalSettingsSection: View {
         .task { await state.load() }
     }
 
-    @ViewBuilder
-    private func loadableValue<Value: View>(@ViewBuilder _ value: () -> Value) -> some View {
-        if state.isLoading {
-            ProgressView()
-                .controlSize(.small)
-        } else {
-            value()
-        }
+    private func portErrorText(_ isInRange: Bool) -> String {
+        isInRange ? "Ports must be unique." : "Enter a port between 1 and 65535."
     }
 }

@@ -25,7 +25,7 @@ struct ShareSettingsSection: View {
         Group {
             Section("Default Provider") {
                 LabeledContent("Default Share Provider") {
-                    loadableValue {
+                    LoadableContent(isLoading: state.isLoading) {
                         Picker("", selection: shareDefaultProviderBinding) {
                             ForEach(DDEVTerminalCommand.ShareProvider.allCases, id: \.self) { provider in
                                 Text(provider.displayName).tag(provider.rawValue)
@@ -91,15 +91,6 @@ struct ShareSettingsSection: View {
         .openInErrorAlert($openInError)
     }
 
-    @ViewBuilder
-    private func loadableValue<Value: View>(@ViewBuilder _ value: () -> Value) -> some View {
-        if state.isLoading {
-            ProgressView()
-                .controlSize(.small)
-        } else {
-            value()
-        }
-    }
 
     /// Resolves an empty stored value to ngrok, matching `shareDefaultProviderBinding`.
     private var selectedShareProvider: DDEVTerminalCommand.ShareProvider {
