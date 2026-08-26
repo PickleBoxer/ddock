@@ -95,7 +95,6 @@ struct ListMenuBarView: View {
         } else {
             let threshold = MenuBarListPreferences.projectListCollapseThreshold
             let visibleProjects = store.projects.prefix(threshold)
-            let remainingCount = store.projects.count - visibleProjects.count
             VStack(spacing: 2) {
                 ForEach(visibleProjects) { project in
                     ProjectRow(
@@ -106,9 +105,7 @@ struct ListMenuBarView: View {
                         onSelect: { openProjectDetail(project) }
                     )
                 }
-                if remainingCount > 0 {
-                    MenuFooterRow(title: "List Projects", trailingSystemImage: "chevron.right", action: openProjectList)
-                }
+                MenuFooterRow(title: "List Projects", trailingSystemImage: "chevron.right", action: openProjectList)
             }
         }
     }
@@ -171,7 +168,6 @@ struct ListMenuBarView: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 0) {
-            MenuFooterRow(title: "Project List", action: openProjectList)
             MenuFooterRow(title: "Add-ons", systemImage: "puzzlepiece.extension", action: openAddonManager)
             MenuFooterRow(title: "Settings", action: openSettings)
             MenuFooterRow(title: "About DDock", action: openAbout)
