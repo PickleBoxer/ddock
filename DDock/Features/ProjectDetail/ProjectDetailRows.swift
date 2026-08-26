@@ -8,6 +8,7 @@ enum ProjectDetailDestination: Hashable {
     case database
     case urls
     case projectConfig
+    case advanced
 }
 
 /// The subtitle sharpens with PHP/performance-mode once the describe wave has loaded; until then
@@ -145,24 +146,6 @@ struct ServicesSummaryRow: View {
             } else {
                 ProgressView().controlSize(.small)
             }
-        }
-    }
-}
-
-/// One service's row inside `ServicesListView`.
-struct ServiceSummaryRow: View {
-    let name: String
-    let service: DDEVServiceDetail
-
-    var body: some View {
-        ProjectDetailRow(
-            icon: "square.stack.3d.up.fill",
-            tint: service.isRunning ? Theme.Colors.success : .secondary,
-            title: name
-        ) {
-            Text(service.status.capitalized)
-                .foregroundStyle(.secondary)
-                .font(Theme.Typography.caption)
         }
     }
 }
@@ -344,6 +327,7 @@ struct MailpitLinkRow: View {
                     .foregroundStyle(.secondary)
                     .font(Theme.Typography.caption)
             }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!isRunning)
@@ -351,17 +335,30 @@ struct MailpitLinkRow: View {
     }
 }
 
-/// A pushed `NavigationStack` destination, not a standalone window.
+/// A pushed `NavigationStack` destination, not a standalone window. Status-forward: an aggregate
+/// "X/Y running" section header, then rows led by a colored status dot rather than trailing status
+/// text, per `project-detail-redesign-v2`'s decision (`.scratch/project-detail-redesign-v2`).
 struct ServicesListView: View {
     let projectName: String
     let services: [String: DDEVServiceDetail]
 
+    private var runningCount: Int { services.values.filter(\.isRunning).count }
+
     var body: some View {
         Form {
-            Section {
+            Section("\(runningCount)/\(services.count) running") {
                 ForEach(services.sorted(by: { $0.key < $1.key }), id: \.key) { name, service in
                     NavigationLink(value: ProjectDetailDestination.service(name: name)) {
-                        ServiceSummaryRow(name: name, service: service)
+                        HStack(spacing: 8) {
+                            Circle()
+                                .fill(service.isRunning ? Theme.Colors.success : Color.secondary)
+                                .frame(width: 8, height: 8)
+                            Text(name)
+                            Spacer()
+                            Text(service.status.capitalized)
+                                .font(Theme.Typography.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
             }

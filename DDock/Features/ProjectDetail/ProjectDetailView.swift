@@ -36,16 +36,13 @@ struct ProjectDetailView: View {
 
     var body: some View {
         NavigationStack {
-            ProjectDetailContent(
-                projectName: projectName, project: project, store: store, addonStore: addonStore,
-                pendingDelete: $pendingDelete
-            )
+            ProjectDetailContent(projectName: projectName, project: project, store: store)
             .navigationTitle(projectName)
             .navigationSubtitle(project?.status.displayName ?? "")
             .navigationDestination(for: ProjectDetailDestination.self) { destination in
                 ProjectDetailDestinationRouter(
-                    projectName: projectName, project: project, ddev: ddev, store: store,
-                    destination: destination)
+                    projectName: projectName, project: project, ddev: ddev, store: store, addonStore: addonStore,
+                    pendingDelete: $pendingDelete, destination: destination)
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -186,8 +183,6 @@ private struct ProjectDetailContent: View {
     let projectName: String
     let project: DDEVProjectRecord?
     let store: ProjectDetailStore
-    let addonStore: AddonStore
-    @Binding var pendingDelete: DDEVProjectRecord.ID?
 
     var body: some View {
         if let project {
@@ -196,35 +191,22 @@ private struct ProjectDetailContent: View {
                     ProjectIdentityCard(projectName: projectName, project: project)
                 }
 
+                // The glance page: Services/Database/URLs (how the project's running) plus
+                // Mailpit (checked constantly during day-to-day development) - everything less
+                // frequently used lives one click away on `.advanced` instead, per the
+                // project-detail-redesign-v2 decision.
                 Section {
-                    ProjectDetailRowsSection(
-                        projectName: projectName, project: project, addonStore: addonStore)
-                }
-
-                // Not gated on `project.describeWave != nil`: only `ProfilingToggleRow` reads it
-                // (to pick XHGui vs XHProf, showing its own loading spinner meanwhile); Xdebug's
-                // value comes from a separate `xdebugStatus` load, and Config/Mailpit need no
-                // fetched data at all.
-                Section {
-                    XdebugToggleRow(projectName: projectName, project: project, store: store)
-                    ProfilingToggleRow(projectName: projectName, project: project, store: store)
-                    ProjectConfigRow(isLocked: store.operationLock.isLocked(projectName))
+                    ProjectDetailRowsSection(projectName: projectName, project: project)
                     MailpitLinkRow(
                         approot: project.approot, isRunning: project.isRunning, store: store)
                 }
 
-                // Moved out of the toolbar - rarely used, so it doesn't need permanent
-                // one-click real estate; a scroll away at the bottom of the page instead.
                 Section {
-                    LabeledActionRow(
-                        title: "Delete Project",
-                        description:
-                            "Removes its containers and configuration. A database snapshot is created first.",
-                        buttonLabel: "Delete",
-                        role: .destructive,
-                        isPending: false,
-                        action: { pendingDelete = projectName }
-                    )
+                    NavigationLink(value: ProjectDetailDestination.advanced) {
+                        ProjectDetailRow(icon: "ellipsis.circle.fill", tint: .secondary, title: "Advanced") {
+                            EmptyView()
+                        }
+                    }
                 }
             }
             .formStyle(.grouped)
@@ -260,11 +242,12 @@ private struct ProjectDetailErrorView: View {
 
 /// Every project has all three rows, so the labels render immediately; only the trailing
 /// value waits on the describe wave. Database/URLs can still turn out absent once loaded, in
-/// which case the row simply drops out rather than resolving to a value.
+/// which case the row simply drops out rather than resolving to a value. Add-ons lives on the
+/// `.advanced` page instead, alongside Xdebug/Profiling/Config/Delete - only Services/Database/
+/// URLs and Mailpit (added separately, below this section) stay on the glance page.
 private struct ProjectDetailRowsSection: View {
     let projectName: String
     let project: DDEVProjectRecord
-    let addonStore: AddonStore
 
     var body: some View {
         NavigationLink(value: ProjectDetailDestination.servicesList) {
@@ -295,8 +278,6 @@ private struct ProjectDetailRowsSection: View {
                 ProgressView().controlSize(.small)
             }
         }
-
-        AddonsRow(projectName: projectName, addonStore: addonStore)
     }
 }
 
@@ -331,6 +312,8 @@ private struct ProjectDetailDestinationRouter: View {
     let project: DDEVProjectRecord?
     let ddev: any ProjectConfigExecuting & DDEVConfigValueSourcing
     let store: ProjectDetailStore
+    let addonStore: AddonStore
+    @Binding var pendingDelete: DDEVProjectRecord.ID?
     let destination: ProjectDetailDestination
 
     var body: some View {
@@ -363,9 +346,54 @@ private struct ProjectDetailDestinationRouter: View {
                 }
             case .urls:
                 if let describeWave = project.describeWave {
-                    ProjectURLsDetailView(projectName: projectName, urls: describeWave.urls)
+                    ProjectURLsDetailView(
+                        projectName: projectName, urls: describeWave.urls, approot: project.approot, ddev: ddev,
+                        store: store)
                 }
+            case .advanced:
+                AdvancedSettingsView(
+                    projectName: projectName, project: project, store: store, addonStore: addonStore,
+                    pendingDelete: $pendingDelete)
             }
         }
+    }
+}
+
+/// Everything the glance page defers behind one click: less-frequently-touched toggles/settings,
+/// grouped by theme, plus the destructive Delete action at the bottom - moved off the glance page
+/// per the project-detail-redesign-v2 decision (Variant B). Mailpit stays on the glance page
+/// instead of here, since it's checked constantly during day-to-day development.
+private struct AdvancedSettingsView: View {
+    let projectName: String
+    let project: DDEVProjectRecord
+    let store: ProjectDetailStore
+    let addonStore: AddonStore
+    @Binding var pendingDelete: DDEVProjectRecord.ID?
+
+    var body: some View {
+        Form {
+            Section("Debugging & Profiling") {
+                XdebugToggleRow(projectName: projectName, project: project, store: store)
+                ProfilingToggleRow(projectName: projectName, project: project, store: store)
+            }
+            Section("Management") {
+                ProjectConfigRow(isLocked: store.operationLock.isLocked(projectName))
+                AddonsRow(projectName: projectName, addonStore: addonStore)
+            }
+            Section {
+                LabeledActionRow(
+                    title: "Delete Project",
+                    description:
+                        "Removes its containers and configuration. A database snapshot is created first.",
+                    buttonLabel: "Delete",
+                    role: .destructive,
+                    isPending: false,
+                    action: { pendingDelete = projectName }
+                )
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Advanced")
+        .navigationSubtitle(projectName)
     }
 }
