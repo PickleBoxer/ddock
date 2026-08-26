@@ -19,24 +19,13 @@ struct ListMenuBarView: View {
     /// container, so every line's text starts at the same x.
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("DDEV Projects")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-
-                Spacer()
-
-                Button(action: confirmPoweroffAll) {
-                    Image(systemName: "power.circle")
-                }
-                .buttonStyle(.plain)
+            Text("DDEV Projects")
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
-                .help("Power Off All Projects")
-                .accessibilityLabel("Power Off All Projects")
-            }
-            .padding(.horizontal, Theme.Spacing.md)
-            .padding(.top, Theme.Spacing.md)
-            .padding(.bottom, Theme.Spacing.sm)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Theme.Spacing.md)
+                .padding(.top, Theme.Spacing.md)
+                .padding(.bottom, Theme.Spacing.sm)
 
             content
 
@@ -189,6 +178,7 @@ struct ListMenuBarView: View {
             Divider()
                 .padding(.horizontal, Theme.Spacing.md)
                 .padding(.vertical, Theme.Spacing.sm)
+            MenuFooterRow(title: "Power Off All Projects", systemImage: "stop.circle", action: confirmPoweroffAll)
             MenuFooterRow(title: "Quit DDock", systemImage: "power", action: quit)
         }
         .font(.callout)
