@@ -20,6 +20,7 @@ struct DDockApp: App {
                 openProjectList: { openWindow(id: WindowID.projectList); NSApp.activateAfterOpeningWindow() },
                 openAddonManager: { openWindow(id: WindowID.addonManager); NSApp.activateAfterOpeningWindow() },
                 openSettings: { openWindow(id: WindowID.settings); NSApp.activateAfterOpeningWindow() },
+                checkEnvironment: { openWindow(id: WindowID.onboarding); NSApp.activateAfterOpeningWindow() },
                 openAbout: { openWindow(id: WindowID.about); NSApp.activateAfterOpeningWindow() },
                 quit: { NSApp.terminate(nil) }
             )

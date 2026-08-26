@@ -8,6 +8,7 @@ struct ListMenuBarView: View {
     let openProjectList: () -> Void
     let openAddonManager: () -> Void
     let openSettings: () -> Void
+    let checkEnvironment: () -> Void
     let openAbout: () -> Void
     let quit: () -> Void
 
@@ -168,8 +169,9 @@ struct ListMenuBarView: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 0) {
-            MenuFooterRow(title: "Add-ons", systemImage: "puzzlepiece.extension", action: openAddonManager)
             MenuFooterRow(title: "Settings", action: openSettings)
+            MenuFooterRow(title: "Check Environment…", action: checkEnvironment)
+            MenuFooterRow(title: "Add-ons", systemImage: "puzzlepiece.extension", action: openAddonManager)
             MenuFooterRow(title: "About DDock", action: openAbout)
             Divider()
                 .padding(.horizontal, Theme.Spacing.md)
