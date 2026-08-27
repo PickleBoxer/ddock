@@ -37,6 +37,8 @@ extension ProjectOperation {
             (id, succeeded ? "Project started." : "Failed to start.")
         case .lifecycle(.restart):
             (id, succeeded ? "Project restarted." : "Failed to restart.")
+        case .lifecycle(.stop):
+            (id, succeeded ? "Project stopped." : "Failed to stop.")
         case .createSnapshot, .restoreSnapshot:
             (id, succeeded ? "Snapshot finished." : "Snapshot failed.")
         case .exportDatabase:
@@ -45,7 +47,7 @@ extension ProjectOperation {
             (id, succeeded ? "Database import finished." : "Database import failed.")
         case .installAddon(let source):
             (id, succeeded ? "Installed \(source)." : "Failed to install \(source).")
-        case .lifecycle(.stop), .deleteSnapshot, .importFiles, .setXdebug, .setXHGui, .setXhprof,
+        case .deleteSnapshot, .importFiles, .setXdebug, .setXHGui, .setXhprof,
              .delete, .removeAddon, .setProjectConfig:
             nil
         }
