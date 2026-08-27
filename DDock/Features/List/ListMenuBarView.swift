@@ -5,6 +5,12 @@ import SwiftUI
 /// read and refresh the same data.
 struct ListMenuBarView: View {
     let store: ProjectListStore
+    /// System-wide half of ADR-0011, injected the same way `MaintenanceSettingsSection` receives
+    /// them - lets "Power Off All Projects" run through `Process`/`operationLock.runSystemWide`
+    /// like Settings' own Poweroff action, instead of a second, `TerminalLauncher`-based
+    /// implementation of the exact same `ddev poweroff` call.
+    let ddev: any MaintenanceExecuting
+    let operationLock: ProjectOperationLock
     let openProjectList: () -> Void
     let openAddonManager: () -> Void
     let openSettings: () -> Void
@@ -15,6 +21,7 @@ struct ListMenuBarView: View {
     @Environment(\.openWindow) private var openWindow
     @State private var openInError: LaunchError?
     @State private var pendingDelete: DDEVProjectRecord.ID?
+    @State private var poweroffError: DDEVError?
 
     /// Horizontal inset is set per title/row/divider/footer item rather than on a wrapping
     /// container, so every line's text starts at the same x.
@@ -47,6 +54,7 @@ struct ListMenuBarView: View {
         .task { await store.fetchProjects() }
         .refreshOnAppActivation { await store.fetchProjects() }
         .openInErrorAlert($openInError)
+        .ddevErrorAlert(poweroffError) { poweroffError = nil }
         .deleteProjectConfirmation($pendingDelete, store: store)
     }
 
@@ -160,9 +168,10 @@ struct ListMenuBarView: View {
 
     private func openPoweroff() {
         Task {
-            await $openInError.capturingError { () async throws(LaunchError) in
-                try await TerminalLauncher.open(runningCommand: DDEVTerminalCommand.poweroff, at: URL.homeDirectory.path)
+            await operationLock.runSystemWide {
+                () async throws(DDEVError) in try await ddev.poweroff()
             }
+            poweroffError = operationLock.systemWideError
         }
     }
 

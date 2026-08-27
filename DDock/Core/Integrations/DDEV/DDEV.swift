@@ -29,7 +29,6 @@ enum DDEVTerminalCommand {
     static let describe = "ddev describe"
     static let tui = "ddev tui"
     static let selfUpgrade = "ddev self-upgrade"
-    static let poweroff = "ddev poweroff"
 
     /// Neither takes a project-name argument - both operate on the current directory's project,
     /// like the `ProjectDiagnostic` commands below. `share` is interactive (streams a live tunnel

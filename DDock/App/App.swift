@@ -17,6 +17,8 @@ struct DDockApp: App {
         MenuBarExtra {
             ListMenuBarView(
                 store: appDelegate.projectStore,
+                ddev: appDelegate.container.ddev,
+                operationLock: appDelegate.container.operationLock,
                 openProjectList: { openWindow(id: WindowID.projectList); NSApp.activateAfterOpeningWindow() },
                 openAddonManager: { openWindow(id: WindowID.addonManager); NSApp.activateAfterOpeningWindow() },
                 openSettings: { openWindow(id: WindowID.settings); NSApp.activateAfterOpeningWindow() },
