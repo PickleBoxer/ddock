@@ -27,6 +27,31 @@ nonisolated enum ProjectOperation: Hashable, Sendable {
     case setProjectConfig
 }
 
+extension ProjectOperation {
+    /// Only the slow operations a user would plausibly switch away from before they finish get a
+    /// completion notification - everything else (toggles, delete, config saves) already resolves
+    /// fast enough that whichever window triggered it is still the one being watched.
+    fileprivate func completionMessage(for id: DDEVProjectRecord.ID, succeeded: Bool) -> (title: String, body: String)? {
+        switch self {
+        case .lifecycle(.start):
+            (id, succeeded ? "Project started." : "Failed to start.")
+        case .lifecycle(.restart):
+            (id, succeeded ? "Project restarted." : "Failed to restart.")
+        case .createSnapshot, .restoreSnapshot:
+            (id, succeeded ? "Snapshot finished." : "Snapshot failed.")
+        case .exportDatabase:
+            (id, succeeded ? "Database export finished." : "Database export failed.")
+        case .importDatabase:
+            (id, succeeded ? "Database import finished." : "Database import failed.")
+        case .installAddon(let source):
+            (id, succeeded ? "Installed \(source)." : "Failed to install \(source).")
+        case .lifecycle(.stop), .deleteSnapshot, .importFiles, .setXdebug, .setXHGui, .setXhprof,
+             .delete, .removeAddon, .setProjectConfig:
+            nil
+        }
+    }
+}
+
 /// Identifies one of `ProjectStore`'s two read-only database diagnostics, purely to key its own
 /// busy/message tracking for them - deliberately not a `ProjectOperation` case, since ADR-0011 is
 /// explicit that read-only fetches never participate in `ProjectOperationLock` at all.
@@ -65,15 +90,19 @@ final class ProjectOperationLock {
     func clearError(for id: DDEVProjectRecord.ID) { errors[id] = nil }
 
     /// Runs `action` against `id`'s lock. Rejected outright - `action` never runs - if `id` is
-    /// already locked or a system-wide operation is in flight.
-    func run(_ operation: ProjectOperation, for id: DDEVProjectRecord.ID, action: () async throws(DDEVError) -> Void) async {
+    /// already locked or a system-wide operation is in flight. Returns whether `action` actually
+    /// ran, so `performAction` can tell a real completion apart from an outright rejection (which
+    /// already surfaces synchronously through the usual error alert, and returns near-instantly -
+    /// not the kind of "finished while you weren't watching" a completion notification is for).
+    @discardableResult
+    func run(_ operation: ProjectOperation, for id: DDEVProjectRecord.ID, action: () async throws(DDEVError) -> Void) async -> Bool {
         guard lockedProjects[id] == nil else {
             errors[id] = .commandFailed(message: Self.projectBusyMessage)
-            return
+            return false
         }
         guard !isSystemWideLocked else {
             errors[id] = .commandFailed(message: Self.projectBlockedBySystemWideMessage)
-            return
+            return false
         }
         lockedProjects[id] = operation
         errors[id] = nil
@@ -83,6 +112,7 @@ final class ProjectOperationLock {
         } catch {
             errors[id] = error
         }
+        return true
     }
 
     /// On success, re-fetches so every observer ends up fresh - mirrors `OperationTracker.performAction`.
@@ -90,9 +120,13 @@ final class ProjectOperationLock {
         _ operation: ProjectOperation, for id: DDEVProjectRecord.ID,
         action: () async throws(DDEVError) -> Void, refetch: () async -> Void
     ) async {
-        await run(operation, for: id, action: action)
-        if error(for: id) == nil {
+        let ran = await run(operation, for: id, action: action)
+        let succeeded = error(for: id) == nil
+        if succeeded {
             await refetch()
+        }
+        if ran, let message = operation.completionMessage(for: id, succeeded: succeeded) {
+            await CompletionNotifier.notify(title: message.title, body: message.body)
         }
     }
 

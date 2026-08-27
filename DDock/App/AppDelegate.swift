@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Task { await projectStore.fetchProjects() }
         Task { await container.shareProviderAvailability.refresh() }
+        Task { await CompletionNotifier.requestAuthorizationIfNeeded() }
 
         Task {
             if await OnboardingLaunchPolicy.shouldShowWizard(container: container) {
