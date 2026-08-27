@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UserNotifications
 
 /// App shell: composition root, shared `ProjectStore`, per-window state, Dock-icon visibility, and
 /// the onboarding auto-check at launch. Windows themselves are `Window`/`WindowGroup` Scenes in
@@ -33,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Task { await projectStore.fetchProjects() }
         Task { await container.shareProviderAvailability.refresh() }
+        UNUserNotificationCenter.current().delegate = self
         Task { await CompletionNotifier.requestAuthorizationIfNeeded() }
 
         Task {
