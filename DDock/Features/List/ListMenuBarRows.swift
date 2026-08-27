@@ -70,6 +70,7 @@ struct ProjectRow: View {
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
         .contextMenu { rowMenu }
+        .operationErrorAlert(store.operationLock, for: project.id)
     }
 
     @ViewBuilder

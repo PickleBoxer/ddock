@@ -36,7 +36,7 @@ struct AddonManagerView: View {
         }
         .frame(minWidth: 560, minHeight: 480)
         .searchable(text: $searchText, prompt: "Search add-ons")
-        .operationErrorAlert(addonStore.operationLock)
+        .operationErrorAlert(addonStore.operationLock, for: selectedProjectID)
         .sheet(isPresented: $showingInstallSheet) {
             InstallFromURLSheet(sourceText: $installSourceText) { source in
                 guard let selectedProjectID else { return }

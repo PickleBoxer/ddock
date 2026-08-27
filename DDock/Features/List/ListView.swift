@@ -60,7 +60,6 @@ struct ListView: View {
             }
         }
         .openInErrorAlert($openInError)
-        .operationErrorAlert(store.operationLock)
         .deleteProjectConfirmation($pendingDelete, store: store)
     }
 
@@ -231,6 +230,17 @@ private struct ProjectsTable: View {
         .tint(.gray)
         .tableStyle(.bordered(alternatesRowBackgrounds: false))
         .scrollContentBackground(.hidden)
+        // A plain SwiftUI `ForEach`, not attached inside a `TableColumn` cell - `Table` bridges its
+        // rows onto `NSTableView`'s cell-reuse machinery (see `ProjectRowContextMenu`'s doc comment),
+        // so a per-row `.alert` attached to a cell risks showing a stale project's error after a
+        // reused cell scrolls into view. This background sibling keeps each alert's identity keyed
+        // to `project.id` outside that reuse entirely, and only ever shows the one project's own
+        // error rather than the lock's arbitrary `anyError` pick.
+        .background {
+            ForEach(projects) { project in
+                Color.clear.operationErrorAlert(store.operationLock, for: project.id)
+            }
+        }
         // Highlighting a row (click or arrow keys) and opening its Detail window are separate
         // signals - opening used to hang off `selection` itself, so arrow-key navigation opened
         // a window on every keystroke. Return commits the highlighted row, matching Finder/Mail/

@@ -46,7 +46,6 @@ struct ListMenuBarView: View {
         .frame(width: 300)
         .task { await store.fetchProjects() }
         .refreshOnAppActivation { await store.fetchProjects() }
-        .operationErrorAlert(store.operationLock)
         .openInErrorAlert($openInError)
         .deleteProjectConfirmation($pendingDelete, store: store)
     }

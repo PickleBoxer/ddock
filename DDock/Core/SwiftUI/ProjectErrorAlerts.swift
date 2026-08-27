@@ -60,6 +60,15 @@ extension View {
             lock.clearError(for: id)
         }
     }
+
+    /// Same as ``operationErrorAlert(_:for:)-(ProjectOperationLock,DDEVProjectRecord.ID)``, for a
+    /// not-yet-selected project - shows nothing while `id` is `nil` rather than requiring the
+    /// caller to branch on it (e.g. the Add-ons window before any project is picked).
+    func operationErrorAlert(_ lock: ProjectOperationLock, for id: DDEVProjectRecord.ID?) -> some View {
+        ddevErrorAlert(id.flatMap { lock.error(for: $0) }) {
+            if let id { lock.clearError(for: id) }
+        }
+    }
 }
 
 extension Binding where Value == LaunchError? {
